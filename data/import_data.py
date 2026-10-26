@@ -1,10 +1,12 @@
 """Load CISA KEV Catalogue data into knight database"""
+import hashlib
 import json
 import os
 import re
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 from bson import ObjectId
+from pymongo import DeleteMany, InsertOne, UpdateOne
 from pymongo.errors import BulkWriteError, PyMongoError
 
 # Find the data files
@@ -12,7 +14,8 @@ DATA_DIR = os.path.dirname(os.path.abspath(__file__))
 KEV_FILE = os.path.join(DATA_DIR, "known_exploited_vulnerabilities.json")
 CVE_DIR = os.path.join(DATA_DIR, "cve")  # filled by fetch_cve.py
 COLLECTION = "vulnerabilities"
-TEMP_COLLECTION = "vulnerabilities_import"  # filled first then swapped in
+USER_FIELDS = ("notes",)  # filled by people through the API, so an import never changes them
+IMPORTS_COLLECTION = "imports"  # remembers which KEV data the database holds
 CVE_PATTERN = re.compile(r"CVE-(\d{4})-(\d{4,})")  # year and number, as in CVE-2021-44228
 
 sys.path.insert(0, os.path.dirname(DATA_DIR))  # the knight folder, so config.py can be imported
@@ -52,12 +55,38 @@ def load_kev_file(path):
         raise ImportFailed(f"{path} is not valid JSON (line {e.lineno}, column {e.colno}): {e.msg}") from e
     except (OSError, UnicodeDecodeError) as e:
         raise ImportFailed(f"Could not read {path}: {e}") from e
+    return kev_entries(kev, path)
 
+def kev_entries(kev, source):
+    """
+    Give (catalogVersion, vulnerabilities) from KEV JSON
+    Works with CISA's {"vulnerabilities": [...]} and with a plain list
+    """
     if isinstance(kev, list):
         return "unknown", kev
     if isinstance(kev, dict) and isinstance(kev.get("vulnerabilities"), list):
         return kev.get("catalogVersion", "unknown"), kev["vulnerabilities"]
-    raise ImportFailed(f"{path} has no list of vulnerabilities, is it the KEV catalogue?")
+    raise ImportFailed(f"{source} has no list of vulnerabilities, is it the KEV catalogue?")
+
+def kev_fingerprint(entries):
+    """
+    Give a short code that changes whenever any KEV entry changes
+    """
+    text = json.dumps(entries, sort_keys=True)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+def write_file_safely(path, content):
+    """
+    Write bytes to a .part file first and then swap it in,
+    so a failed or cut-off write never leaves a broken file at path
+    """
+    part_path = path + ".part"
+    try:
+        with open(part_path, "wb") as f:
+            f.write(content)
+        os.replace(part_path, path)
+    except OSError as e:
+        raise ImportFailed(f"Could not save {path}: {e}") from e
 
 def date_parser(text):
     """
@@ -215,7 +244,7 @@ def build_document(entry):
         "forensic_triage": entry.get("forensicTriage") == "Yes",
         "cwes": cwes if isinstance(cwes, list) else split_text(cwes, ","),
         "sources": split_text(entry.get("notes"), ";"),  # KEV separates links with " ; "
-        "notes": [], # User comments
+        "notes": [], # User comments, only used when the CVE is first added
     }
     add_cve_detail(document)
     return document
@@ -248,38 +277,84 @@ def build_documents(entries):
 
     return documents, skipped
 
-def drop_quietly(collection):
-    try:
-        collection.drop()
-    except PyMongoError as e:
-        warn(f"Could not clean up {collection.name}: {e}")
+def without_ids(items):
+    """
+    Give the list with each item's _id left out, to compare what the items say
+    """
+    return [{key: value for key, value in item.items() if key != "_id"} for item in items]
+
+def plan_writes(documents, existing):
+    """
+    Compare the new documents with the ones already in the database
+    Gives (writes, added, updated, removed)
+    """
+    writes, added, updated = [], 0, 0
+    for document in documents:
+        old = existing.get(document["cve_id"])
+        if old is None:
+            writes.append(InsertOne(document))
+            added += 1
+            continue
+        for field in ("affected", "references"):
+            if without_ids(old.get(field, [])) == without_ids(document[field]):
+                document[field] = old[field]  # unchanged, so keep the same _ids
+        changes = {key: value for key, value in document.items()
+                   if key not in USER_FIELDS and (key not in old or old[key] != value)}
+        if changes:
+            writes.append(UpdateOne({"cve_id": document["cve_id"]}, {"$set": changes}))
+            updated += 1
+
+    current = {document["cve_id"] for document in documents}
+    removed = []
+    for cve_id, old in existing.items():
+        if cve_id in current:
+            continue
+        if any(old.get(field) for field in USER_FIELDS):
+            warn(f"{cve_id} left the KEV catalogue but has notes, keeping it")
+        else:
+            removed.append(cve_id)
+    if removed:
+        writes.append(DeleteMany({"cve_id": {"$in": removed}}))
+    return writes, added, updated, len(removed)
 
 def save_documents(db, documents):
     """
-    Load into a temporary collection, then swap it in place of the real one,
-    so a failed run never leaves the database empty or half filled
+    Merge the documents into the database: add new CVEs and update changed ones,
+    without touching user notes. A run that fails part way can simply be run again
+    Gives (added, updated, removed)
     """
-    temp = db[TEMP_COLLECTION]
+    collection = db[COLLECTION]
     try:
-        temp.drop()  # leftovers from an earlier failed run
-        result = temp.insert_many(documents)
+        collection.create_index("cve_id", unique=True)  # before any writes, so a CVE can't be added twice
+        collection.create_index([("name", "text"), ("description", "text")])
+        collection.create_index([("vendor", 1), ("product", 1)])
+        collection.create_index([("date_added", -1)])
+        collection.create_index([("cvss.base_score", -1)])
 
-        temp.create_index("cve_id", unique=True)
-        temp.create_index([("name", "text"), ("description", "text")])
-        temp.create_index([("vendor", 1), ("product", 1)])
-        temp.create_index([("date_added", -1)])
-        temp.create_index([("cvss.base_score", -1)])
-
-        temp.rename(COLLECTION, dropTarget=True)  # replaces old data, so re-running gives no duplicates
+        existing = {old["cve_id"]: old for old in collection.find({}, {"_id": 0})}
+        writes, added, updated, removed = plan_writes(documents, existing)
+        if writes:
+            collection.bulk_write(writes, ordered=False)
     except BulkWriteError as e:
-        drop_quietly(temp)
         errors = e.details.get("writeErrors") or [{}]
-        raise ImportFailed(f"Insert failed: {errors[0].get('errmsg', e)}") from e
+        raise ImportFailed(f"Some changes failed, run the import again to finish: {errors[0].get('errmsg', e)}") from e
     except PyMongoError as e:
-        drop_quietly(temp)
         raise ImportFailed(f"Database error: {e}") from e
+    return added, updated, removed
 
-    return len(result.inserted_ids)
+def save_import_info(db, version, entries, saved):
+    """
+    Remember which KEV data the database now holds, so update_kev.py can tell when it changes
+    """
+    try:
+        db[IMPORTS_COLLECTION].replace_one({"_id": "kev"}, {
+            "version": version,
+            "fingerprint": kev_fingerprint(entries),
+            "count": saved,
+            "imported_at": datetime.now(timezone.utc),
+        }, upsert=True)
+    except PyMongoError as e:
+        warn(f"Could not record which KEV version was loaded ({e}), update_kev.py will load it again")
 
 def main():
     # Read and check the file before touching the database
@@ -292,11 +367,13 @@ def main():
 
     client, db = get_database()
     try:
-        saved = save_documents(db, documents)
+        added, updated, removed = save_documents(db, documents)
+        save_import_info(db, version, entries, len(documents))
     finally:
         client.close()
 
-    print(f"Saved {saved} vulnerabilities" + (f" ({skipped} skipped)" if skipped else ""))
+    print(f"{len(documents)} vulnerabilities: {added} added, {updated} updated, {removed} removed"
+          + (f", {skipped} skipped" if skipped else ""))
     scored = sum(1 for document in documents if document["cvss"])
     print(f"{scored} of them have a CVSS score")
     if not scored:

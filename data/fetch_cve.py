@@ -5,7 +5,8 @@ import time
 import requests
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the knight folder, so config.py can be imported
 from config import SettingsError, get_setting  # noqa: E402
-from import_data import CVE_DIR, CVE_PATTERN, KEV_FILE, ImportFailed, get_cve_id, load_kev_file, warn  # noqa: E402
+from import_data import (CVE_DIR, CVE_PATTERN, KEV_FILE, ImportFailed, get_cve_id,  # noqa: E402
+                         load_kev_file, warn, write_file_safely)
 
 MAX_FAILURES_IN_A_ROW = 5  # stop early when the network is down, instead of failing on every record
 
@@ -29,13 +30,7 @@ def download_record(url, path):
         return False
     response.raise_for_status()  # other errors, such as 429 too many requests or 500
     response.json()  # check it is JSON before saving it
-    part_path = path + ".part"
-    try:
-        with open(part_path, "w", encoding="utf-8") as f:
-            f.write(response.text)
-        os.replace(part_path, path)  # so a cut-off download never looks like a saved record
-    except OSError as e:
-        raise ImportFailed(f"Could not save {path}: {e}") from e
+    write_file_safely(path, response.content)  # so a cut-off download never looks like a saved record
     return True
 
 
