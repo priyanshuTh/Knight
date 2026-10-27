@@ -372,8 +372,8 @@ def main():
     finally:
         client.close()
 
-    print(f"{len(documents)} vulnerabilities: {added} added, {updated} updated, {removed} removed"
-          + (f", {skipped} skipped" if skipped else ""))
+    print(f"Saved {len(documents)} vulnerabilities ({added} added, {updated} updated, {removed} removed"
+          + (f", {skipped} skipped" if skipped else "") + ")")
     scored = sum(1 for document in documents if document["cvss"])
     print(f"{scored} of them have a CVSS score")
     if not scored:
