@@ -1,0 +1,15 @@
+# Python virtual environment, made again with: python -m venv venv, then pip install -r requirements.txt
+venv/
+
+# Compiled Python files, Python makes them again by itself
+__pycache__/
+*.pyc
+
+# Settings for this computer, copy .env.example to .env to set them up
+.env
+
+# Downloaded CVE records (about 30 MB), fetch_cve.py or update_kev.py downloads them again
+data/cve/
+
+# Half-written downloads
+*.part
