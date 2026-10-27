@@ -1,0 +1,470 @@
+# Knight: An API for Tracking Exploited Vulnerabilities
+
+Knight is a RESTful API, written in Python with Flask and MongoDB, that stores the software vulnerabilities attackers are known to be exploiting, together with the official severity data for each one. Users record the software their organisation runs, and Knight tells them which of those vulnerabilities affect it, ranked by priority, with overdue fixes flagged under the UK Cyber Essentials 14-day rule. This README explains why the project exists, where its data comes from, how to set it up and test it, how each endpoint behaves, and the main design decisions behind it.
+
+## Contents
+
+1. [Background and Motivation](#1-background-and-motivation)
+2. [What Knight Does](#2-what-knight-does)
+3. [Data Sources](#3-data-sources)
+4. [Technologies Used](#4-technologies-used)
+5. [Installation and Running](#5-installation-and-running)
+6. [Testing](#6-testing)
+7. [API Endpoints](#7-api-endpoints)
+8. [How the Exposure Report Works](#8-how-the-exposure-report-works)
+9. [Project Structure](#9-project-structure)
+10. [Design Decisions](#10-design-decisions)
+11. [Limitations](#11-limitations)
+12. [Future Work](#12-future-work)
+13. [Use of Generative AI](#13-use-of-generative-ai)
+
+---
+
+## 1. Background and Motivation
+
+Thousands of new vulnerabilities are published every year, and no organisation has the time or staff to patch all of them at once. The usual way of deciding what to fix first is the CVSS severity score, but a high score on its own says little about real risk, because most vulnerabilities are never actually exploited. A more useful question is which vulnerabilities attackers are using right now.
+
+The Cybersecurity and Infrastructure Security Agency (CISA) answers that question with its Known Exploited Vulnerabilities (KEV) catalogue. It was set up under Binding Operational Directive in November 2021, and it only lists vulnerabilities for which there is reliable evidence of active exploitation (CISA, 2021). I chose it as the core dataset for Knight because it turns an unmanageable list into a shorter one where every entry genuinely matters.
+
+Knight lets a user record the software their organisation runs and get back a prioritised list of the exploited vulnerabilities that affect it, so that the most urgent fixes come first.
+
+## 2. What Knight Does
+
+- **Data pipeline.** Three scripts download CISA's catalogue and the CVE record behind each entry, reshape them into one document per vulnerability and merge them into MongoDB. When CISA publishes a new version, `update_kev.py` notices and updates the database without losing anything users have added.
+- **Catalogue search.** The 1,758 vulnerabilities can be listed a page at a time, filtered by vendor, product, severity, CVSS range, CWE, date range, ransomware use and forensic triage, searched by keyword, and sorted.
+- **Full CRUD.** Administrators can add, change and delete vulnerabilities. Logged-in users can add notes to any vulnerability, and change or delete their own.
+- **User accounts.** Users register, then log in with HTTP Basic Auth to receive a JSON Web Token. Passwords are stored only as bcrypt hashes, logging out blacklists the token, and an administrator role protects the routes that change shared data.
+- **"Am I affected?"** Each user keeps a list of the software they run (their assets). One aggregation pipeline joins those assets to the catalogue and returns every matching vulnerability with a priority score, whether it has been fixed, how many days it has been open and whether it is overdue.
+- **Reports.** Five reports summarise the whole catalogue: the top vendors, the most common weaknesses, a yearly timeline, the severity breakdown and an overall summary.
+- **Validation and errors.** Every query parameter and form field is checked for type and range, unknown names are refused, and every error, including the database being unavailable, comes back as JSON with a suitable HTTP status code.
+- **Automated tests.** A Postman collection of 76 requests runs 324 tests across all 33 endpoints.
+
+## 3. Data Sources
+
+Knight combines two authoritative sources, joined on the CVE identifier.
+
+| Source                      | What Knight takes from it                                                                                                                                                                                           | Where it comes from                                                             |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| CISA KEV catalogue          | vendor, product, name and description of the vulnerability, the date CISA listed it, the remediation due date and required action, known ransomware use, the forensic triage flag, CWE identifiers and source links | `cisagov/kev-data`, CISA's official copy on GitHub (CISA, 2026)                 |
+| CVE records (JSON 5 format) | the CVSS v3 base score, severity and vector string, the affected products and version ranges, reference links, and the publication date                                                                             | `CVEProject/cvelistV5`, the CVE Program's record repository (CVE Program, 2026) |
+
+The data currently loaded is **catalogue version 2026.10.26, which contains 1,758 vulnerabilities**. Of these, 1,678 have a CVSS v3 score: 569 are critical, 898 high, 202 medium and 9 low. The other 80 have so far only been scored under the newer CVSS v4.0, so Knight stores their score as `null` (see Section 11). 361 of the 1,758 are known to have been used in ransomware campaigns.
+
+### 3.1 How the data is reshaped
+
+I did not store CISA's data exactly as it arrives. Each change below was made to make the data easier to query, or to keep it consistent with the rest of the API.
+
+| In CISA's file                                                                      | In Knight                                                    | Reason                                                                                     |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `cveID`, `vendorProject`, `vulnerabilityName`, `shortDescription`, `requiredAction` | `cve_id`, `vendor`, `name`, `description`, `required_action` | snake_case names, consistent with Python and the rest of the API                           |
+| `dateAdded`, `dueDate`, stored as text                                              | `date_added`, `due_date`, stored as dates                    | MongoDB can only sort, compare and calculate with real dates                               |
+| `knownRansomwareCampaignUse`: "Known" or "Unknown"                                  | `ransomware_use`: true or false                              | a Boolean is simpler and less error-prone to filter on                                     |
+| `forensicTriage`: "Yes" or "No"                                                     | `forensic_triage`: true or false                             | the same reason                                                                            |
+| `notes`: links in one string, separated by semicolons                               | `sources`: a list of links                                   | a list can be used directly by a client; renamed so that `notes` is free for user comments |
+| not present                                                                         | `notes`: a list of sub-documents                             | comments added by users                                                                    |
+| from the CVE record                                                                 | `cvss`, `affected`, `references`, `date_published`           | the details added from the second source                                                   |
+
+`cvss` is an embedded document, while `affected`, `references` and `notes` are lists of sub-documents, each with its own `_id`. A shortened example of a stored document, for CVE-2021-44228 ("Log4Shell"), is shown below; the long text is cut, and only the first of its 53 references is kept.
+
+```json
+{
+  "cve_id": "CVE-2021-44228",
+  "vendor": "Apache",
+  "product": "Log4j2",
+  "name": "Apache Log4j2 Remote Code Execution Vulnerability",
+  "description": "Apache Log4j2 contains a vulnerability where JNDI features do not protect against ...",
+  "required_action": "For all affected software assets for which updates exist, ...",
+  "date_added": "2021-12-10",
+  "due_date": "2021-12-24",
+  "ransomware_use": true,
+  "forensic_triage": false,
+  "cwes": ["CWE-20", "CWE-400", "CWE-502"],
+  "sources": ["https://nvd.nist.gov/vuln/detail/CVE-2021-44228"],
+  "notes": [
+    {
+      "_id": "6ae0...d8d2",
+      "username": "aoife",
+      "text": "Upgraded Log4j2 to 2.17.1 ...",
+      "created_at": "2026-10-27"
+    }
+  ],
+  "cvss": {
+    "base_score": 10,
+    "severity": "CRITICAL",
+    "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H"
+  },
+  "affected": [
+    {
+      "_id": "6ae0...9292",
+      "vendor": "Apache Software Foundation",
+      "product": "Apache Log4j2",
+      "versions": ["2.0-beta9 to before log4j-core*"]
+    }
+  ],
+  "references": [
+    {
+      "_id": "6ae0...9293",
+      "url": "https://logging.apache.org/log4j/2.x/security.html",
+      "tags": []
+    }
+  ],
+  "date_published": "2021-12-10"
+}
+```
+
+### 3.2 Collections
+
+| Collection        | What each document holds                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `vulnerabilities` | one vulnerability, as in the example above. Each note holds its author's `username`, the `text` and `created_at`, plus `edited_at` once it has been changed                                                                                                                                                                                                                                |
+| `users`           | one account: `name`, `username`, `email`, the bcrypt `password` hash, the `admin` flag and `created_at`, plus two lists of sub-documents. Each entry in `assets` is a piece of software the user runs (`vendor`, `product`, `version`, `importance` from 1 to 3, `internet_facing` and `added_on`), and each entry in `fixed` is a vulnerability they have fixed (`cve_id` and `fixed_on`) |
+| `blacklist`       | one logged-out `token` and the time it `expires_at`                                                                                                                                                                                                                                                                                                                                        |
+| `imports`         | a single document (`_id: "kev"`) recording the catalogue `version` the database holds, a SHA-256 `fingerprint` of its contents, the `count`, the `cve_ids` it loaded and `imported_at` (Sections 10.1 and 10.2)                                                                                                                                                                            |
+
+### 3.3 Indexes
+
+| Collection        | Index                                    | What it is for                                                     |
+| ----------------- | ---------------------------------------- | ------------------------------------------------------------------ |
+| `vulnerabilities` | `cve_id` (unique)                        | finding a vulnerability by its ID quickly, and refusing duplicates |
+|                   | `name` and `description` (text)          | the keyword search, `q`                                            |
+|                   | `vendor` and `product` (compound)        | matching vulnerabilities to the software a user runs               |
+|                   | `date_added` (descending)                | listing the newest entries first                                   |
+|                   | `cvss.base_score` (descending)           | filtering and sorting by severity                                  |
+| `users`           | `username` (unique) and `email` (unique) | refusing a second account with the same username or email          |
+| `blacklist`       | `expires_at` (TTL)                       | MongoDB deletes each token by itself once it would have expired    |
+|                   | `token`                                  | the check made on every request that needs a login                 |
+
+All of them are made by one function, `create_indexes()` in `import_data.py`. The import calls it before it writes anything, `seed_users.py` calls it after rebuilding the accounts, and `create_indexes.py` calls it after the data has been loaded with `mongoimport`. MongoDB skips any index that already exists.
+
+## 4. Technologies Used
+
+| Technology               | Version                                    | Role in the project                                                          |
+| ------------------------ | ------------------------------------------ | ---------------------------------------------------------------------------- |
+| Python                   | 3.12 (3.11 or later needed)                | implementation language                                                      |
+| Flask                    | 3.1                                        | web framework and routing                                                    |
+| MongoDB Community Server | 9.0 (5.0 or later needed, for `$dateDiff`) | document database                                                            |
+| PyMongo                  | 4.19                                       | MongoDB driver for Python                                                    |
+| PyJWT                    | 2.15                                       | creating and checking login tokens                                           |
+| bcrypt                   | 5.0                                        | hashing passwords                                                            |
+| Requests                 | 2.34                                       | downloading the source data                                                  |
+| python-dotenv            | 1.2                                        | reading settings from the `.env` file                                        |
+| MongoDB Database Tools   | 100.x                                      | `mongoexport` and `mongoimport`, only needed to make or load the data export |
+| Postman                  | current                                    | the automated test collection                                                |
+
+The exact version of every library is pinned in `requirements.txt`.
+
+## 5. Installation and Running
+
+All commands are run from the `knight` folder (the folder that holds `app.py`) and assume MongoDB is running on `127.0.0.1:27017`.
+
+**Step 1: create a virtual environment and install the libraries.**
+
+On Windows:
+
+```
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+On macOS or Linux:
+
+```
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
+
+**Step 2: add the settings.** Copy `.env.example` to `.env`, and change `SECRET_KEY` to a long random string, for example the output of `python -c "import secrets; print(secrets.token_hex(32))"`. `SECRET_KEY` signs every login token, so it must never be shared or committed to Git.
+
+| Setting         | Required         | Meaning                                                                                               |
+| --------------- | ---------------- | ----------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`  | yes              | the MongoDB connection string, `mongodb://127.0.0.1:27017` in the template                            |
+| `DATABASE_NAME` | yes              | the name of the database, `knight`                                                                    |
+| `SECRET_KEY`    | yes, for the app | the key that signs login tokens                                                                       |
+| `CVE_BASE_URL`  | no               | where `fetch_cve.py` downloads CVE records from; the CVE Program's `cvelistV5` repository if left out |
+| `KEV_URL`       | no               | where `update_kev.py` downloads the catalogue from; CISA's `kev-data` repository if left out          |
+
+If a required setting is missing or empty, every data script stops with a one-line message that names it, such as `ERROR: DATABASE_URL is missing from the .env file`, and `app.py` will not start, with an error that names the missing setting.
+
+**Step 3: load the data**, in one of two ways.
+
+_From the data export_, which is quickest. Unzip `knight_data.zip`, which is handed in with the code, into the `knight` folder, then import each collection and create the indexes:
+
+```
+mongoimport --db=knight --collection=vulnerabilities --file=vulnerabilities.json
+mongoimport --db=knight --collection=users --file=users.json
+mongoimport --db=knight --collection=blacklist --file=blacklist.json
+mongoimport --db=knight --collection=imports --file=imports.json
+python data/create_indexes.py
+```
+
+These commands use the database name `knight`, so `--db` needs changing if `DATABASE_NAME` is different. `mongoexport` does not save indexes, so `create_indexes.py` makes them again, including the text index that the keyword search needs and the unique indexes that refuse duplicates. The export holds catalogue version 2026.10.26, the five test accounts in Section 6 and three example notes.
+
+_Or from the original sources:_
+
+```
+python data/update_kev.py
+python data/seed_users.py
+```
+
+`update_kev.py` downloads the newest catalogue and compares its SHA-256 fingerprint with the one stored in the `imports` collection. If the database already holds that version, it stops there. Otherwise it saves the new catalogue, runs `fetch_cve.py` to download the CVE records that are not already saved, and runs `import_data.py` to merge everything into MongoDB. On the first run that means all 1,758 records (about 31 MB), which takes several minutes because the script pauses briefly between downloads; later runs only fetch what is new. Pressing Ctrl+C keeps the records saved so far, so running the script again carries on where it stopped.
+
+To load exactly the catalogue version kept in `data/` (2026.10.26) rather than the newest one, run the two steps separately:
+
+```
+python data/fetch_cve.py
+python data/import_data.py
+```
+
+`seed_users.py` adds the five test accounts in Section 6. It drops and rebuilds the `users` and `blacklist` collections each time it runs, so any other accounts are removed.
+
+_Optionally, dummy users._ To try Knight with more data, `generate_users.py` adds dummy users (20 unless another number from 1 to 100 is given). Each one runs one to four of the 50 most common products in the catalogue, has some of those vulnerabilities marked as fixed, and has written a few notes. They are named `dummy_user01`, `dummy_user02` and so on, and all log in with `dummy-pass-2026`. Running the script again replaces them, and `remove` deletes them together with their notes:
+
+```
+python data/generate_users.py 20
+python data/generate_users.py remove
+```
+
+`seed_users.py` also removes the dummy accounts, but not their notes, so `remove` is the cleaner way to take them out.
+
+**Step 4: start the API.**
+
+```
+python app.py
+```
+
+The API then answers at `http://127.0.0.1:5001/api/v1`, and `http://127.0.0.1:5001/` returns "Knight is running". Knight uses port 5001 instead of Flask's usual 5000, because Windows had reserved port 5000 on the machine it was developed on. Debug mode is off, so a crash returns a JSON error rather than Flask's debugger page.
+
+## 6. Testing
+
+The Postman collection needs the API running and the test accounts loaded, because it logs in as `admin`. Import `postman/Knight.postman_collection.json` and `postman/Knight.postman_environment.json` into Postman, choose the Knight environment (its `base_url` is `http://127.0.0.1:5001/api/v1`), and run the collection in the Collection Runner.
+
+The 76 requests are grouped into six folders (Auth, Vulnerabilities, Notes, Assets and exposure, Stats, and Admin), use all 33 endpoints and run 324 tests. Each request has its own tests on the status code and, for most, the content of the reply, and a collection-level script adds three checks to every request: that it answers in under a second, that it sends JSON (except for a 204), and that every error has the `{"error": ...}` shape. The run registers a new user with a unique name (`tester` followed by a timestamp), adds and removes its own test vulnerability and notes, and deletes the new user at the end, so it can be run again and again without changing the catalogue or the test accounts.
+
+The test accounts, created by `seed_users.py` and included in the export:
+
+| Username | Password          | Role and software                                                                                                      |
+| -------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `admin`  | `admin-pass-2026` | administrator, no software                                                                                             |
+| `aoife`  | `aoife-pass-2026` | Microsoft Windows, Apache Log4j2 and Microsoft Exchange Server; has already marked Log4Shell (CVE-2021-44228) as fixed |
+| `james`  | `james-pass-2026` | Apache Tomcat, Linux Kernel and Roundcube Webmail                                                                      |
+| `mei`    | `mei-pass-2026`   | Apple macOS, Google Chromium V8 and Adobe Acrobat and Reader                                                           |
+| `seun`   | `seun-pass-2026`  | Fortinet FortiOS, Cisco IOS and IOS XE Software, and Palo Alto Networks PAN-OS                                         |
+
+These passwords are for the local test accounts only.
+
+## 7. API Endpoints
+
+Every address starts with `http://127.0.0.1:5001/api/v1/`. Request bodies are form data (`x-www-form-urlencoded`). A logged-in user sends their token in the `x-access-token` header. In the "Who" column, _Anyone_ needs no token, _Logged in_ needs a valid token and _Admin_ needs an administrator's token.
+
+| Method | Address                                    | Purpose                                                                                 | Who                    | Status codes            |
+| ------ | ------------------------------------------ | --------------------------------------------------------------------------------------- | ---------------------- | ----------------------- |
+| POST   | `auth/register`                            | Register an account                                                                     | Anyone                 | 201, 400, 409           |
+| POST   | `auth/login`                               | Log in with Basic Auth and get a token                                                  | Anyone                 | 200, 401                |
+| POST   | `auth/logout`                              | Log out: the token is blacklisted                                                       | Logged in              | 200, 401                |
+| GET    | `auth/me`                                  | Show my own account                                                                     | Logged in              | 200, 401                |
+| GET    | `vulnerabilities`                          | List the catalogue, with filters, keyword search, sorting and pages                     | Anyone                 | 200, 400                |
+| POST   | `vulnerabilities`                          | Add a vulnerability                                                                     | Admin                  | 201, 400, 401, 403, 409 |
+| GET    | `vulnerabilities/<cve_id>`                 | Show one vulnerability in full                                                          | Anyone                 | 200, 400, 404           |
+| PUT    | `vulnerabilities/<cve_id>`                 | Change a vulnerability                                                                  | Admin                  | 200, 400, 401, 403, 404 |
+| DELETE | `vulnerabilities/<cve_id>`                 | Delete a vulnerability                                                                  | Admin                  | 204, 400, 401, 403, 404 |
+| GET    | `vulnerabilities/<cve_id>/references`      | Show a vulnerability's references                                                       | Anyone                 | 200, 400, 404           |
+| GET    | `vulnerabilities/<cve_id>/notes`           | List the notes on a vulnerability                                                       | Anyone                 | 200, 400, 404           |
+| POST   | `vulnerabilities/<cve_id>/notes`           | Add a note                                                                              | Logged in              | 201, 400, 401, 404      |
+| GET    | `vulnerabilities/<cve_id>/notes/<note_id>` | Show one note                                                                           | Anyone                 | 200, 400, 404           |
+| PUT    | `vulnerabilities/<cve_id>/notes/<note_id>` | Edit a note                                                                             | Its author or an admin | 200, 400, 401, 403, 404 |
+| DELETE | `vulnerabilities/<cve_id>/notes/<note_id>` | Delete a note                                                                           | Its author or an admin | 204, 400, 401, 403, 404 |
+| GET    | `users/me/assets`                          | List my software                                                                        | Logged in              | 200, 401                |
+| POST   | `users/me/assets`                          | Add a piece of software                                                                 | Logged in              | 201, 400, 401, 409      |
+| GET    | `users/me/assets/<asset_id>`               | Show one of my assets                                                                   | Logged in              | 200, 400, 401, 404      |
+| PUT    | `users/me/assets/<asset_id>`               | Change an asset's version, importance or internet facing                                | Logged in              | 200, 400, 401, 404      |
+| DELETE | `users/me/assets/<asset_id>`               | Delete one of my assets                                                                 | Logged in              | 204, 400, 401, 404      |
+| GET    | `users/me/exposure`                        | Which exploited vulnerabilities affect my software, by priority, with fixed and overdue | Logged in              | 200, 400, 401           |
+| GET    | `users/me/fixed`                           | List what I have fixed                                                                  | Logged in              | 200, 401                |
+| PUT    | `users/me/fixed/<cve_id>`                  | Mark a vulnerability as fixed                                                           | Logged in              | 201, 200, 400, 401, 404 |
+| DELETE | `users/me/fixed/<cve_id>`                  | Take it off my fixed list                                                               | Logged in              | 204, 400, 401, 404      |
+| GET    | `stats/vendors`                            | The vendors with the most vulnerabilities                                               | Anyone                 | 200, 400                |
+| GET    | `stats/cwes`                               | The most common weaknesses (CWEs)                                                       | Anyone                 | 200, 400                |
+| GET    | `stats/timeline`                           | How many were added each year, and how many are used by ransomware                      | Anyone                 | 200, 400                |
+| GET    | `stats/severity`                           | How many are low, medium, high or critical, or have no score                            | Anyone                 | 200, 400                |
+| GET    | `stats/summary`                            | The total, ransomware count, average score and five newest                              | Anyone                 | 200, 400                |
+| GET    | `users`                                    | List users, without password hashes                                                     | Admin                  | 200, 400, 401, 403      |
+| GET    | `users/<user_id>`                          | Show one user                                                                           | Admin                  | 200, 400, 401, 403, 404 |
+| PATCH  | `users/<user_id>`                          | Give or take away admin rights                                                          | Admin                  | 200, 400, 401, 403, 404 |
+| DELETE | `users/<user_id>`                          | Delete a user                                                                           | Admin                  | 204, 400, 401, 403, 404 |
+
+Two codes are left out of the table because any endpoint can return them: 405 when the address exists but does not accept the method, and 503 when MongoDB cannot be reached.
+
+A few rules sit behind these codes. Only a note's author or an administrator can change or delete it. An administrator cannot remove their own admin rights or delete their own account (403), so Knight can never be left without one by mistake. A vulnerability can only be marked as fixed if it affects one of the user's assets (400 otherwise); marking it a second time returns 200 instead of 201 and does not add it twice. Adding the same software twice returns 409.
+
+### 7.1 Query parameters
+
+| Endpoint                                            | Parameter                        | What it accepts                                                            |
+| --------------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------- |
+| `vulnerabilities`                                   | `page`, `page_size`              | 1 to 10,000 and 1 to 100; the defaults are 1 and 10                        |
+|                                                     | `vendor`                         | one or more vendor names, exactly as in the catalogue, separated by commas |
+|                                                     | `product`                        | part of a product name, in any case                                        |
+|                                                     | `severity`                       | `low`, `medium`, `high` or `critical`, separated by commas                 |
+|                                                     | `cwe`                            | one or more CWE IDs, such as `CWE-79,CWE-787`                              |
+|                                                     | `min_cvss`, `max_cvss`           | a CVSS score from 0 to 10                                                  |
+|                                                     | `from`, `to`                     | a date added to the catalogue, as `YYYY-MM-DD`                             |
+|                                                     | `ransomware`, `forensic`         | `true` or `false`                                                          |
+|                                                     | `q`                              | words to search for in the name and description                            |
+|                                                     | `sort`                           | `date_added` (the default), `date_published`, `cvss`, `vendor` or `cve_id` |
+|                                                     | `order`                          | `desc` (the default) or `asc`                                              |
+| `users/me/exposure`                                 | `page`, `page_size`              | as above                                                                   |
+|                                                     | `min_priority`                   | the lowest priority to include, from 0 to 18                               |
+|                                                     | `ransomware`, `fixed`, `overdue` | `true` or `false`                                                          |
+| `stats/vendors`, `stats/cwes`                       | `top`                            | how many rows to return, from 1 to 100; the default is 10                  |
+| `users`                                             | `page`, `page_size`              | as above                                                                   |
+| `stats/timeline`, `stats/severity`, `stats/summary` | none                             |                                                                            |
+
+The parameters can be combined, for example `vulnerabilities?vendor=Microsoft&severity=critical&ransomware=true&sort=cvss`. A keyword search adds a `score` to each result, and without a `sort` the best matches come first. On all of these endpoints an unknown parameter is refused with a message that lists the allowed ones, so a typing mistake such as `vendr` cannot go unnoticed.
+
+The list of vulnerabilities, the exposure report and the list of users come in pages, in the shape `{"page": 1, "page_size": 10, "pages": 176, "total": 1758, "results": [...]}`.
+
+### 7.2 Request bodies
+
+| Endpoint                                                                                 | Fields                                                                                                                                                                                                                                                                              |
+| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST `auth/register`                                                                     | `name` (up to 100 characters), `username` (3 to 30 letters, digits or underscores, saved in lower case), `email` and `password` (at least 8 characters and at most 72 bytes, the most bcrypt can use); all four are required                                                        |
+| POST `auth/login`                                                                        | no body: the username and password are sent with Basic Auth                                                                                                                                                                                                                         |
+| POST `vulnerabilities`                                                                   | required: `cve_id`, `vendor`, `product`, `name` and `description`; optional: `required_action`, `date_added` and `due_date` (as `YYYY-MM-DD`), `ransomware_use` (`true` or `false`), `cwes` (separated by commas) and `cvss_score` (0 to 10, from which the severity is worked out) |
+| PUT `vulnerabilities/<cve_id>`                                                           | any of the same fields except `cve_id`, at least one                                                                                                                                                                                                                                |
+| POST `vulnerabilities/<cve_id>/notes` and PUT `vulnerabilities/<cve_id>/notes/<note_id>` | `text`, up to 1,000 characters                                                                                                                                                                                                                                                      |
+| POST `users/me/assets`                                                                   | required: `vendor` and `product`; optional: `version`, `importance` (1, 2 or 3; 2 if left out) and `internet_facing` (`true` or `false`; `false` if left out)                                                                                                                       |
+| PUT `users/me/assets/<asset_id>`                                                         | `version`, `importance` or `internet_facing`, at least one                                                                                                                                                                                                                          |
+| PATCH `users/<user_id>`                                                                  | `admin`: `true` or `false`                                                                                                                                                                                                                                                          |
+
+Text is trimmed, must not be empty and cannot contain a null character. An unknown field is refused in the same way as an unknown parameter. When software is added, Knight looks up its vendor and product in the catalogue, ignoring capitals, and saves the catalogue's spelling, so `apache` and `log4j2` are stored as `Apache` and `Log4j2` and still match.
+
+### 7.3 Replies and errors
+
+Adding a vulnerability, note or asset returns 201 with the new item's full address, such as `{"url": "http://127.0.0.1:5001/api/v1/users/me/assets/<asset_id>"}`, and changing one returns 200 with the same. Adding software also returns how many known vulnerabilities it has. Registering, logging out and marking a fix return a short `message`, logging in returns `{"token": "..."}`, and a delete returns 204 with no body. Dates are sent as `YYYY-MM-DD`, MongoDB IDs as plain strings, and each document's fields keep the order they were saved in.
+
+Every error has the same shape, `{"error": "<message>"}`, so a client only has to handle one format:
+
+| Status                    | When it is used                                                                    | Example                              |
+| ------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------ |
+| 400 Bad Request           | a value is missing, of the wrong type or out of range, or a name is unknown        | `vulnerabilities?min_cvss=high`      |
+| 401 Unauthorized          | no token, a wrong password, or a token that is invalid, expired or logged out      | `auth/me` with no token              |
+| 403 Forbidden             | logged in, but not allowed                                                         | a normal user adding a vulnerability |
+| 404 Not Found             | the item or the address does not exist                                             | `vulnerabilities/CVE-1999-0001`      |
+| 405 Method Not Allowed    | the address does not accept that method; the `Allow` header lists the ones it does | PUT `users/<user_id>`                |
+| 409 Conflict              | the item already exists                                                            | registering a username twice         |
+| 500 Internal Server Error | Knight itself failed; the details are hidden                                       | none expected                        |
+| 503 Service Unavailable   | MongoDB did not answer within five seconds                                         | any request while MongoDB is stopped |
+
+## 8. How the Exposure Report Works
+
+The report is built by one aggregation pipeline on the `users` collection (`blueprints/exposure/exposure.py`). It starts from the logged-in user's document, makes one document per asset with `$unwind`, joins each asset to the vulnerabilities with the same vendor and product using `$lookup`, and makes one row for each asset and vulnerability pair. `$addFields` then works out the priority, whether the vulnerability is fixed, how many days it has been open and whether it is overdue, and `$facet` returns the total and one page in a single trip to the database.
+
+**Priority.** Each row gets a priority from 0 to 18:
+
+| Part                         | Points                           |
+| ---------------------------- | -------------------------------- |
+| CVSS base score              | 0 to 10 (0 if there is no score) |
+| Used by ransomware           | +3                               |
+| The asset is internet facing | +2                               |
+| The asset's importance       | +1, +2 or +3                     |
+
+For example, Log4Shell on the test user `aoife`'s Log4j2 server, which is internet facing and rated as most important, scores 10 + 3 + 2 + 3 = 18, the maximum.
+
+**Overdue.** Following the Cyber Essentials requirement to install high-risk and critical updates within 14 days (NCSC, n.d.), a row is overdue when it has not been marked as fixed, its CVSS score is 7 or more, and more than 14 days have passed since the later of two dates: the day CISA listed it and the day the user added that software to Knight. The later date is used because a user cannot be expected to fix software before they have told Knight they run it.
+
+Rows still to fix come first, highest priority first. Each row gives the CVE ID and name, the asset's vendor, product and ID, the priority, `fixed`, `overdue` and `days_open`, the CVSS score, ransomware use, whether the asset is internet facing, its importance, the date the vulnerability was added and CISA's required action.
+
+## 9. Project Structure
+
+```
+knight/
+├── app.py              creates the Flask app, its JSON rules and the error handlers
+├── config.py           reads the settings and creates the database connection
+├── globals.py          the database connection and secret key shared by the blueprints
+├── validation.py       every check on the values a request sends
+├── decorators.py       @jwt_required and @admin_required
+├── blueprints/
+│   ├── auth/               register, log in, log out, who am I
+│   ├── vulnerabilities/    the catalogue: search, filters and CRUD
+│   ├── notes/              notes inside each vulnerability
+│   ├── assets/             each user's software
+│   ├── exposure/           the "Am I affected?" report
+│   ├── fixed/              each user's fixed list
+│   ├── stats/              the five catalogue reports
+│   └── users/              account management for administrators
+├── data/
+│   ├── known_exploited_vulnerabilities.json    the KEV catalogue, version 2026.10.26
+│   ├── fetch_cve.py        downloads the CVE record for each vulnerability
+│   ├── import_data.py      reshapes the data and merges it into MongoDB, and holds
+│   │                       the helpers the other data scripts share
+│   ├── update_kev.py       checks for a new catalogue, then downloads and imports it
+│   ├── seed_users.py       adds the five test accounts
+│   ├── generate_users.py   adds dummy users with random software, fixes and notes
+│   ├── create_indexes.py   makes the indexes after mongoimport
+│   └── cve/                the downloaded CVE records (not kept in Git)
+├── postman/            the test collection and its environment
+├── .env.example        a template for the settings file
+├── .gitignore          keeps venv, .env and the CVE records out of Git
+└── requirements.txt    the libraries and their exact versions
+```
+
+Each blueprint lives in its own folder, as `blueprints/<name>/<name>.py`, and all eight are registered in `app.py` under the prefix `/api/v1`.
+
+## 10. Design Decisions
+
+The full reasoning behind each decision, with the alternatives considered, is in my Design and Development document. In brief:
+
+**10.1 Updating the data instead of reloading it.** My first version of the import script deleted the whole collection and inserted every document again on each run. This was simple, but every re-import would have deleted the notes users had written. The current version compares the new data with what is already stored and only writes the differences: new vulnerabilities are inserted, existing ones have only their changed fields updated, and the `_id`s of unchanged affected products and references are kept. A vulnerability that CISA removes from the catalogue is deleted, unless users have written notes on it, in which case it is kept and a warning is shown. A vulnerability that an administrator added through the API is never deleted by an import, because the `imports` record lists the CVE IDs the previous import loaded, and only those can be removed. All the changes are sent to MongoDB in a single bulk operation.
+
+**10.2 Detecting new versions from the database.** After each successful import, the catalogue version and a SHA-256 fingerprint of its contents are saved in the `imports` collection. `update_kev.py` compares a newly downloaded catalogue against this record, not against the file on disk, so an import that fails halfway through is noticed and repeated on the next run.
+
+**10.3 Which severity score to use.** A CVE record can contain scores from more than one organisation. Knight uses the score in CISA's own section of the record (`CISA-ADP`) where there is one, and otherwise the score from the organisation that issued the CVE. Only CVSS v3.0 and v3.1 scores are used, so that every score falls into the same severity bands (FIRST, 2019).
+
+**10.4 Sub-documents for user data.** Notes live inside their vulnerability, and assets and fixes inside their user, because each is always read together with its parent. Vulnerabilities are shared by every user, so they have a collection of their own, and the exposure report joins the two.
+
+**10.5 Tokens with a blacklist.** Logging in returns a JSON Web Token, signed with HS256, that lasts 30 minutes (Jones, Bradley and Sakimura, 2015). Logging out adds the token to a blacklist, which a TTL index empties by itself. Every protected request also reads the user from the database, so a deleted account or removed admin rights take effect at once rather than when the token expires. The `users/me/...` addresses take the user from the token, never from the URL, so one user cannot reach another's software by changing an ID.
+
+**10.6 One place for settings and checks.** All settings are read in `config.py`, and every check on request values lives in `validation.py`, so each endpoint validates in the same way and gives the same style of message. Two of the limits came from crashes found during testing: a very large `page` made the skip too big for MongoDB, so pages stop at 10,000, and a null character in the `product` filter broke MongoDB's regular expression, so text containing one is refused.
+
+**10.7 One error handler for every HTTP error.** Rather than writing a handler for each status code, `app.py` has one handler for all of Werkzeug's HTTP errors, which turns each into `{"error": ...}` while keeping headers such as `Allow`. A second handler turns a lost MongoDB connection into a 503, and `config.py` sets a five-second timeout so that the reply comes quickly instead of after PyMongo's default 30 seconds.
+
+**10.8 Safe data scripts.** Downloads are first written to a temporary `.part` file and only renamed once they are complete, so a download that was cut off part way never looks like a saved record. `fetch_cve.py` gives up after five failed downloads in a row, as that usually means the network is down. All six data scripts share the same helpers from `import_data.py`: `get_database()` checks that MongoDB is answering before anything is changed, and `run_script()` turns a known problem into a one-line message and exit code 1, and Ctrl+C into exit code 130, instead of a traceback.
+
+## 11. Limitations
+
+- **Versions are not matched.** Knight matches software on vendor and product only, so Log4j2 2.14.1 and a patched 2.17.1 get the same answer.
+- **Keyword search matches whole words.** `q=log4j` finds nothing, while `q=log4j2` finds two entries.
+- **The data is a snapshot.** CISA adds entries several times a week, so in a real deployment `update_kev.py` would need to run on a schedule, for example once a day.
+- **Only CVSS v3 is supported.** The 80 vulnerabilities that only have a CVSS v4.0 score have no score in Knight, so their priority comes from the other three parts alone, and they never count as overdue.
+- **An import overwrites administrators' edits.** If an administrator changes a field that also comes from CISA, such as the description, the next import sets it back to CISA's value.
+- **No limit on login attempts.** A password could be guessed by trying many in a row.
+- **Tokens cannot be refreshed.** Users must log in again after 30 minutes.
+- **Saved CVE records are not refreshed.** Once a record has been downloaded it is not fetched again, so later corrections are missed unless the saved copy is deleted.
+
+## 12. Future Work
+
+1. Matching software versions against the version ranges in each CVE record, or against CPE names.
+2. Supporting CVSS v4.0 scores, and adding exploit-likelihood data such as EPSS to the priority.
+3. Recording which fields an administrator has edited, so that an import leaves them alone.
+4. Limiting failed login attempts, and adding refresh tokens.
+5. Running `update_kev.py` on a schedule, and telling users when a new vulnerability affects their software.
+6. A front end built on the API.
+
+## 13. Use of Generative AI
+
+I used generative AI tools while developing Knight: a tutoring chat that guided me through the build plan stage by stage, and Claude Code. Claude Code helped with the error handling in the data scripts, the `config.py` module, the incremental import and the update script. Working from the lesson kit's finished code, it also added test accounts, the index script and the Postman collection. Later it tidied my own files to the PEP 8 style and helped write this README.
+
+## References
+
+CISA (2021) _BOD 22-01: Reducing the Significant Risk of Known Exploited Vulnerabilities_. Available at: https://www.cisa.gov/news-events/directives/bod-22-01-reducing-significant-risk-known-exploited-vulnerabilities
+
+CISA (2026) _Known Exploited Vulnerabilities Catalog_. Available at: https://www.cisa.gov/known-exploited-vulnerabilities-catalog
+
+CVE Program (2026) _cvelistV5: CVE records in JSON 5 format_. Available at: https://github.com/CVEProject/cvelistV5
+
+FIRST (2019) _Common Vulnerability Scoring System v3.1: Specification Document_. Available at: https://www.first.org/cvss/v3.1/specification-document
+
+Jones, M., Bradley, J. and Sakimura, N. (2015) _JSON Web Token (JWT)_. RFC 7519. Available at: https://www.rfc-editor.org/rfc/rfc7519
+
+NCSC (n.d.) _About Cyber Essentials_. Available at: https://www.ncsc.gov.uk/cyberessentials/overview

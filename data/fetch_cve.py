@@ -1,16 +1,21 @@
-"""Download the CVE record for every vulnerability in the KEV file"""
+"""Download the CVE record for each KEV entry"""
 import os
 import sys
 import time
 import requests
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # config.py can be imported
-from config import SettingsError, get_setting  # noqa: E402
-from import_data import (CVE_DIR, CVE_PATTERN, KEV_FILE, ImportFailed, get_cve_id,  # noqa: E402
-                         load_kev_file, warn, write_file_safely)
+# To import config.py and import_data.py
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from config import get_setting  # noqa: E402
+from import_data import (CVE_DIR, CVE_PATTERN, KEV_FILE,  # noqa: E402
+                         ImportFailed, get_cve_id, load_kev_file, run_script,
+                         warn, write_file_safely)
 
 MAX_FAILURES_IN_A_ROW = 5  # stop early when the network is down
+# default, CVE_BASE_URL in .env overrides it (config.py loads .env)
+CVE_BASE_URL = ("https://raw.githubusercontent.com/CVEProject/cvelistV5/"
+                "main/cves")
 
-session = requests.Session()  # reuses one connection for every download
+session = requests.Session()  # reuse one connection
 
 
 def record_url(base_url, cve_id):
@@ -20,22 +25,20 @@ def record_url(base_url, cve_id):
 
 
 def download_record(url, path):
-    """
-    Download one CVE record and save it to path
-    Gives False if the CVE list has no record for it
-    Raises requests.RequestException if the download failed
-    """
+    """Download and save one record. False on 404, raises on other errors"""
     response = session.get(url, timeout=30)
     if response.status_code == 404:
         return False
-    response.raise_for_status()  # other errors, such as 429 too many requests or 500
-    response.json()  # check it is JSON before saving it
-    write_file_safely(path, response.content)  # cut-off download never looks like a saved record
+    # Other errors such as 429 too many requests or 500
+    response.raise_for_status()
+    response.json()  # checks is it JSON or not before saving it
+    # .part file first, so a cut-off download is not kept
+    write_file_safely(path, response.content)
     return True
 
 
 def main():
-    base_url = get_setting("CVE_BASE_URL").rstrip("/")
+    base_url = get_setting("CVE_BASE_URL", CVE_BASE_URL).rstrip("/")
     version, entries = load_kev_file(KEV_FILE)
     print(f"Downloading CVE records for KEV data version {version}")
     try:
@@ -53,7 +56,7 @@ def main():
             continue
         path = os.path.join(CVE_DIR, f"{cve_id}.json")
         if os.path.exists(path):
-            continue  # saved on an earlier run
+            continue  # already downloaded
 
         try:
             if download_record(record_url(base_url, cve_id), path):
@@ -68,9 +71,11 @@ def main():
             failed.append(cve_id)
             failures_in_a_row += 1
             if failures_in_a_row == MAX_FAILURES_IN_A_ROW:
-                raise ImportFailed(f"{MAX_FAILURES_IN_A_ROW} downloads failed in a row, check your internet "
-                                   "connection and CVE_BASE_URL. Records saved so far are kept") from e
-        time.sleep(0.1)  # a short pause to be polite to the server
+                raise ImportFailed(
+                    f"{MAX_FAILURES_IN_A_ROW} downloads failed in a row, "
+                    "check your internet connection and CVE_BASE_URL. "
+                    "Records saved so far are kept") from e
+        time.sleep(0.1)  # do not hammer the server
 
     print(f"Downloaded {downloaded} new records")
     saved = sum(1 for name in os.listdir(CVE_DIR) if name.endswith(".json"))
@@ -78,15 +83,10 @@ def main():
     if not_found:
         print("Not in the CVE list:", ", ".join(not_found))
     if failed:
-        raise ImportFailed(f"{len(failed)} downloads failed, run again to retry them: {', '.join(failed)}")
+        raise ImportFailed(f"{len(failed)} downloads failed, run again to "
+                           f"retry them: {', '.join(failed)}")
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except (ImportFailed, SettingsError) as e:
-        print(f"ERROR: {e}", file=sys.stderr)
-        sys.exit(1)
-    except KeyboardInterrupt:
-        print("Cancelled, records saved so far are kept, run again to continue", file=sys.stderr)
-        sys.exit(130)
+    run_script(main, "Cancelled, records saved so far are kept, "
+                     "run again to continue")

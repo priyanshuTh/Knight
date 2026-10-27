@@ -1,4 +1,4 @@
-"""Load CISA KEV Catalogue data into knight database"""
+"""Import the KEV catalogue and CVE details into MongoDB."""
 import hashlib
 import json
 import os
@@ -9,77 +9,110 @@ from bson import ObjectId
 from pymongo import DeleteMany, InsertOne, UpdateOne
 from pymongo.errors import BulkWriteError, PyMongoError
 
-# Find the data files
+# data file paths
 DATA_DIR = os.path.dirname(os.path.abspath(__file__))
 KEV_FILE = os.path.join(DATA_DIR, "known_exploited_vulnerabilities.json")
 CVE_DIR = os.path.join(DATA_DIR, "cve")  # filled by fetch_cve.py
 COLLECTION = "vulnerabilities"
-USER_FIELDS = ("notes",)  # filled by people through the API so an import never changes them
-IMPORTS_COLLECTION = "imports"  # remembers which KEV data the database holds
-CVE_PATTERN = re.compile(r"CVE-(\d{4})-(\d{4,})")  # year and number, as in CVE-2021-44228
+# added by users through the API, an import never touches them
+USER_FIELDS = ("notes",)
+IMPORTS_COLLECTION = "imports"  # where KEV data is loaded
+# year and number, e.g. CVE-2021-44228
+CVE_PATTERN = re.compile(r"CVE-(\d{4})-(\d{4,})")
 
-sys.path.insert(0, os.path.dirname(DATA_DIR))  # config.py can be imported
+# so config.py can be imported
+sys.path.insert(0, os.path.dirname(DATA_DIR))
 from config import SettingsError, connect_database  # noqa: E402
 
+
 class ImportFailed(Exception):
-    """
-    Raised when a data script cannot continue
-    """
+    """A data script can't continue."""
+
 
 def warn(message):
     print(f"WARNING: {message}", file=sys.stderr)
 
+
+def run_script(main, cancelled):
+    """Run main(), showing a short error and exit code, not a traceback."""
+    try:
+        main()
+    except (ImportFailed, SettingsError) as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        sys.exit(1)
+    except KeyboardInterrupt:
+        print(cancelled, file=sys.stderr)
+        sys.exit(130)
+
+
 def get_database():
-    """
-    Connect to MongoDB with the .env settings and check that it is running
-    """
+    """Connect to MongoDB and check it's running."""
     client, db = connect_database()
     try:
-        client.admin.command("ping")  # MongoClient connects lazily so check it now
+        # MongoClient is lazy, so ping it
+        client.admin.command("ping")
     except PyMongoError as e:
         client.close()
-        reason = str(e).split(" (configured timeouts")[0]  # drop pymongo long list of server details
-        raise ImportFailed(f"Could not connect to MongoDB, is it running and is DATABASE_URL right? {reason}") from e
+        # cut pymongo long server details
+        reason = str(e).split(" (configured timeouts")[0]
+        raise ImportFailed("Could not connect to MongoDB, is it running and "
+                           f"is DATABASE_URL right? {reason}") from e
     return client, db
 
+
+def create_indexes(db):
+    """All of Knight's indexes, MongoDB skips the ones that already exist"""
+    try:
+        vulnerabilities = db[COLLECTION]
+        # unique index first, so a CVE cannot be added twice
+        vulnerabilities.create_index("cve_id", unique=True)
+        vulnerabilities.create_index([("name", "text"),
+                                      ("description", "text")])
+        vulnerabilities.create_index([("vendor", 1), ("product", 1)])
+        vulnerabilities.create_index([("date_added", -1)])
+        vulnerabilities.create_index([("cvss.base_score", -1)])
+        db.users.create_index("username", unique=True)
+        db.users.create_index("email", unique=True)
+        # TTL index deletes tokens once expires_at has passed
+        db.blacklist.create_index("expires_at", expireAfterSeconds=0)
+        db.blacklist.create_index("token")
+    except PyMongoError as e:
+        raise ImportFailed(f"Could not create the indexes: {e}") from e
+
+
 def load_kev_file(path):
-    """
-    Read the KEV JSON file and return (catalogVersion, vulnerabilities)
-    """
+    """Read the KEV file, return (version, entries)."""
     try:
         with open(path, encoding="utf-8") as f:
             kev = json.load(f)
     except FileNotFoundError:
         raise ImportFailed(f"Data file not found: {path}") from None
     except json.JSONDecodeError as e:
-        raise ImportFailed(f"{path} is not valid JSON (line {e.lineno}, column {e.colno}): {e.msg}") from e
+        raise ImportFailed(f"{path} is not valid JSON (line {e.lineno}, "
+                           f"column {e.colno}): {e.msg}") from e
     except (OSError, UnicodeDecodeError) as e:
         raise ImportFailed(f"Could not read {path}: {e}") from e
     return kev_entries(kev, path)
 
+
 def kev_entries(kev, source):
-    """
-    Give (catalogVersion, vulnerabilities) from KEV JSON
-    Works with CISA's {"vulnerabilities": [...]} and with a plain list
-    """
+    """(version, entries) from KEV JSON, CISA's format or a plain list."""
     if isinstance(kev, list):
         return "unknown", kev
     if isinstance(kev, dict) and isinstance(kev.get("vulnerabilities"), list):
         return kev.get("catalogVersion", "unknown"), kev["vulnerabilities"]
-    raise ImportFailed(f"{source} has no list of vulnerabilities, is it the KEV catalogue?")
+    raise ImportFailed(f"{source} has no list of vulnerabilities, "
+                       "is it the KEV catalogue?")
+
 
 def kev_fingerprint(entries):
-    """
-    Give a short code that changes whenever any KEV entry changes
-    """
+    """SHA-256 of the entries, changes if any entry changes."""
     text = json.dumps(entries, sort_keys=True)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
+
 def write_file_safely(path, content):
-    """
-    Write bytes to a .part file first and then swap it in,
-    so a failed or cut-off write never leaves a broken file at path
-    """
+    """Write to a .part file then rename, so no half-written files."""
     part_path = path + ".part"
     try:
         with open(part_path, "wb") as f:
@@ -88,11 +121,9 @@ def write_file_safely(path, content):
     except OSError as e:
         raise ImportFailed(f"Could not save {path}: {e}") from e
 
+
 def date_parser(text):
-    """
-    Convert '2023-01-01' to real date
-    Empty or unreadable text gives None
-    """
+    """'2023-01-01' -> datetime, None if empty or invalid."""
     if not text:
         return None
     try:
@@ -101,37 +132,30 @@ def date_parser(text):
         warn(f"Unreadable date {text!r}, storing it as empty")
         return None
 
+
 def split_text(text, separator):
-    """
-    Split text into a list of non-empty parts
-    'link ; ; link' with ";" gives ['link', 'link']
-    Empty text gives an empty list
-    """
+    """Split and drop empty parts: 'a ; ; b' -> ['a', 'b']."""
     if not text or not isinstance(text, str):
         return []
     parts = [part.strip(' ",') for part in text.split(separator)]
     return [part for part in parts if part]
 
+
 def load_cve(cve_id):
-    """
-    Read the saved CVE record for one CVE ID
-    Gives None if fetch_cve.py did not save one, or it cannot be read
-    """
+    """Saved CVE record, or None if missing or unreadable."""
     path = os.path.join(CVE_DIR, f"{cve_id}.json")
     if not os.path.exists(path):
         return None
     try:
         with open(path, encoding="utf-8") as f:
             return json.load(f)
-    except (OSError, ValueError) as e:  # ValueError covers bad JSON and bad encoding
+    except (OSError, ValueError) as e:  # bad JSON or encoding
         warn(f"Could not read {path}: {e}")
         return None
 
+
 def cvss_from(metrics):
-    """
-    Find a CVSS version 3 score in a list of metrics
-    Gives None if there isnot one
-    """
+    """First CVSS v3.x score in the metrics, or None."""
     for metric in metrics:
         score = metric.get("cvssV3_1") or metric.get("cvssV3_0")
         if score:
@@ -142,10 +166,9 @@ def cvss_from(metrics):
             }
     return None
 
+
 def find_cvss(record):
-    """
-    Use CISA own score if it has one, otherwise the CNA score
-    """
+    """CISA-ADP score if there is one, otherwise the CNA's."""
     for adp in record["containers"].get("adp", []):
         if adp["providerMetadata"].get("shortName") == "CISA-ADP":
             cvss = cvss_from(adp.get("metrics", []))
@@ -153,21 +176,18 @@ def find_cvss(record):
                 return cvss
     return cvss_from(record["containers"]["cna"].get("metrics", []))
 
+
 def version_text(version):
-    """
-    Turn one version range into readable text
-    {"version": "2.0", "lessThan": "2.15"} gives "2.0 to before 2.15"
-    """
+    """Version range as text, e.g. '2.0 to before 2.15'."""
     if "lessThan" in version:
         return f"{version['version']} to before {version['lessThan']}"
     if "lessThanOrEqual" in version:
         return f"{version['version']} to {version['lessThanOrEqual']}"
     return version["version"]
 
+
 def find_affected(record):
-    """
-    List the affected products, each with its own id
-    """
+    """Affected products, each with an _id."""
     affected = []
     for item in record["containers"]["cna"].get("affected", []):
         affected.append({
@@ -179,10 +199,9 @@ def find_affected(record):
         })
     return affected
 
+
 def find_references(record):
-    """
-    List the reference links, each with its own id
-    """
+    """Reference links, each with an _id."""
     references = []
     for ref in record["containers"]["cna"].get("references", []):
         references.append({
@@ -192,30 +211,29 @@ def find_references(record):
         })
     return references
 
+
 def add_cve_detail(document):
-    """
-    Add the score, affected products, references and publish date
-    A missing or unexpected CVE record leaves them empty
-    """
-    detail = {"cvss": None, "affected": [], "references": [], "date_published": None}
+    """Add CVSS, affected, references and date_published (empty if none)."""
+    detail = {"cvss": None, "affected": [], "references": [],
+              "date_published": None}
     record = load_cve(document["cve_id"])
     if record is not None:
         try:
+            published = record["cveMetadata"].get("datePublished")
             detail = {
                 "cvss": find_cvss(record),
                 "affected": find_affected(record),
                 "references": find_references(record),
-                "date_published": date_parser(record["cveMetadata"].get("datePublished")),
+                "date_published": date_parser(published),
             }
         except (KeyError, TypeError, AttributeError) as e:
-            warn(f"Unexpected layout in {document['cve_id']}.json ({e!r}), leaving its details empty")
+            warn(f"Unexpected layout in {document['cve_id']}.json ({e!r}), "
+                 "leaving its details empty")
     document.update(detail)
 
+
 def get_cve_id(entry):
-    """
-    Give the entry CVE ID, such as CVE-2021-44228
-    Raises ValueError if the entry has no usable one
-    """
+    """The entry's CVE ID, ValueError if it has no valid one."""
     if not isinstance(entry, dict):
         raise ValueError("entry is not a JSON object")
     cve_id = entry.get("cveID")
@@ -223,13 +241,12 @@ def get_cve_id(entry):
         raise ValueError(f"entry has no valid cveID ({cve_id!r})")
     return cve_id
 
+
 def build_document(entry):
-    """
-    Build a document to insert into the database
-    Raises ValueError if the entry cannot be used
-    """
+    """KEV entry -> MongoDB document. ValueError if it can't be used."""
     cve_id = get_cve_id(entry)
-    cwes = entry.get("cwes")  # a list in the CISA feed, a "CWE-1, CWE-2" string in some copies
+    # a list in CISAs feed a "CWE-1, CWE-2" string in some copies
+    cwes = entry.get("cwes")
 
     document = {
         "cve_id": cve_id,
@@ -243,18 +260,16 @@ def build_document(entry):
         "ransomware_use": entry.get("knownRansomwareCampaignUse") == "Known",
         "forensic_triage": entry.get("forensicTriage") == "Yes",
         "cwes": cwes if isinstance(cwes, list) else split_text(cwes, ","),
-        "sources": split_text(entry.get("notes"), ";"),  # KEV separates links with " ; "
-        "notes": [], # User comments, only used when the CVE is first added
+        # KEV separates links with " ; "
+        "sources": split_text(entry.get("notes"), ";"),
+        "notes": [],  # only used when the CVE is first inserted
     }
     add_cve_detail(document)
     return document
 
 
 def build_documents(entries):
-    """
-    Build documents for every usable entry
-    Bad entries and duplicate CVE ID is skipped with a warning
-    """
+    """Build all documents, skipping bad entries and duplicates."""
     documents = []
     seen = set()
     skipped = 0
@@ -268,7 +283,8 @@ def build_documents(entries):
             continue
 
         if document["cve_id"] in seen:
-            warn(f"Skipping duplicate {document['cve_id']} (entry #{position})")
+            warn(f"Skipping duplicate {document['cve_id']} "
+                 f"(entry #{position})")
             skipped += 1
             continue
 
@@ -277,16 +293,21 @@ def build_documents(entries):
 
     return documents, skipped
 
-def without_ids(items):
-    """
-    Give the list with each item id left out, to compare what the item say
-    """
-    return [{key: value for key, value in item.items() if key != "_id"} for item in items]
 
-def plan_writes(documents, existing):
+def without_ids(items):
+    """Items without their _id, for comparing lists of affected products or
+    references
     """
-    Compare the new documents with the ones already in the database
-    Gives (writes, added, updated, removed)
+    return [{key: value for key, value in item.items() if key != "_id"}
+            for item in items]
+
+
+def plan_writes(documents, existing, previous_ids):
+    """
+    Work out the bulk writes: insert new, update changed, delete removed
+    Only CVEs from the last import (previous_ids) can be deleted, so ones
+    an admin added through the API are kept
+    Returns (writes, added, updated, removed)
     """
     writes, added, updated = [], 0, 0
     for document in documents:
@@ -297,17 +318,19 @@ def plan_writes(documents, existing):
             continue
         for field in ("affected", "references"):
             if without_ids(old.get(field, [])) == without_ids(document[field]):
-                document[field] = old[field]  # unchanged, so keep the same _ids
+                document[field] = old[field]  # unchanged keep the same _ids
         changes = {key: value for key, value in document.items()
-                   if key not in USER_FIELDS and (key not in old or old[key] != value)}
+                   if key not in USER_FIELDS
+                   and (key not in old or old[key] != value)}
         if changes:
-            writes.append(UpdateOne({"cve_id": document["cve_id"]}, {"$set": changes}))
+            writes.append(UpdateOne({"cve_id": document["cve_id"]},
+                                    {"$set": changes}))
             updated += 1
 
     current = {document["cve_id"] for document in documents}
     removed = []
     for cve_id, old in existing.items():
-        if cve_id in current:
+        if cve_id in current or cve_id not in previous_ids:
             continue
         if any(old.get(field) for field in USER_FIELDS):
             warn(f"{cve_id} left the KEV catalogue but has notes, keeping it")
@@ -317,74 +340,77 @@ def plan_writes(documents, existing):
         writes.append(DeleteMany({"cve_id": {"$in": removed}}))
     return writes, added, updated, len(removed)
 
+
 def save_documents(db, documents):
-    """
-    Merge the documents into the database: add new CVEs and update changed ones,
-    without touching user notes. A run that fails part way can simply be run again
-    Gives (added, updated, removed)
+    """Merge the documents in without touching notes. Safe to re-run.
+
+    Returns (added, updated, removed).
     """
     collection = db[COLLECTION]
+    create_indexes(db)  # before any writes
     try:
-        collection.create_index("cve_id", unique=True)  # before any writes, so a CVE can't be added twice
-        collection.create_index([("name", "text"), ("description", "text")])
-        collection.create_index([("vendor", 1), ("product", 1)])
-        collection.create_index([("date_added", -1)])
-        collection.create_index([("cvss.base_score", -1)])
-
-        existing = {old["cve_id"]: old for old in collection.find({}, {"_id": 0})}
-        writes, added, updated, removed = plan_writes(documents, existing)
+        existing = {old["cve_id"]: old
+                    for old in collection.find({}, {"_id": 0})}
+        info = db[IMPORTS_COLLECTION].find_one({"_id": "kev"}) or {}
+        # empty before the first import
+        previous_ids = set(info.get("cve_ids", []))
+        writes, added, updated, removed = plan_writes(documents, existing,
+                                                      previous_ids)
         if writes:
             collection.bulk_write(writes, ordered=False)
     except BulkWriteError as e:
         errors = e.details.get("writeErrors") or [{}]
-        raise ImportFailed(f"Some changes failed, run the import again to finish: {errors[0].get('errmsg', e)}") from e
+        raise ImportFailed("Some changes failed, run the import again to "
+                           f"finish: {errors[0].get('errmsg', e)}") from e
     except PyMongoError as e:
         raise ImportFailed(f"Database error: {e}") from e
     return added, updated, removed
 
-def save_import_info(db, version, entries, saved):
-    """
-    Remember which KEV data the database now holds, so update_kev.py can tell when it changes
+
+def save_import_info(db, version, entries, documents):
+    """Save the version, fingerprint and CVE IDs of the KEV data in the
+    database
+    update_kev.py uses the fingerprint, the next import uses the IDs.
     """
     try:
         db[IMPORTS_COLLECTION].replace_one({"_id": "kev"}, {
             "version": version,
             "fingerprint": kev_fingerprint(entries),
-            "count": saved,
+            "count": len(documents),
+            "cve_ids": [document["cve_id"] for document in documents],
             "imported_at": datetime.now(timezone.utc),
         }, upsert=True)
     except PyMongoError as e:
-        warn(f"Could not record which KEV version was loaded ({e}), update_kev.py will load it again")
+        warn(f"Could not record which KEV version was loaded ({e}), "
+             "update_kev.py will load it again")
+
 
 def main():
-    # Read and check the file before touching the database
+    # check the file before touching the database
     version, entries = load_kev_file(KEV_FILE)
     print(f"Loading KEV data version {version} into database")
 
     documents, skipped = build_documents(entries)
     if not documents:
-        raise ImportFailed("No usable vulnerabilities in the file, database left unchanged")
+        raise ImportFailed("No usable vulnerabilities in the file, "
+                           "database left unchanged")
 
     client, db = get_database()
     try:
         added, updated, removed = save_documents(db, documents)
-        save_import_info(db, version, entries, len(documents))
+        save_import_info(db, version, entries, documents)
     finally:
         client.close()
 
-    print(f"Saved {len(documents)} vulnerabilities ({added} added, {updated} updated, {removed} removed"
+    print(f"Saved {len(documents)} vulnerabilities ({added} added, "
+          f"{updated} updated, {removed} removed"
           + (f", {skipped} skipped" if skipped else "") + ")")
     scored = sum(1 for document in documents if document["cvss"])
     print(f"{scored} of them have a CVSS score")
     if not scored:
-        warn("No CVSS scores found, run fetch_cve.py first to download the CVE records")
+        warn("No CVSS scores found, run fetch_cve.py first to download "
+             "the CVE records")
+
 
 if __name__ == "__main__":
-    try:
-        main()
-    except (ImportFailed, SettingsError) as e:
-        print(f"ERROR: {e}", file=sys.stderr)
-        sys.exit(1)
-    except KeyboardInterrupt:
-        print("Cancelled", file=sys.stderr)
-        sys.exit(130)
+    run_script(main, "Cancelled")

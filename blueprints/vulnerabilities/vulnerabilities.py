@@ -1,53 +1,226 @@
-"""Endpoints that read the vulnerabilities collection."""
-import math
+"""Vulnerability endpoints: list, search, filters and CRUD"""
 import re
+from datetime import datetime
 
-from flask import Blueprint, jsonify, make_response, request
+from flask import Blueprint, abort, jsonify, make_response, request, url_for
+from pymongo.errors import DuplicateKeyError
 
+from decorators import admin_required, jwt_required
 from globals import db
+from validation import (check_cve_id, check_names, page_reply, read_page,
+                        to_bool, to_choice, to_cwes, to_date, to_list,
+                        to_score, to_severities, to_text)
 
 vulnerabilities_bp = Blueprint("vulnerabilities_bp", __name__)
 vulnerabilities = db.vulnerabilities
 
-CVE_PATTERN = re.compile(r"CVE-\d{4}-\d{4,}")
-# The list leaves out the long parts. GET one shows everything.
+# big arrays are left out of the list GET one returns everything
 LEAVE_OUT = {"affected": 0, "references": 0, "notes": 0}
+PARAMETERS = ["page", "page_size", "vendor", "product", "ransomware",
+              "severity", "cwe", "min_cvss", "max_cvss", "from", "to", "q",
+              "sort", "order", "forensic"]
+SORTS = {"date_added": "date_added", "date_published": "date_published",
+         "cvss": "cvss.base_score", "vendor": "vendor", "cve_id": "cve_id"}
+
+
+def between(args, low_name, high_name, convert):
+    """Build a $gte/$lte range from two parameters."""
+    limits = {}
+    if low_name in args:
+        limits["$gte"] = convert(low_name, args[low_name])
+    if high_name in args:
+        limits["$lte"] = convert(high_name, args[high_name])
+    if len(limits) == 2 and limits["$gte"] > limits["$lte"]:
+        abort(400, f"{low_name} must not be more than {high_name}")
+    return limits
+
+
+def build_filter(args):
+    """Build the MongoDB query from the query string."""
+    query = {}
+    if "vendor" in args:
+        query["vendor"] = {"$in": to_list("vendor", args["vendor"])}
+    if "product" in args:
+        product = to_text("product", args["product"], 200)
+        query["product"] = {"$regex": re.escape(product), "$options": "i"}
+    if "ransomware" in args:
+        query["ransomware_use"] = to_bool("ransomware", args["ransomware"])
+    if "forensic" in args:
+        query["forensic_triage"] = to_bool("forensic", args["forensic"])
+    if "severity" in args:
+        query["cvss.severity"] = {"$in": to_severities(args["severity"])}
+    if "cwe" in args:
+        query["cwes"] = {"$in": to_cwes("cwe", args["cwe"])}
+    scores = between(args, "min_cvss", "max_cvss", to_score)
+    if scores:
+        query["cvss.base_score"] = scores
+    dates = between(args, "from", "to", to_date)
+    if dates:
+        query["date_added"] = dates
+    if "q" in args:
+        query["$text"] = {"$search": to_text("q", args["q"], 200)}
+    return query
+
+
+def read_sort(args):
+    """Sort order. A text search sorts by relevance by default."""
+    order = to_choice("order", args.get("order", "desc"), ["asc", "desc"])
+    if "q" in args and "sort" not in args:
+        return [("score", {"$meta": "textScore"}), ("cve_id", 1)]
+    sort = to_choice("sort", args.get("sort", "date_added"), list(SORTS))
+    direction = 1 if order == "asc" else -1
+    return [(SORTS[sort], direction), ("cve_id", 1)]
 
 
 @vulnerabilities_bp.route("/vulnerabilities", methods=["GET"])
 def show_all_vulnerabilities():
-    page = request.args.get("page", "1")
-    page_size = request.args.get("page_size", "10")
-    if not page.isdigit() or not page_size.isdigit():
-        return make_response(jsonify(
-            {"error": "page and page_size must be whole numbers"}), 400)
-    page, page_size = int(page), int(page_size)
-    if page < 1 or not 1 <= page_size <= 100:
-        return make_response(jsonify(
-            {"error": "page must be 1 or more, and page_size 1 to 100"}), 400)
+    check_names(request.args, PARAMETERS, "parameter")
+    page, page_size = read_page(request.args)
+    query = build_filter(request.args)
+    order_by = read_sort(request.args)
+    fields = dict(LEAVE_OUT)  # copy do not change LEAVE_OUT
+    if "q" in request.args:
+        fields["score"] = {"$meta": "textScore"}  # relevance score
 
-    total = vulnerabilities.count_documents({})
-    results = (vulnerabilities.find({}, LEAVE_OUT)
-               .sort([("date_added", -1), ("cve_id", 1)])
+    total = vulnerabilities.count_documents(query)
+    results = (vulnerabilities.find(query, fields)
+               .sort(order_by)
                .skip((page - 1) * page_size)
                .limit(page_size))
-    return make_response(jsonify({
-        "page": page,
-        "page_size": page_size,
-        "pages": math.ceil(total / page_size),
-        "total": total,
-        "results": list(results),
-    }), 200)
+    return make_response(jsonify(
+        page_reply(page, page_size, total, list(results))), 200)
 
 
 @vulnerabilities_bp.route("/vulnerabilities/<cve_id>", methods=["GET"])
 def show_one_vulnerability(cve_id):
-    cve_id = cve_id.upper()
-    if not CVE_PATTERN.fullmatch(cve_id):
-        return make_response(jsonify(
-            {"error": "a CVE ID looks like CVE-2021-44228"}), 400)
+    cve_id = check_cve_id(cve_id)
     vulnerability = vulnerabilities.find_one({"cve_id": cve_id})
     if vulnerability is None:
-        return make_response(jsonify(
-            {"error": f"{cve_id} is not in the catalogue"}), 404)
+        abort(404, f"{cve_id} is not in the catalogue")
     return make_response(jsonify(vulnerability), 200)
+
+
+# form fields for POST and PUT
+REQUIRED = ["cve_id", "vendor", "product", "name", "description"]
+OPTIONAL = ["required_action", "date_added", "due_date", "ransomware_use",
+            "cwes", "cvss_score"]
+LONGEST = {"vendor": 200, "product": 200, "name": 200,
+           "description": 2000, "required_action": 2000}
+
+
+def severity_of(score):
+    """CVSS v3 severity for a score."""
+    if score >= 9:
+        return "CRITICAL"
+    if score >= 7:
+        return "HIGH"
+    if score >= 4:
+        return "MEDIUM"
+    if score > 0:
+        return "LOW"
+    return "NONE"
+
+
+def read_form(form, creating):
+    """Validate the form and return the fields to save."""
+    check_names(form, REQUIRED + OPTIONAL, "field")
+    if creating:
+        missing = [name for name in REQUIRED if name not in form]
+        if missing:
+            abort(400, "these fields are missing: " + ", ".join(missing))
+    elif "cve_id" in form:
+        abort(400, "cve_id cannot be changed")
+
+    fields = {}
+    for name, longest in LONGEST.items():
+        if name in form:
+            fields[name] = to_text(name, form[name], longest)
+    for name in ["date_added", "due_date"]:
+        if name in form:
+            fields[name] = to_date(name, form[name])
+    if "ransomware_use" in form:
+        fields["ransomware_use"] = to_bool("ransomware_use",
+                                           form["ransomware_use"])
+    if "cwes" in form:
+        fields["cwes"] = to_cwes("cwes", form["cwes"])
+    if "cvss_score" in form:
+        score = to_score("cvss_score", form["cvss_score"])
+        fields["cvss"] = {"base_score": score,
+                          "severity": severity_of(score),
+                          "vector": None}
+    return fields
+
+
+def link_to(cve_id):
+    """URL of a vulnerability"""
+    return url_for("vulnerabilities_bp.show_one_vulnerability",
+                   cve_id=cve_id, _external=True)
+
+
+@vulnerabilities_bp.route("/vulnerabilities", methods=["POST"])
+@jwt_required
+@admin_required
+def add_vulnerability():
+    fields = read_form(request.form, creating=True)
+    cve_id = check_cve_id(request.form["cve_id"])
+    today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    document = {
+        "cve_id": cve_id,
+        "vendor": fields["vendor"],
+        "product": fields["product"],
+        "name": fields["name"],
+        "description": fields["description"],
+        "required_action": fields.get("required_action", ""),
+        "date_added": fields.get("date_added", today),
+        "due_date": fields.get("due_date"),
+        "ransomware_use": fields.get("ransomware_use", False),
+        "forensic_triage": False,
+        "cwes": fields.get("cwes", []),
+        "sources": [],
+        "notes": [],
+        "cvss": fields.get("cvss"),
+        "affected": [],
+        "references": [],
+        "date_published": None,
+    }
+    try:
+        vulnerabilities.insert_one(document)
+    except DuplicateKeyError:
+        abort(409, f"{cve_id} is already in the catalogue")
+    return make_response(jsonify({"url": link_to(cve_id)}), 201)
+
+
+@vulnerabilities_bp.route("/vulnerabilities/<cve_id>", methods=["PUT"])
+@jwt_required
+@admin_required
+def edit_vulnerability(cve_id):
+    cve_id = check_cve_id(cve_id)
+    fields = read_form(request.form, creating=False)
+    if not fields:
+        abort(400, "send at least one field to change")
+    result = vulnerabilities.update_one({"cve_id": cve_id}, {"$set": fields})
+    if result.matched_count == 0:
+        abort(404, f"{cve_id} is not in the catalogue")
+    return make_response(jsonify({"url": link_to(cve_id)}), 200)
+
+
+@vulnerabilities_bp.route("/vulnerabilities/<cve_id>", methods=["DELETE"])
+@jwt_required
+@admin_required
+def delete_vulnerability(cve_id):
+    cve_id = check_cve_id(cve_id)
+    result = vulnerabilities.delete_one({"cve_id": cve_id})
+    if result.deleted_count == 0:
+        abort(404, f"{cve_id} is not in the catalogue")
+    return make_response("", 204)
+
+
+@vulnerabilities_bp.route("/vulnerabilities/<cve_id>/references",
+                          methods=["GET"])
+def show_references(cve_id):
+    cve_id = check_cve_id(cve_id)
+    vulnerability = vulnerabilities.find_one({"cve_id": cve_id},
+                                             {"references": 1})
+    if vulnerability is None:
+        abort(404, f"{cve_id} is not in the catalogue")
+    return make_response(jsonify(vulnerability["references"]), 200)

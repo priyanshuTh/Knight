@@ -1,35 +1,33 @@
-"""Reads the .env settings that app and the data scripts share"""
+"""Settings from .env and the MongoDB connection"""
 import os
 from dotenv import load_dotenv
 from pymongo import MongoClient
 from pymongo.errors import ConfigurationError
 
-# An exact path, so .env is found whichever folder a script is run from
+# full path, so it works from any folder
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
-class SettingsError(Exception):
-    """
-    Raised when a setting is missing from .env
-    """
 
-def get_setting(name):
-    """
-    Read one setting from .env
-    """
-    value = os.getenv(name, "").strip()
+class SettingsError(Exception):
+    """A setting is missing or invalid."""
+
+
+def get_setting(name, default=None):
+    """Get a setting from .env, or the default."""
+    value = os.getenv(name, "").strip() or default
     if not value:
         raise SettingsError(f"{name} is missing from the .env file")
     return value
 
+
 def connect_database():
-    """
-    Make a MongoDB client from DATABASE_URL and DATABASE_NAME
-    MongoClient connects lazily, so this does not check that MongoDB is running
-    """
+    """Return (client, db) Connects lazily, so MongoDB is not checked here"""
     url = get_setting("DATABASE_URL")
     name = get_setting("DATABASE_NAME")
     try:
-        client = MongoClient(url, serverSelectionTimeoutMS=5000)  # give up after 5s, not 30s, when MongoDB is down
+        # 5s timeout instead of the default 30s
+        client = MongoClient(url, serverSelectionTimeoutMS=5000)
     except ConfigurationError as e:
-        raise SettingsError(f"DATABASE_URL is not a valid MongoDB URL: {e}") from e
+        raise SettingsError(
+            f"DATABASE_URL is not a valid MongoDB URL: {e}") from e
     return client, client[name]
