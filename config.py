@@ -1,4 +1,4 @@
-"""Reads the .env settings that the Knight app and the data scripts share"""
+"""Reads the .env settings that app and the data scripts share"""
 import os
 from dotenv import load_dotenv
 from pymongo import MongoClient
@@ -7,12 +7,10 @@ from pymongo.errors import ConfigurationError
 # An exact path, so .env is found whichever folder a script is run from
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
-
 class SettingsError(Exception):
     """
-    Raised when a setting is missing from .env or can't be used
+    Raised when a setting is missing from .env
     """
-
 
 def get_setting(name):
     """
@@ -22,7 +20,6 @@ def get_setting(name):
     if not value:
         raise SettingsError(f"{name} is missing from the .env file")
     return value
-
 
 def connect_database():
     """

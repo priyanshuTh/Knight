@@ -14,11 +14,11 @@ DATA_DIR = os.path.dirname(os.path.abspath(__file__))
 KEV_FILE = os.path.join(DATA_DIR, "known_exploited_vulnerabilities.json")
 CVE_DIR = os.path.join(DATA_DIR, "cve")  # filled by fetch_cve.py
 COLLECTION = "vulnerabilities"
-USER_FIELDS = ("notes",)  # filled by people through the API, so an import never changes them
+USER_FIELDS = ("notes",)  # filled by people through the API so an import never changes them
 IMPORTS_COLLECTION = "imports"  # remembers which KEV data the database holds
 CVE_PATTERN = re.compile(r"CVE-(\d{4})-(\d{4,})")  # year and number, as in CVE-2021-44228
 
-sys.path.insert(0, os.path.dirname(DATA_DIR))  # the knight folder, so config.py can be imported
+sys.path.insert(0, os.path.dirname(DATA_DIR))  # config.py can be imported
 from config import SettingsError, connect_database  # noqa: E402
 
 class ImportFailed(Exception):
@@ -38,7 +38,7 @@ def get_database():
         client.admin.command("ping")  # MongoClient connects lazily so check it now
     except PyMongoError as e:
         client.close()
-        reason = str(e).split(" (configured timeouts")[0]  # drop pymongo's long list of server details
+        reason = str(e).split(" (configured timeouts")[0]  # drop pymongo long list of server details
         raise ImportFailed(f"Could not connect to MongoDB, is it running and is DATABASE_URL right? {reason}") from e
     return client, db
 
@@ -115,7 +115,7 @@ def split_text(text, separator):
 def load_cve(cve_id):
     """
     Read the saved CVE record for one CVE ID
-    Gives None if fetch_cve.py did not save one, or it can't be read
+    Gives None if fetch_cve.py did not save one, or it cannot be read
     """
     path = os.path.join(CVE_DIR, f"{cve_id}.json")
     if not os.path.exists(path):
@@ -130,7 +130,7 @@ def load_cve(cve_id):
 def cvss_from(metrics):
     """
     Find a CVSS version 3 score in a list of metrics
-    Gives None if there isn't one
+    Gives None if there isnot one
     """
     for metric in metrics:
         score = metric.get("cvssV3_1") or metric.get("cvssV3_0")
@@ -144,7 +144,7 @@ def cvss_from(metrics):
 
 def find_cvss(record):
     """
-    Use CISA's own score if it has one, otherwise the CNA's score
+    Use CISA own score if it has one, otherwise the CNA score
     """
     for adp in record["containers"].get("adp", []):
         if adp["providerMetadata"].get("shortName") == "CISA-ADP":
@@ -166,7 +166,7 @@ def version_text(version):
 
 def find_affected(record):
     """
-    List the affected products, each with its own _id
+    List the affected products, each with its own id
     """
     affected = []
     for item in record["containers"]["cna"].get("affected", []):
@@ -181,7 +181,7 @@ def find_affected(record):
 
 def find_references(record):
     """
-    List the reference links, each with its own _id
+    List the reference links, each with its own id
     """
     references = []
     for ref in record["containers"]["cna"].get("references", []):
@@ -213,7 +213,7 @@ def add_cve_detail(document):
 
 def get_cve_id(entry):
     """
-    Give the entry's CVE ID, such as CVE-2021-44228
+    Give the entry CVE ID, such as CVE-2021-44228
     Raises ValueError if the entry has no usable one
     """
     if not isinstance(entry, dict):
@@ -226,7 +226,7 @@ def get_cve_id(entry):
 def build_document(entry):
     """
     Build a document to insert into the database
-    Raises ValueError if the entry can't be used
+    Raises ValueError if the entry cannot be used
     """
     cve_id = get_cve_id(entry)
     cwes = entry.get("cwes")  # a list in the CISA feed, a "CWE-1, CWE-2" string in some copies
@@ -253,7 +253,7 @@ def build_document(entry):
 def build_documents(entries):
     """
     Build documents for every usable entry
-    Bad entries and duplicate CVE IDs are skipped with a warning
+    Bad entries and duplicate CVE ID is skipped with a warning
     """
     documents = []
     seen = set()
@@ -279,7 +279,7 @@ def build_documents(entries):
 
 def without_ids(items):
     """
-    Give the list with each item's _id left out, to compare what the items say
+    Give the list with each item id left out, to compare what the item say
     """
     return [{key: value for key, value in item.items() if key != "_id"} for item in items]
 

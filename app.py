@@ -10,7 +10,7 @@ from blueprints.vulnerabilities.vulnerabilities import vulnerabilities_bp
 class KnightJSONProvider(DefaultJSONProvider):
     """to turn MongoDB's ObjectIds and dates into JSON"""
     sort_keys = False  # keep each document fields in their saved order
-    ensure_ascii = False  # send accented letters and dashes as they are
+    ensure_ascii = False  # send accented letters and dashes
 
     def default(self, value):
         if isinstance(value, ObjectId):

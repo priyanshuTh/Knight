@@ -20,7 +20,7 @@ def download_kev(url):
         response = requests.get(url, timeout=60)
         response.raise_for_status()
         kev = response.json()
-    except requests.RequestException as e:  # also covers a reply that isn't JSON
+    except requests.RequestException as e:  # also covers a reply that isnot JSON
         raise ImportFailed(f"Could not download the KEV catalogue from {url}: {e}") from e
     version, entries = kev_entries(kev, url)
     if not entries:
@@ -44,7 +44,7 @@ def cve_ids(entries):
 def database_state():
     """
     Give (fingerprint, CVE IDs) of the KEV data the database holds
-    The fingerprint is None if the database is empty or doesn't know what it holds
+    The fingerprint is None if the database is empty or doesnot know what it holds
     """
     client, db = get_database()
     try:
@@ -59,7 +59,7 @@ def database_state():
 
 def update_kev():
     """
-    Download the newest KEV catalogue. If the database doesn't hold it yet, save it,
+    Download the newest KEV catalogue. If the database doesnot hold it yet, save it,
     download the CVE records it needs and load it all into the database
     Gives True if there was new data
     """
@@ -77,7 +77,7 @@ def update_kev():
 
     write_file_safely(KEV_FILE, content)  # the old file stays if this fails
     try:
-        fetch_cve.main()  # only downloads the CVE records that aren't saved yet
+        fetch_cve.main()  # only downloads the CVE records that arenot saved yet
     except ImportFailed as e:
         warn(f"{e}. Loading the database anyway, run fetch_cve.py and import_data.py later to add the missing details")
     import_data.main()
