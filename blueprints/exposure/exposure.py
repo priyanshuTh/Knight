@@ -40,14 +40,16 @@ def exposure_pipeline(user_id, conditions):
         # one doc per asset
         {"$unwind": "$assets"},
 
-        # join vulnerabilities on vendor + product
+        # join vulnerabilities on vendor + product, ignoring capitals:
+        # CISA spells some products two ways (Drupal core / Drupal Core)
         {"$lookup": {
             "from": "vulnerabilities",
-            "let": {"vendor": "$assets.vendor", "product": "$assets.product"},
+            "let": {"vendor": {"$toLower": "$assets.vendor"},
+                    "product": {"$toLower": "$assets.product"}},
             "pipeline": [
                 {"$match": {"$expr": {"$and": [
-                    {"$eq": ["$vendor", "$$vendor"]},
-                    {"$eq": ["$product", "$$product"]},
+                    {"$eq": [{"$toLower": "$vendor"}, "$$vendor"]},
+                    {"$eq": [{"$toLower": "$product"}, "$$product"]},
                 ]}}},
             ],
             "as": "match",

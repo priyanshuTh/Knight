@@ -12,9 +12,10 @@ from import_data import (CVE_DIR, CVE_PATTERN, KEV_FILE,  # noqa: E402
                          warn, write_file_safely)
 
 MAX_FAILURES_IN_A_ROW = 5  # stop early when the network is down
-# default, CVE_BASE_URL in .env overrides it (config.py loads .env)
-CVE_BASE_URL = ("https://raw.githubusercontent.com/CVEProject/cvelistV5/"
-                "main/cves")
+# CVE_URL in .env is used when it is set,
+# otherwise this one
+CVE_URL = ("https://raw.githubusercontent.com/CVEProject/cvelistV5/"
+           "main/cves")
 
 session = requests.Session()  # reuse one connection
 
@@ -65,7 +66,7 @@ def remove_old_records(current_ids):
 
 
 def main():
-    base_url = get_setting("CVE_BASE_URL", CVE_BASE_URL).rstrip("/")
+    base_url = get_setting("CVE_URL", CVE_URL).rstrip("/")
     version, entries = load_kev_file(KEV_FILE)
     print(f"Downloading CVE records for KEV data version {version}")
     try:
@@ -96,7 +97,7 @@ def main():
             if failures_in_a_row == MAX_FAILURES_IN_A_ROW:
                 raise DownloadsFailed(
                     f"{MAX_FAILURES_IN_A_ROW} downloads failed in a row, "
-                    "check your internet connection and CVE_BASE_URL. "
+                    "check your internet connection and CVE_URL. "
                     "Records saved so far are kept") from e
         time.sleep(0.1)  # do not hammer the server
 

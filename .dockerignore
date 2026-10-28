@@ -1,0 +1,17 @@
+# Secrets come from the environment, never baked into an image
+.env
+
+# Rebuilt inside the image, or not needed there
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.part
+.git/
+.vscode/
+
+# Run from outside the container
+postman/
+Dockerfile
+docker-compose.yml
+k8s/

@@ -1,4 +1,4 @@
-"""Shared database connection and secret key."""
+"""Shared database connection and secret key"""
 import os
 
 from config import connect_database  # also loads .env

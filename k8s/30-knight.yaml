@@ -1,0 +1,77 @@
+# The Knight API: two copies behind one Service. Knight keeps no state
+# of its own (logins are tokens, logouts are in MongoDB), so any copy
+# can answer any request
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: knight
+  namespace: knight
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: knight
+  template:
+    metadata:
+      labels:
+        app: knight
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000  # the knight user from the Dockerfile
+      containers:
+        - name: knight
+          image: knight:1.0
+          imagePullPolicy: IfNotPresent  # the image built on this machine
+          ports:
+            - containerPort: 5001
+          envFrom:
+            - configMapRef:
+                name: knight-config
+            - secretRef:
+                name: knight-secret
+          # alive: Knight answers at all, restarted if not
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 5001
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          # ready: MongoDB answers too (503 until it does), so no
+          # requests are sent to a copy that cannot reach the database
+          readinessProbe:
+            httpGet:
+              path: /api/v1/vulnerabilities?page_size=1
+              port: 5001
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          # on shutdown, keep answering for 5 seconds while Kubernetes
+          # stops sending requests here, so none are cut off in an update
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep 5"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"  # one core each, so a load test cannot take the PC
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: knight
+  namespace: knight
+spec:
+  # Docker Desktop publishes a LoadBalancer on localhost, so Knight
+  # answers at 127.0.0.1:5001 without kubectl port-forward
+  type: LoadBalancer
+  selector:
+    app: knight
+  ports:
+    - port: 5001
+      targetPort: 5001

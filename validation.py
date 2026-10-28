@@ -1,8 +1,8 @@
 """
 Validation for query string and form values
 Everything in a request arrives as text. Each helper converts it to
-the right type, or aborts with a 400 that says what is wrong.
-Used by all the blueprints.
+the right type, or aborts with a 400 that says what is wrong
+Used by all the blueprints
 """
 import math
 import re
@@ -16,7 +16,7 @@ BCRYPT_LIMIT = 72  # bcrypt only uses the first 72 bytes of a password
 SHORTEST_PASSWORD = 16
 CVE_PATTERN = re.compile(r"CVE-\d{4}-\d{4,}")
 CWE_PATTERN = re.compile(r"CWE-\d+")
-SEVERITIES = ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+SEVERITIES = ["NONE", "LOW", "MEDIUM", "HIGH", "CRITICAL"]  # NONE: score 0
 USERNAME_PATTERN = re.compile(r"[a-z0-9_]{3,30}")
 # kept for generate_users.py, so nobody can register one
 DUMMY_USERNAME = re.compile(r"dummy_user\d+")

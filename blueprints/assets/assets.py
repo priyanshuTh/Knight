@@ -90,8 +90,9 @@ def add_asset():
         abort(409, f"you already have {vendor} {product}")
 
     users.update_one({"_id": g.user["_id"]}, {"$push": {"assets": asset}})
-    known = vulnerabilities.count_documents({"vendor": vendor,
-                                             "product": product})
+    # ignoring capitals, the same way the exposure report matches
+    known = vulnerabilities.count_documents({"vendor": exactly(vendor),
+                                             "product": exactly(product)})
     return make_response(jsonify({
         "url": link_to(asset["_id"]),
         "vendor": vendor,

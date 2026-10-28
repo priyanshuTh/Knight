@@ -1,0 +1,6 @@
+# Everything for Knight lives in its own namespace, so one command
+# removes it all: kubectl delete namespace knight
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: knight

@@ -1,0 +1,176 @@
+{
+  "info": {
+    "_postman_id": "44e49ec7-e6fd-41f9-957a-b251341ac191",
+    "name": "Knight load test",
+    "description": "Read-only requests for a Postman performance test: no logins and no writes, so it can run with many virtual users. Use the Knight environment. Every reply must be 200 JSON.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Runs after every request",
+          "pm.test(\"Status is 200\", function () {",
+          "    pm.response.to.have.status(200);",
+          "});",
+          "pm.test(\"Sends JSON\", function () {",
+          "    pm.response.to.have.jsonBody();",
+          "});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "List vulnerabilities, 10 a page",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/vulnerabilities?page_size=10",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "vulnerabilities"
+          ],
+          "query": [
+            {
+              "key": "page_size",
+              "value": "10"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Filter: critical Microsoft used by ransomware",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/vulnerabilities?vendor=Microsoft&severity=critical&ransomware=true",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "vulnerabilities"
+          ],
+          "query": [
+            {
+              "key": "vendor",
+              "value": "Microsoft"
+            },
+            {
+              "key": "severity",
+              "value": "critical"
+            },
+            {
+              "key": "ransomware",
+              "value": "true"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Keyword search",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/vulnerabilities?q=remote%20code%20execution",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "vulnerabilities"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "remote%20code%20execution"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "One vulnerability",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/vulnerabilities/CVE-2021-44228",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "vulnerabilities",
+            "CVE-2021-44228"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Its references",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/vulnerabilities/CVE-2021-44228/references",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "vulnerabilities",
+            "CVE-2021-44228",
+            "references"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Top 5 vendors",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/stats/vendors?top=5",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "stats",
+            "vendors"
+          ],
+          "query": [
+            {
+              "key": "top",
+              "value": "5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Summary",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/stats/summary",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "stats",
+            "summary"
+          ]
+        }
+      }
+    }
+  ]
+}

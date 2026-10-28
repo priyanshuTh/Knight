@@ -1,0 +1,29 @@
+# Knight and its own MongoDB, started together with:
+#   docker compose up --build
+services:
+  mongo:
+    image: mongo:8.0  # 5.0 or later is needed for $dateDiff
+    volumes:
+      - mongo-data:/data/db  # the data survives the container being removed
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  knight:
+    build: .
+    image: knight:1.0
+    ports:
+      - "5001:5001"
+    env_file: .env  # SECRET_KEY and the other settings
+    environment:
+      # inside Docker the database is the mongo service, not 127.0.0.1
+      DATABASE_URL: mongodb://mongo:27017
+      DATABASE_NAME: knight
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+volumes:
+  mongo-data:

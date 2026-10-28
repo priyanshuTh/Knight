@@ -1,0 +1,25 @@
+# Run once: loads the catalogue from the files in the image, then adds
+# the five test accounts. It retries until MongoDB is ready
+# To run it again: kubectl delete job knight-setup -n knight, then apply
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: knight-setup
+  namespace: knight
+spec:
+  backoffLimit: 5
+  template:
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: setup
+          image: knight:1.0
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c",
+                    "python data/import_data.py && python data/seed_users.py"]
+          envFrom:
+            - configMapRef:
+                name: knight-config

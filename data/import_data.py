@@ -1,4 +1,4 @@
-"""Import the KEV catalogue and CVE details into MongoDB."""
+"""Import the KEV catalogue and CVE details into MongoDB"""
 import hashlib
 import json
 import os
@@ -353,9 +353,9 @@ def plan_writes(documents, existing, previous_ids):
     Only CVEs from the last import (previous_ids) can be deleted, so ones
     an admin added through the API are kept, and so are ones with notes
     from real users
-    Returns (writes, added, updated, removed)
+    Returns (writes, added, updated, removed, kept)
     """
-    writes, added, updated = [], 0, 0
+    writes, added, updated, kept = [], 0, 0, []
     for document in documents:
         old = existing.get(document["cve_id"])
         if old is None:
@@ -383,17 +383,18 @@ def plan_writes(documents, existing, previous_ids):
             continue
         if has_real_notes(old):
             warn(f"{cve_id} left the KEV catalogue but has notes, keeping it")
+            kept.append(cve_id)
         else:
             removed.append(cve_id)
     if removed:
         writes.append(DeleteMany({"cve_id": {"$in": removed}}))
-    return writes, added, updated, len(removed)
+    return writes, added, updated, len(removed), kept
 
 
 def save_documents(db, documents):
     """Merge the documents in without touching notes. Safe to re-run.
 
-    Returns (added, updated, removed).
+    Returns (added, updated, removed, kept).
     """
     collection = db[COLLECTION]
     create_indexes(db)  # before any writes
@@ -403,8 +404,8 @@ def save_documents(db, documents):
         info = db[IMPORTS_COLLECTION].find_one({"_id": "kev"}) or {}
         # empty before the first import
         previous_ids = set(info.get("cve_ids", []))
-        writes, added, updated, removed = plan_writes(documents, existing,
-                                                      previous_ids)
+        writes, added, updated, removed, kept = plan_writes(
+            documents, existing, previous_ids)
         if writes:
             collection.bulk_write(writes, ordered=False)
     except BulkWriteError as e:
@@ -413,20 +414,22 @@ def save_documents(db, documents):
                            f"finish: {errors[0].get('errmsg', e)}") from e
     except PyMongoError as e:
         raise ImportFailed(f"Database error: {e}") from e
-    return added, updated, removed
+    return added, updated, removed, kept
 
 
-def save_import_info(db, version, entries, documents):
+def save_import_info(db, version, entries, documents, kept):
     """Save the version, fingerprint and CVE IDs of the KEV data in the
     database
     update_kev.py uses the fingerprint, the next import uses the IDs.
+    Kept CVEs stay on the list, so a later import can still remove them
+    once their notes are gone
     """
     try:
         db[IMPORTS_COLLECTION].replace_one({"_id": "kev"}, {
             "version": version,
             "fingerprint": kev_fingerprint(entries),
             "count": len(documents),
-            "cve_ids": [document["cve_id"] for document in documents],
+            "cve_ids": [document["cve_id"] for document in documents] + kept,
             "imported_at": datetime.now(timezone.utc),
         }, upsert=True)
     except PyMongoError as e:
@@ -445,8 +448,8 @@ def main():
                            "database left unchanged")
 
     with open_database() as db:
-        added, updated, removed = save_documents(db, documents)
-        save_import_info(db, version, entries, documents)
+        added, updated, removed, kept = save_documents(db, documents)
+        save_import_info(db, version, entries, documents, kept)
 
     print(f"Saved {len(documents)} vulnerabilities ({added} added, "
           f"{updated} updated, {removed} removed"

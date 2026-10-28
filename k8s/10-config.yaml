@@ -1,0 +1,11 @@
+# Settings that are not secret. SECRET_KEY made
+# with kubectl create secret, so it is never in a file
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: knight-config
+  namespace: knight
+data:
+  DATABASE_URL: mongodb://mongo:27017  # the mongo Service below
+  DATABASE_NAME: knight
+  CVE_URL: https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves

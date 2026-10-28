@@ -150,6 +150,8 @@ All of them are made by one function, `create_indexes()` in `import_data.py`. Th
 | python-dotenv            | 1.2                                        | reading settings from the `.env` file                                        |
 | MongoDB Database Tools   | 100.x                                      | `mongoexport` and `mongoimport`, only needed to make or load the data export |
 | Postman                  | current                                    | the automated test collection                                                |
+| gunicorn                 | 23.0                                       | the production web server inside the Docker image                            |
+| Docker Desktop           | Docker 28, Kubernetes 1.34                 | running Knight in containers, optional (Section 5.1 and 5.2)                 |
 
 The exact version of every library is pinned in `requirements.txt`.
 
@@ -182,7 +184,7 @@ pip install -r requirements.txt
 | `DATABASE_URL`  | yes              | the MongoDB connection string, `mongodb://127.0.0.1:27017` in the template                            |
 | `DATABASE_NAME` | yes              | the name of the database, `knight`                                                                    |
 | `SECRET_KEY`    | yes, for the app | the key that signs login tokens                                                                       |
-| `CVE_BASE_URL`  | no               | where `fetch_cve.py` downloads CVE records from; the CVE Program's `cvelistV5` repository if left out |
+| `CVE_URL`       | no               | where `fetch_cve.py` downloads CVE records from; the CVE Program's `cvelistV5` repository if left out |
 | `KEV_URL`       | no               | where `update_kev.py` downloads the catalogue from; CISA's `kev-data` repository if left out          |
 
 If a required setting is missing or empty, every data script stops with a one-line message that names it, such as `ERROR: DATABASE_URL is missing from the .env file`, and `app.py` will not start, with an error that names the missing setting.
@@ -235,11 +237,52 @@ python app.py
 
 The API then answers at `http://127.0.0.1:5001/api/v1`, and `http://127.0.0.1:5001/` returns "Knight is running". Knight uses port 5001 instead of Flask's usual 5000, because Windows had reserved port 5000 on the machine it was developed on. Debug mode is off, so a crash returns a JSON error rather than Flask's debugger page.
 
+### 5.1 Running with Docker
+
+Docker runs Knight and a MongoDB of its own in containers, so nothing but Docker Desktop needs installing. The image is built from the `Dockerfile`: Python 3.12, the libraries in `requirements.txt`, then the code and the data files, run by an ordinary user rather than root, behind the gunicorn web server. `.dockerignore` keeps `.env`, `venv` and the Git history out of the image, so the secret key is never built into it. `docker-compose.yml` starts the two containers together, reads the settings from `.env`, and points Knight at the `mongo` container instead of `127.0.0.1`.
+
+With Docker Desktop running, and `.env` made as in Step 2:
+
+```
+docker compose up --build -d
+docker compose run --rm knight python data/import_data.py
+docker compose run --rm knight python data/seed_users.py
+```
+
+The first command builds the image and starts both containers. The other two load the catalogue and the test accounts into the container's database, from the files inside the image. Knight then answers at `http://127.0.0.1:5001/api/v1` as before, so the Postman collection runs unchanged. If Knight is also running outside Docker, stop it first, as both use port 5001. `docker compose down` stops the containers; the data stays in the `mongo-data` volume until `docker compose down -v`.
+
+### 5.2 Running on Kubernetes
+
+The `k8s/` folder describes the same setup for Kubernetes, tested with the cluster built into Docker Desktop (Settings, Kubernetes, Enable). Everything goes into a `knight` namespace:
+
+| File | What it creates |
+|---|---|
+| `00-namespace.yaml` | the `knight` namespace |
+| `10-config.yaml` | a ConfigMap with the settings that are not secret |
+| `20-mongo.yaml` | MongoDB as a StatefulSet with 1 GB of storage and at most 1 CPU core, and its Service |
+| `30-knight.yaml` | the API as a Deployment of two copies, each limited to 1 CPU core and 256 MB, and a LoadBalancer Service in front of them |
+| `40-setup-job.yaml` | a Job that loads the catalogue and the test accounts once |
+
+`SECRET_KEY` is kept in a Kubernetes Secret, made with a command so that it is never written into a file. From the `knight` folder:
+
+```
+docker build -t knight:1.0 .
+kubectl apply -f k8s/00-namespace.yaml
+kubectl create secret generic knight-secret -n knight --from-literal=SECRET_KEY=$(venv\Scripts\python.exe -c "import secrets; print(secrets.token_hex(32))")
+kubectl apply -f k8s/
+kubectl wait --for=condition=complete job/knight-setup -n knight --timeout=180s
+kubectl get service knight -n knight
+```
+
+The setup Job usually restarts once or twice while MongoDB is still starting, then shows `Completed`. The `knight` Service is a LoadBalancer, which Docker Desktop publishes on the computer itself: once `kubectl get service` shows `localhost` as its external IP, the cluster's Knight answers at `http://127.0.0.1:5001` with nothing more to run. Port 5001 then stays taken for as long as Knight runs in the cluster, so before running Knight with `python app.py` or Docker Compose, stop the cluster's copies with `kubectl scale deployment/knight --replicas=0 -n knight` (and `--replicas=2` to bring them back). On a cluster without LoadBalancer support, `kubectl port-forward service/knight 5001:5001 -n knight` does the same job for as long as it runs, but it is a debugging tunnel and is not suitable for load tests. Each copy of Knight has two health checks: Kubernetes restarts a copy that stops answering at `/`, and only sends requests to copies whose `vulnerabilities` endpoint works, which needs MongoDB. A copy being replaced, for example in an update, keeps answering for 5 seconds while requests move to the new copies, so a rolling update loses no requests: in a test, 0 of 8,163 requests failed during a restart, against 71 of 4,452 without the pause. Because Knight keeps no state of its own (logins are tokens, and logouts are stored in MongoDB), either copy can answer any request. `kubectl get pods -n knight` shows what is running, and `kubectl delete namespace knight` removes all of it.
+
 ## 6. Testing
 
 The Postman collection needs the API running and the test accounts loaded, because it logs in as `admin`. Import `postman/Knight.postman_collection.json` and `postman/Knight.postman_environment.json` into Postman, choose the Knight environment (its `base_url` is `http://127.0.0.1:5001/api/v1`), and run the collection in the Collection Runner.
 
 The 76 requests are grouped into six folders (Auth, Vulnerabilities, Notes, Assets and exposure, Stats, and Admin), use all 33 endpoints and run 324 tests. Each request has its own tests on the status code and, for most, the content of the reply, and a collection-level script adds three checks to every request: that it answers in under a second, that it sends JSON (except for a 204), and that every error has the `{"error": ...}` shape. The run registers a new user with a unique name (`tester` followed by a timestamp), adds and removes its own test vulnerability and notes, and deletes the new user at the end, so it can be run again and again without changing the catalogue or the test accounts.
+
+**Load testing.** `postman/Knight_load_test.postman_collection.json` holds seven read-only requests (the list, a filter, a keyword search, one vulnerability, its references and two reports) for a Postman performance test, with a check that every reply is `200` JSON. It deliberately leaves out logins, which are slow on purpose because bcrypt is built to resist password guessing, and anything that writes to the database. In Postman, open the collection's Run, choose Performance, set a fixed load of 5 to 10 virtual users for a minute or two with the Knight environment, and run it. Error % (requests with no reply at all) and Failure % (replies that failed the check) should both be 0.
 
 The test accounts, created by `seed_users.py` and included in the export:
 
@@ -304,7 +347,7 @@ A few rules sit behind these codes. Only a note's author or an administrator can
 | `vulnerabilities`                                   | `page`, `page_size`              | 1 to 10,000 and 1 to 100; the defaults are 1 and 10                        |
 |                                                     | `vendor`                         | one or more vendor names, exactly as in the catalogue, separated by commas |
 |                                                     | `product`                        | part of a product name, in any case                                        |
-|                                                     | `severity`                       | `low`, `medium`, `high` or `critical`, separated by commas                 |
+|                                                     | `severity`                       | `none`, `low`, `medium`, `high` or `critical`, separated by commas                 |
 |                                                     | `cwe`                            | one or more CWE IDs, such as `CWE-79,CWE-787`                              |
 |                                                     | `min_cvss`, `max_cvss`           | a CVSS score from 0 to 10                                                  |
 |                                                     | `from`, `to`                     | a date added to the catalogue, as `YYYY-MM-DD`                             |
@@ -357,7 +400,7 @@ Every error has the same shape, `{"error": "<message>"}`, so a client only has t
 
 ## 8. How the Exposure Report Works
 
-The report is built by one aggregation pipeline on the `users` collection (`blueprints/exposure/exposure.py`). It starts from the logged-in user's document, makes one document per asset with `$unwind`, joins each asset to the vulnerabilities with the same vendor and product using `$lookup`, and makes one row for each asset and vulnerability pair. `$addFields` then works out the priority, whether the vulnerability is fixed, how many days it has been open and whether it is overdue, and `$facet` returns the total and one page in a single trip to the database.
+The report is built by one aggregation pipeline on the `users` collection (`blueprints/exposure/exposure.py`). It starts from the logged-in user's document, makes one document per asset with `$unwind`, joins each asset to the vulnerabilities with the same vendor and product (ignoring capitals, because CISA spells a few products two ways, such as `Drupal core` and `Drupal Core`) using `$lookup`, and makes one row for each asset and vulnerability pair. `$addFields` then works out the priority, whether the vulnerability is fixed, how many days it has been open and whether it is overdue, and `$facet` returns the total and one page in a single trip to the database.
 
 **Priority.** Each row gets a priority from 0 to 18:
 
@@ -403,6 +446,10 @@ knight/
 │   ├── create_indexes.py   makes the indexes after mongoimport
 │   └── cve/                the saved CVE records, kept in Git so nothing needs downloading
 ├── postman/            the test collection and its environment
+├── k8s/                the Kubernetes manifests (Section 5.2)
+├── Dockerfile          how the Docker image is built (Section 5.1)
+├── .dockerignore       what stays out of the image, such as .env
+├── docker-compose.yml  Knight and MongoDB in containers together
 ├── .env.example        a template for the settings file
 ├── .gitignore          keeps venv, .env and half-finished downloads out of Git
 └── requirements.txt    the libraries and their exact versions
@@ -414,7 +461,7 @@ Each blueprint lives in its own folder, as `blueprints/<name>/<name>.py`, and al
 
 The full reasoning behind each decision, with the alternatives considered, is in my Design and Development document. In brief:
 
-**10.1 Updating the data instead of reloading it.** My first version of the import script deleted the whole collection and inserted every document again on each run. This was simple, but every re-import would have deleted the notes users had written. The current version compares the new data with what is already stored and only writes the differences: new vulnerabilities are inserted, existing ones have only their changed fields updated, and the `_id`s of unchanged affected products and references are kept. A vulnerability that CISA removes from the catalogue is deleted, unless real users have written notes on it, in which case it is kept and a warning is shown. Notes from the dummy accounts made by `generate_users.py` do not count, so test data cannot keep old entries alive. A vulnerability that an administrator added through the API is never deleted by an import, because the `imports` record lists the CVE IDs the previous import loaded, and only those can be removed. All the changes are sent to MongoDB in a single bulk operation.
+**10.1 Updating the data instead of reloading it.** My first version of the import script deleted the whole collection and inserted every document again on each run. This was simple, but every re-import would have deleted the notes users had written. The current version compares the new data with what is already stored and only writes the differences: new vulnerabilities are inserted, existing ones have only their changed fields updated, and the `_id`s of unchanged affected products and references are kept. A vulnerability that CISA removes from the catalogue is deleted, unless real users have written notes on it, in which case it is kept and a warning is shown; it stays on the import record, so a later import removes it once those notes are gone. Notes from the dummy accounts made by `generate_users.py` do not count, so test data cannot keep old entries alive. A vulnerability that an administrator added through the API is never deleted by an import, because the `imports` record lists the CVE IDs the previous import loaded, and only those can be removed. All the changes are sent to MongoDB in a single bulk operation.
 
 **10.2 Detecting new versions from the database.** After each successful import, the catalogue version and a SHA-256 fingerprint of its contents are saved in the `imports` collection. `update_kev.py` compares a newly downloaded catalogue against this record, not against the file on disk, so an import that fails halfway through is noticed and repeated on the next run.
 
