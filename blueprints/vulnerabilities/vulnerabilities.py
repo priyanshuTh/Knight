@@ -154,7 +154,8 @@ def read_form(form, creating):
     if "cwes" in form:
         fields["cwes"] = to_cwes("cwes", form["cwes"])
     if "cvss_score" in form:
-        score = to_score("cvss_score", form["cvss_score"])
+        # CVSS scores have one decimal place, like the imported ones
+        score = round(to_score("cvss_score", form["cvss_score"]), 1)
         fields["cvss"] = {"base_score": score,
                           "severity": severity_of(score),
                           "vector": None}

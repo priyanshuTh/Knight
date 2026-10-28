@@ -64,7 +64,8 @@ def exposure_pipeline(user_id, conditions):
                 {"$cond": ["$assets.internet_facing", 2, 0]},
                 "$assets.importance",
             ]},
-            "is_fixed": {"$in": ["$match.cve_id", "$fixed.cve_id"]},
+            "is_fixed": {"$in": ["$match.cve_id",
+                                 {"$ifNull": ["$fixed.cve_id", []]}]},
             "days_open": {"$dateDiff": {
                 # count from later of the listed date and
                 # date the asset was added

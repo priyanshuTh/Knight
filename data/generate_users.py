@@ -16,7 +16,7 @@ from seed_users import asset, days_ago, user
 DEFAULT_COUNT = 100
 MOST = 100  # each password hash takes a moment
 PASSWORD = "dummy-pass-2026"  # test password for every dummy user
-# dummy_user01, dummy_user02, ... (the pattern lives in import_data.py)
+# dummy_user01, dummy_user02, ... (the pattern lives in validation.py)
 DUMMY = {"$regex": f"^{DUMMY_USERNAME.pattern}$"}
 POPULAR = 50  # picked from the 50 most common products
 
@@ -85,22 +85,27 @@ def random_version():
 def dummy_user(db, number, products):
     """One dummy user, and the note writes for the notes they add"""
     username = f"dummy_user{number:02d}"
-    software = random.sample(products, random.randint(1, 4))
+    # 1 to 4 products, fewer if the catalogue is small
+    most = min(4, len(products))
+    software = random.sample(products, random.randint(1, most))
+    ages = [random.randint(1, 120) for _ in software]  # days since added
     assets = [asset(vendor, product, random_version(), random.randint(1, 3),
-                    random.random() < 0.4, random.randint(1, 120))
-              for vendor, product in software]
+                    random.random() < 0.4, age)
+              for (vendor, product), age in zip(software, ages)]
+    newest = min(ages)  # fixes and notes come after all the software
 
     # vulnerabilities in their software, for fixes and notes
     affected = db.vulnerabilities.distinct("cve_id", {"$or": [
         {"vendor": vendor, "product": product}
         for vendor, product in software]})
-    fixed = [{"cve_id": cve_id, "fixed_on": days_ago(random.randint(0, 30))}
+    fixed = [{"cve_id": cve_id,
+              "fixed_on": days_ago(random.randint(0, newest))}
              for cve_id in some_of(affected, 3)]
     notes = [UpdateOne({"cve_id": cve_id}, {"$push": {"notes": {
         "_id": ObjectId(),
         "username": username,
         "text": random.choice(NOTES),
-        "created_at": days_ago(random.randint(0, 30)),
+        "created_at": days_ago(random.randint(0, newest)),
     }}}) for cve_id in some_of(affected, 2)]
 
     name = f"{random.choice(FIRST_NAMES)} {random.choice(LAST_NAMES)}"

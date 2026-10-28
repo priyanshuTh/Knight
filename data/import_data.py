@@ -20,12 +20,12 @@ USER_FIELDS = ("notes",)
 IMPORTS_COLLECTION = "imports"  # where KEV data is loaded
 # year and number, e.g. CVE-2021-44228
 CVE_PATTERN = re.compile(r"CVE-(\d{4})-(\d{4,})")
-# accounts made by generate_users.py, their notes don't keep an old CVE
-DUMMY_USERNAME = re.compile(r"dummy_user\d+")
 
-# so config.py can be imported
+# so config.py and validation.py can be imported
 sys.path.insert(0, os.path.dirname(DATA_DIR))
 from config import SettingsError, connect_database  # noqa: E402
+# accounts made by generate_users.py, their notes don't keep an old CVE
+from validation import DUMMY_USERNAME  # noqa: E402
 
 
 class ImportFailed(Exception):

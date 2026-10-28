@@ -7,9 +7,11 @@ from validation import check_names, to_whole_number
 stats_bp = Blueprint("stats_bp", __name__)
 vulnerabilities = db.vulnerabilities
 
-# each bucket includes its lower bound but not the upper one
-SEVERITY_BOUNDARIES = [0, 4, 7, 9, 10.1]
-SEVERITY_NAMES = {0: "low", 4: "medium", 7: "high", 9: "critical"}
+# each bucket includes its lower bound but not the upper one, the same
+# bands as severity_of() in vulnerabilities.py (0 is "none" in CVSS v3)
+SEVERITY_BOUNDARIES = [0, 0.1, 4, 7, 9, 10.1]
+SEVERITY_NAMES = {0: "none", 0.1: "low", 4: "medium", 7: "high",
+                  9: "critical"}
 
 
 def read_top(args):

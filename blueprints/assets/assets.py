@@ -42,9 +42,12 @@ def catalogue_spelling(vendor, product):
 
 
 def has_asset(vendor, product):
-    """True if the logged-in user runs this software, used by fixed too"""
+    """True if the logged-in user runs this software, ignoring capitals
+    Used by fixed too
+    """
     mine = {"_id": g.user["_id"],
-            "assets": {"$elemMatch": {"vendor": vendor, "product": product}}}
+            "assets": {"$elemMatch": {"vendor": exactly(vendor),
+                                      "product": exactly(product)}}}
     return users.find_one(mine, {"_id": 1}) is not None
 
 

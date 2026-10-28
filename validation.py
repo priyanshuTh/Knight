@@ -18,6 +18,8 @@ CVE_PATTERN = re.compile(r"CVE-\d{4}-\d{4,}")
 CWE_PATTERN = re.compile(r"CWE-\d+")
 SEVERITIES = ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
 USERNAME_PATTERN = re.compile(r"[a-z0-9_]{3,30}")
+# kept for generate_users.py, so nobody can register one
+DUMMY_USERNAME = re.compile(r"dummy_user\d+")
 EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
 
@@ -128,6 +130,8 @@ def to_username(text):
     username = to_text("username", text, 30).lower()
     if not USERNAME_PATTERN.fullmatch(username):
         abort(400, "username must be 3 to 30 letters, digits or underscores")
+    if DUMMY_USERNAME.fullmatch(username):
+        abort(400, "usernames like dummy_user01 are kept for test data")
     return username
 
 
