@@ -13,6 +13,7 @@ from bson import ObjectId
 from flask import abort
 
 BCRYPT_LIMIT = 72  # bcrypt only uses the first 72 bytes of a password
+SHORTEST_PASSWORD = 16
 CVE_PATTERN = re.compile(r"CVE-\d{4}-\d{4,}")
 CWE_PATTERN = re.compile(r"CWE-\d+")
 SEVERITIES = ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
@@ -139,8 +140,8 @@ def to_email(text):
 
 def to_password(text):
     """Not stripped, spaces are part of the password."""
-    if text is None or len(text) < 8:
-        abort(400, "password must be at least 8 characters")
+    if text is None or len(text) < SHORTEST_PASSWORD:
+        abort(400, f"password must be at least {SHORTEST_PASSWORD} characters")
     if len(text.encode("utf-8")) > BCRYPT_LIMIT:
         abort(400, f"password is too long: {BCRYPT_LIMIT} bytes at most")
     return text

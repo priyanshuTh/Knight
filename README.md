@@ -253,7 +253,7 @@ The test accounts, created by `seed_users.py` and included in the export:
 | `mei`    | `mei-pass-2026`   | Apple macOS, Google Chromium V8 and Adobe Acrobat and Reader                                                           |
 | `seun`   | `seun-pass-2026`  | Fortinet FortiOS, Cisco IOS and IOS XE Software, and Palo Alto Networks PAN-OS                                         |
 
-These passwords are for the local test accounts only.
+These passwords are for the local test accounts only. `seed_users.py` saves the accounts straight into MongoDB, so their passwords can be shorter than the 16 characters that registering through the API requires.
 
 ## 7. API Endpoints
 
@@ -329,7 +329,7 @@ The list of vulnerabilities, the exposure report and the list of users come in p
 
 | Endpoint                                                                                 | Fields                                                                                                                                                                                                                                                                              |
 | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| POST `auth/register`                                                                     | `name` (up to 100 characters), `username` (3 to 30 letters, digits or underscores, saved in lower case), `email` and `password` (at least 8 characters and at most 72 bytes, the most bcrypt can use); all four are required                                                        |
+| POST `auth/register`                                                                     | `name` (up to 100 characters), `username` (3 to 30 letters, digits or underscores, saved in lower case), `email` and `password` (at least 16 characters and at most 72 bytes, the most bcrypt can use); all four are required                                                        |
 | POST `auth/login`                                                                        | no body: the username and password are sent with Basic Auth                                                                                                                                                                                                                         |
 | POST `vulnerabilities`                                                                   | required: `cve_id`, `vendor`, `product`, `name` and `description`; optional: `required_action`, `date_added` and `due_date` (as `YYYY-MM-DD`), `ransomware_use` (`true` or `false`), `cwes` (separated by commas) and `cvss_score` (0 to 10, from which the severity is worked out) |
 | PUT `vulnerabilities/<cve_id>`                                                           | any of the same fields except `cve_id`, at least one                                                                                                                                                                                                                                |

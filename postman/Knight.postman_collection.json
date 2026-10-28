@@ -55,7 +55,7 @@
                 "register"
               ]
             },
-            "description": "Creates an account. Anyone can register, and nobody can make themselves\nan admin.\n\nForm fields: `name` (up to 100 characters), `username` (3 to 30 letters,\ndigits or underscores, kept in lower case), `email`, `password` (at least\n8 characters, at most 72 bytes).\n\n**201** registered · **400** a field is missing or wrong · **409** the\nusername or email is already registered",
+            "description": "Creates an account. Anyone can register, and nobody can make themselves\nan admin.\n\nForm fields: `name` (up to 100 characters), `username` (3 to 30 letters,\ndigits or underscores, kept in lower case), `email`, `password` (at least\n16 characters, at most 72 bytes).\n\n**201** registered · **400** a field is missing or wrong · **409** the\nusername or email is already registered",
             "body": {
               "mode": "urlencoded",
               "urlencoded": [
@@ -76,7 +76,7 @@
                 },
                 {
                   "key": "password",
-                  "value": "test-pass-2026",
+                  "value": "test-pass-2026-knight",
                   "type": "text"
                 }
               ]
@@ -101,7 +101,7 @@
                     "register"
                   ]
                 },
-                "description": "Creates an account. Anyone can register, and nobody can make themselves\nan admin.\n\nForm fields: `name` (up to 100 characters), `username` (3 to 30 letters,\ndigits or underscores, kept in lower case), `email`, `password` (at least\n8 characters, at most 72 bytes).\n\n**201** registered · **400** a field is missing or wrong · **409** the\nusername or email is already registered",
+                "description": "Creates an account. Anyone can register, and nobody can make themselves\nan admin.\n\nForm fields: `name` (up to 100 characters), `username` (3 to 30 letters,\ndigits or underscores, kept in lower case), `email`, `password` (at least\n16 characters, at most 72 bytes).\n\n**201** registered · **400** a field is missing or wrong · **409** the\nusername or email is already registered",
                 "body": {
                   "mode": "urlencoded",
                   "urlencoded": [
@@ -122,7 +122,7 @@
                     },
                     {
                       "key": "password",
-                      "value": "test-pass-2026",
+                      "value": "test-pass-2026-knight",
                       "type": "text"
                     }
                   ]
@@ -198,7 +198,7 @@
                 },
                 {
                   "key": "password",
-                  "value": "test-pass-2026",
+                  "value": "test-pass-2026-knight",
                   "type": "text"
                 }
               ]
@@ -244,7 +244,7 @@
                     },
                     {
                       "key": "password",
-                      "value": "test-pass-2026",
+                      "value": "test-pass-2026-knight",
                       "type": "text"
                     }
                   ]
@@ -275,9 +275,9 @@
                   "pm.test(\"Status is 400 Bad Request\", function () {",
                   "    pm.response.to.have.status(400);",
                   "});",
-                  "pm.test(\"Error says: password must be at least 8 characters\", function () {",
+                  "pm.test(\"Error says: password must be at least 16 characters\", function () {",
                   "    const error = pm.response.json().error;",
-                  "    pm.expect(error).to.include(\"password must be at least 8 characters\");",
+                  "    pm.expect(error).to.include(\"password must be at least 16 characters\");",
                   "});"
                 ]
               }
@@ -299,7 +299,7 @@
                 "register"
               ]
             },
-            "description": "A password needs at least 8 characters, so this gives **400 Bad\nRequest**.",
+            "description": "A password needs at least 16 characters, so this gives **400 Bad\nRequest**.",
             "body": {
               "mode": "urlencoded",
               "urlencoded": [
@@ -345,7 +345,7 @@
                     "register"
                   ]
                 },
-                "description": "A password needs at least 8 characters, so this gives **400 Bad\nRequest**.",
+                "description": "A password needs at least 16 characters, so this gives **400 Bad\nRequest**.",
                 "body": {
                   "mode": "urlencoded",
                   "urlencoded": [
@@ -382,7 +382,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"error\": \"password must be at least 8 characters\"\n}"
+              "body": "{\n  \"error\": \"password must be at least 16 characters\"\n}"
             }
           ]
         },
@@ -417,7 +417,7 @@
                 },
                 {
                   "key": "password",
-                  "value": "test-pass-2026",
+                  "value": "test-pass-2026-knight",
                   "type": "string"
                 }
               ]
@@ -450,7 +450,7 @@
                     },
                     {
                       "key": "password",
-                      "value": "test-pass-2026",
+                      "value": "test-pass-2026-knight",
                       "type": "string"
                     }
                   ]
