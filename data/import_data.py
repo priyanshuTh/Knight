@@ -229,23 +229,32 @@ def find_references(record):
     return references
 
 
+def empty_detail():
+    """CVE details for a vulnerability with no usable record"""
+    return {"cvss": None, "affected": [], "references": [],
+            "date_published": None}
+
+
 def add_cve_detail(document):
-    """Add CVSS, affected, references and date_published (empty if none)."""
-    detail = {"cvss": None, "affected": [], "references": [],
-              "date_published": None}
+    """Add CVSS, affected, references and date_published from the saved
+    CVE record. With no saved record the keys are left out, so an import
+    keeps the details the database already has instead of emptying them
+    """
     record = load_cve(document["cve_id"])
-    if record is not None:
-        try:
-            published = record["cveMetadata"].get("datePublished")
-            detail = {
-                "cvss": find_cvss(record),
-                "affected": find_affected(record),
-                "references": find_references(record),
-                "date_published": date_parser(published),
-            }
-        except (KeyError, TypeError, AttributeError) as e:
-            warn(f"Unexpected layout in {document['cve_id']}.json ({e!r}), "
-                 "leaving its details empty")
+    if record is None:
+        return
+    try:
+        published = record["cveMetadata"].get("datePublished")
+        detail = {
+            "cvss": find_cvss(record),
+            "affected": find_affected(record),
+            "references": find_references(record),
+            "date_published": date_parser(published),
+        }
+    except (KeyError, TypeError, AttributeError) as e:
+        warn(f"Unexpected layout in {document['cve_id']}.json ({e!r}), "
+             "leaving its details empty")
+        detail = empty_detail()
     document.update(detail)
 
 
@@ -350,11 +359,13 @@ def plan_writes(documents, existing, previous_ids):
     for document in documents:
         old = existing.get(document["cve_id"])
         if old is None:
-            writes.append(InsertOne(document))
+            # a new CVE with no saved record starts with empty details
+            writes.append(InsertOne({**empty_detail(), **document}))
             added += 1
             continue
         for field in ("affected", "references"):
-            if without_ids(old.get(field, [])) == without_ids(document[field]):
+            if field in document and (without_ids(old.get(field, []))
+                                      == without_ids(document[field])):
                 # unchanged keep the same _ids
                 document[field] = old.get(field, document[field])
         changes = {key: value for key, value in document.items()
@@ -440,8 +451,12 @@ def main():
     print(f"Saved {len(documents)} vulnerabilities ({added} added, "
           f"{updated} updated, {removed} removed"
           + (f", {skipped} skipped" if skipped else "") + ")")
-    scored = sum(1 for document in documents if document["cvss"])
+    scored = sum(1 for document in documents if document.get("cvss"))
     print(f"{scored} of them have a CVSS score")
+    no_record = sum(1 for document in documents if "cvss" not in document)
+    if no_record:
+        warn(f"{no_record} have no saved CVE record in data/cve, so the "
+             "details already in the database were kept")
     if not scored:
         warn("No CVSS scores found, run fetch_cve.py first to download "
              "the CVE records")

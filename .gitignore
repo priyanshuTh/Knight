@@ -8,8 +8,5 @@ __pycache__/
 # .env to set them up
 .env
 
-# Downloaded CVE records
-data/cve/
-
 # Half written downloads
 *.part

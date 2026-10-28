@@ -201,22 +201,20 @@ python data/create_indexes.py
 
 These commands use the database name `knight`, so `--db` needs changing if `DATABASE_NAME` is different. `mongoexport` does not save indexes, so `create_indexes.py` makes them again, including the text index that the keyword search needs and the unique indexes that refuse duplicates. The export holds catalogue version 2026.10.26, the five test accounts in Section 6 and three example notes.
 
-_Or from the original sources:_
+_Or from the files in the repository._ The repository holds the KEV catalogue and, in `data/cve/`, the saved CVE record for every entry, so nothing needs downloading:
 
 ```
-python data/update_kev.py
+python data/import_data.py
 python data/seed_users.py
 ```
 
-`update_kev.py` downloads the newest catalogue and compares its SHA-256 fingerprint with the one stored in the `imports` collection. If the database already holds that version, it stops there. Otherwise it saves the new catalogue and runs `fetch_cve.py`, which downloads the CVE records that are not already saved, deletes the saved records of vulnerabilities no longer in the catalogue, and merges everything into MongoDB. On the first run that means all 1,758 records (about 31 MB), which takes several minutes because the script pauses briefly between downloads; later runs only fetch what is new. Pressing Ctrl+C keeps the records saved so far, so running the script again carries on where it stopped.
-
-To load exactly the catalogue version kept in `data/` rather than the newest one, run `fetch_cve.py` on its own. It does the same download, clean-up and import, but without fetching a new catalogue first:
+To move to CISA's newest catalogue instead, run `update_kev.py`. It downloads the newest catalogue and compares its SHA-256 fingerprint with the one stored in the `imports` collection. If the database already holds that version, it stops there. Otherwise it saves the new catalogue and runs `fetch_cve.py`, which downloads only the CVE records not yet in `data/cve/` (usually just a few), deletes the records of vulnerabilities no longer in the catalogue, and merges everything into MongoDB. Pressing Ctrl+C keeps the records saved so far, so running the script again carries on where it stopped.
 
 ```
-python data/fetch_cve.py
+python data/update_kev.py
 ```
 
-`python data/import_data.py` loads the saved files into MongoDB again without downloading anything.
+`python data/fetch_cve.py` does the same download, clean-up and import for the catalogue already in `data/`, without fetching a new one. If a vulnerability's record is missing from `data/cve/`, the import keeps the details the database already has for it instead of emptying them.
 
 `seed_users.py` adds the five test accounts in Section 6. It drops and rebuilds the `users` and `blacklist` collections each time it runs, so any other accounts are removed.
 
@@ -403,10 +401,10 @@ knight/
 │   ├── seed_users.py       adds the five test accounts
 │   ├── generate_users.py   adds dummy users with random software, fixes and notes
 │   ├── create_indexes.py   makes the indexes after mongoimport
-│   └── cve/                the downloaded CVE records (not kept in Git)
+│   └── cve/                the saved CVE records, kept in Git so nothing needs downloading
 ├── postman/            the test collection and its environment
 ├── .env.example        a template for the settings file
-├── .gitignore          keeps venv, .env and the CVE records out of Git
+├── .gitignore          keeps venv, .env and half-finished downloads out of Git
 └── requirements.txt    the libraries and their exact versions
 ```
 
