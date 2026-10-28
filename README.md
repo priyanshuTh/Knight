@@ -278,7 +278,7 @@ The setup Job usually restarts once or twice while MongoDB is still starting, th
 
 ## 6. Testing
 
-The Postman collection needs the API running and the test accounts loaded, because it logs in as `admin`. Import `postman/Knight.postman_collection.json` and `postman/Knight.postman_environment.json` into Postman, choose the Knight environment (its `base_url` is `http://127.0.0.1:5001/api/v1`), and run the collection in the Collection Runner.
+The Postman collection needs the API running and the test accounts loaded, because it logs in as `admin`. Import `postman/Knight.postman_collection.json` and `postman/Knight.postman_environment.json` into Postman, choose the Knight environment (its `base_url` is `http://127.0.0.1:5001/api/v1`), and run the collection in the Collection Runner. **`postman/TESTING.md`** is a guide for testers: it lists every request with the keys and values it sends, the status code it expects and what its tests check.
 
 The 76 requests are grouped into six folders (Auth, Vulnerabilities, Notes, Assets and exposure, Stats, and Admin), use all 33 endpoints and run 324 tests. Each request has its own tests on the status code and, for most, the content of the reply, and a collection-level script adds three checks to every request: that it answers in under a second, that it sends JSON (except for a 204), and that every error has the `{"error": ...}` shape. The run registers a new user with a unique name (`tester` followed by a timestamp), adds and removes its own test vulnerability and notes, and deletes the new user at the end, so it can be run again and again without changing the catalogue or the test accounts.
 
@@ -445,7 +445,7 @@ knight/
 │   ├── generate_users.py   adds dummy users with random software, fixes and notes
 │   ├── create_indexes.py   makes the indexes after mongoimport
 │   └── cve/                the saved CVE records, kept in Git so nothing needs downloading
-├── postman/            the test collection and its environment
+├── postman/            the test collections, their environment and TESTING.md
 ├── k8s/                the Kubernetes manifests (Section 5.2)
 ├── Dockerfile          how the Docker image is built (Section 5.1)
 ├── .dockerignore       what stays out of the image, such as .env
