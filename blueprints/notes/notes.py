@@ -4,6 +4,8 @@ from datetime import datetime
 from bson import ObjectId
 from flask import Blueprint, abort, g, jsonify, make_response, request, url_for
 
+from blueprints.vulnerabilities.vulnerabilities import (find_vulnerability,
+                                                        not_in_catalogue)
 from decorators import jwt_required
 from globals import db
 from validation import check_cve_id, check_names, check_note_id, to_text
@@ -38,11 +40,8 @@ def check_author(note):
 
 @notes_bp.route(ALL_NOTES, methods=["GET"])
 def show_all_notes(cve_id):
-    cve_id = check_cve_id(cve_id)
-    vulnerability = vulnerabilities.find_one({"cve_id": cve_id}, {"notes": 1})
-    if vulnerability is None:
-        abort(404, f"{cve_id} is not in the catalogue")
-    return make_response(jsonify(vulnerability["notes"]), 200)
+    vulnerability = find_vulnerability(check_cve_id(cve_id), {"notes": 1})
+    return make_response(jsonify(vulnerability.get("notes", [])), 200)
 
 
 @notes_bp.route(ALL_NOTES, methods=["POST"])
@@ -59,7 +58,7 @@ def add_note(cve_id):
     result = vulnerabilities.update_one({"cve_id": cve_id},
                                         {"$push": {"notes": note}})
     if result.matched_count == 0:
-        abort(404, f"{cve_id} is not in the catalogue")
+        not_in_catalogue(cve_id)
     return make_response(jsonify({"url": link_to(cve_id, note["_id"])}), 201)
 
 

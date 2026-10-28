@@ -23,30 +23,29 @@ def first(rows, field, empty):
     return rows[0][field] if rows else empty
 
 
+def most_common(field, label, is_list=False):
+    """The ?top= values of a field with the most vulnerabilities"""
+    top = read_top(request.args)
+    pipeline = [{"$unwind": f"${field}"}] if is_list else []  # one doc each
+    pipeline += [
+        {"$group": {"_id": f"${field}", "count": {"$sum": 1}}},
+        {"$sort": {"count": -1, "_id": 1}},
+        {"$limit": top},
+        {"$project": {"_id": 0, label: "$_id", "count": "$count"}},
+    ]
+    return list(vulnerabilities.aggregate(pipeline))
+
+
 @stats_bp.route("/stats/vendors", methods=["GET"])
 def vendors_report():
     """Vendors with the most entries"""
-    pipeline = [
-        {"$group": {"_id": "$vendor", "count": {"$sum": 1}}},
-        {"$sort": {"count": -1, "_id": 1}},
-        {"$limit": read_top(request.args)},
-        {"$project": {"_id": 0, "vendor": "$_id", "count": "$count"}},
-    ]
-    return make_response(jsonify(list(vulnerabilities.aggregate(pipeline))),
-                         200)
+    return make_response(jsonify(most_common("vendor", "vendor")), 200)
 
 
 @stats_bp.route("/stats/cwes", methods=["GET"])
 def cwes_report():
     """Most common CWEs"""
-    pipeline = [
-        {"$unwind": "$cwes"},  # one doc per CWE
-        {"$group": {"_id": "$cwes", "count": {"$sum": 1}}},
-        {"$sort": {"count": -1, "_id": 1}},
-        {"$limit": read_top(request.args)},
-        {"$project": {"_id": 0, "cwe": "$_id", "count": "$count"}},
-    ]
-    return make_response(jsonify(list(vulnerabilities.aggregate(pipeline))),
+    return make_response(jsonify(most_common("cwes", "cwe", is_list=True)),
                          200)
 
 

@@ -208,22 +208,23 @@ python data/update_kev.py
 python data/seed_users.py
 ```
 
-`update_kev.py` downloads the newest catalogue and compares its SHA-256 fingerprint with the one stored in the `imports` collection. If the database already holds that version, it stops there. Otherwise it saves the new catalogue, runs `fetch_cve.py` to download the CVE records that are not already saved, and runs `import_data.py` to merge everything into MongoDB. On the first run that means all 1,758 records (about 31 MB), which takes several minutes because the script pauses briefly between downloads; later runs only fetch what is new. Pressing Ctrl+C keeps the records saved so far, so running the script again carries on where it stopped.
+`update_kev.py` downloads the newest catalogue and compares its SHA-256 fingerprint with the one stored in the `imports` collection. If the database already holds that version, it stops there. Otherwise it saves the new catalogue and runs `fetch_cve.py`, which downloads the CVE records that are not already saved, deletes the saved records of vulnerabilities no longer in the catalogue, and merges everything into MongoDB. On the first run that means all 1,758 records (about 31 MB), which takes several minutes because the script pauses briefly between downloads; later runs only fetch what is new. Pressing Ctrl+C keeps the records saved so far, so running the script again carries on where it stopped.
 
-To load exactly the catalogue version kept in `data/` (2026.10.26) rather than the newest one, run the two steps separately:
+To load exactly the catalogue version kept in `data/` rather than the newest one, run `fetch_cve.py` on its own. It does the same download, clean-up and import, but without fetching a new catalogue first:
 
 ```
 python data/fetch_cve.py
-python data/import_data.py
 ```
+
+`python data/import_data.py` loads the saved files into MongoDB again without downloading anything.
 
 `seed_users.py` adds the five test accounts in Section 6. It drops and rebuilds the `users` and `blacklist` collections each time it runs, so any other accounts are removed.
 
-_Optionally, dummy users._ To try Knight with more data, `generate_users.py` adds dummy users (20 unless another number from 1 to 100 is given). Each one runs one to four of the 50 most common products in the catalogue, has some of those vulnerabilities marked as fixed, and has written a few notes. They are named `dummy_user01`, `dummy_user02` and so on, and all log in with `dummy-pass-2026`. Running the script again replaces them, and `remove` deletes them together with their notes:
+_Optionally, dummy users._ To try Knight with more data, `generate_users.py` adds dummy users: 100 by default, or any number from 1 to 100 given after the script name. Each one runs one to four of the 50 most common products in the catalogue, has some of those vulnerabilities marked as fixed, and has written a few notes. They are named `dummy_user01`, `dummy_user02` and so on, and all log in with `dummy-pass-2026`. Running the script again replaces them, and `remove` deletes them together with their notes:
 
 ```
-python data/generate_users.py 20
-python data/generate_users.py remove
+python data/generate_users.py          # 100 dummy users
+python data/generate_users.py remove   # delete them and their notes
 ```
 
 `seed_users.py` also removes the dummy accounts, but not their notes, so `remove` is the cleaner way to take them out.
@@ -395,7 +396,7 @@ knight/
 │   └── users/              account management for administrators
 ├── data/
 │   ├── known_exploited_vulnerabilities.json    the KEV catalogue, version 2026.10.26
-│   ├── fetch_cve.py        downloads the CVE record for each vulnerability
+│   ├── fetch_cve.py        downloads the CVE record for each vulnerability, then imports
 │   ├── import_data.py      reshapes the data and merges it into MongoDB, and holds
 │   │                       the helpers the other data scripts share
 │   ├── update_kev.py       checks for a new catalogue, then downloads and imports it
@@ -415,7 +416,7 @@ Each blueprint lives in its own folder, as `blueprints/<name>/<name>.py`, and al
 
 The full reasoning behind each decision, with the alternatives considered, is in my Design and Development document. In brief:
 
-**10.1 Updating the data instead of reloading it.** My first version of the import script deleted the whole collection and inserted every document again on each run. This was simple, but every re-import would have deleted the notes users had written. The current version compares the new data with what is already stored and only writes the differences: new vulnerabilities are inserted, existing ones have only their changed fields updated, and the `_id`s of unchanged affected products and references are kept. A vulnerability that CISA removes from the catalogue is deleted, unless users have written notes on it, in which case it is kept and a warning is shown. A vulnerability that an administrator added through the API is never deleted by an import, because the `imports` record lists the CVE IDs the previous import loaded, and only those can be removed. All the changes are sent to MongoDB in a single bulk operation.
+**10.1 Updating the data instead of reloading it.** My first version of the import script deleted the whole collection and inserted every document again on each run. This was simple, but every re-import would have deleted the notes users had written. The current version compares the new data with what is already stored and only writes the differences: new vulnerabilities are inserted, existing ones have only their changed fields updated, and the `_id`s of unchanged affected products and references are kept. A vulnerability that CISA removes from the catalogue is deleted, unless real users have written notes on it, in which case it is kept and a warning is shown. Notes from the dummy accounts made by `generate_users.py` do not count, so test data cannot keep old entries alive. A vulnerability that an administrator added through the API is never deleted by an import, because the `imports` record lists the CVE IDs the previous import loaded, and only those can be removed. All the changes are sent to MongoDB in a single bulk operation.
 
 **10.2 Detecting new versions from the database.** After each successful import, the catalogue version and a SHA-256 fingerprint of its contents are saved in the `imports` collection. `update_kev.py` compares a newly downloaded catalogue against this record, not against the file on disk, so an import that fails halfway through is noticed and repeated on the next run.
 
@@ -429,7 +430,7 @@ The full reasoning behind each decision, with the alternatives considered, is in
 
 **10.7 One error handler for every HTTP error.** Rather than writing a handler for each status code, `app.py` has one handler for all of Werkzeug's HTTP errors, which turns each into `{"error": ...}` while keeping headers such as `Allow`. A second handler turns a lost MongoDB connection into a 503, and `config.py` sets a five-second timeout so that the reply comes quickly instead of after PyMongo's default 30 seconds.
 
-**10.8 Safe data scripts.** Downloads are first written to a temporary `.part` file and only renamed once they are complete, so a download that was cut off part way never looks like a saved record. `fetch_cve.py` gives up after five failed downloads in a row, as that usually means the network is down. All six data scripts share the same helpers from `import_data.py`: `get_database()` checks that MongoDB is answering before anything is changed, and `run_script()` turns a known problem into a one-line message and exit code 1, and Ctrl+C into exit code 130, instead of a traceback.
+**10.8 Safe data scripts.** Downloads are first written to a temporary `.part` file and only renamed once they are complete, so a download that was cut off part way never looks like a saved record. `fetch_cve.py` gives up after five failed downloads in a row, as that usually means the network is down. All six data scripts share the same helpers from `import_data.py`: `open_database()` checks that MongoDB is answering before anything is changed, turns any database error into one clear message and always closes the connection, and `run_script()` turns a known problem into a one-line message and exit code 1, and Ctrl+C into exit code 130, instead of a traceback.
 
 ## 11. Limitations
 

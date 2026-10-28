@@ -20,7 +20,9 @@ def jwt_required(func):
             abort(401, "log in first, then send your token in the "
                        "x-access-token header")
         try:
-            data = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
+            # a token without these is refused as not valid, not a 500
+            data = jwt.decode(token, SECRET_KEY, algorithms=["HS256"],
+                              options={"require": ["exp", "username"]})
         except jwt.ExpiredSignatureError:
             abort(401, "your token has expired, so log in again")
         except jwt.InvalidTokenError:

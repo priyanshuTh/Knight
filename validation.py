@@ -8,9 +8,11 @@ import math
 import re
 from datetime import datetime
 
+import bcrypt
 from bson import ObjectId
 from flask import abort
 
+BCRYPT_LIMIT = 72  # bcrypt only uses the first 72 bytes of a password
 CVE_PATTERN = re.compile(r"CVE-\d{4}-\d{4,}")
 CWE_PATTERN = re.compile(r"CWE-\d+")
 SEVERITIES = ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
@@ -139,9 +141,14 @@ def to_password(text):
     """Not stripped, spaces are part of the password."""
     if text is None or len(text) < 8:
         abort(400, "password must be at least 8 characters")
-    if len(text.encode("utf-8")) > 72:  # bcrypt limit
-        abort(400, "password is too long: 72 bytes at most")
+    if len(text.encode("utf-8")) > BCRYPT_LIMIT:
+        abort(400, f"password is too long: {BCRYPT_LIMIT} bytes at most")
     return text
+
+
+def hash_password(password):
+    """Hash a password with bcrypt, used by auth.py and seed_users.py"""
+    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode()
 
 
 def check_object_id(name, text):

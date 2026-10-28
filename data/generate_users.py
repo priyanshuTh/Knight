@@ -1,25 +1,24 @@
 """
 Generate dummy users with random software, fixes and notes
-Usage: python data/generate_users.py [how many, default 20]
+Usage: python data/generate_users.py [how many, default 100]
        python data/generate_users.py remove
 Running it again replaces the dummy users from the last run
 """
 import random
 import sys
-from datetime import datetime, timedelta
 
 from bson import ObjectId
 from pymongo import UpdateOne
-from pymongo.errors import PyMongoError
 
-from import_data import ImportFailed, get_database, run_script
+from import_data import DUMMY_USERNAME, ImportFailed, open_database, run_script
 from seed_users import asset, days_ago, user
 
-DEFAULT_COUNT = 20
+DEFAULT_COUNT = 100
 MOST = 100  # each password hash takes a moment
 PASSWORD = "dummy-pass-2026"  # test password for every dummy user
-DUMMY = {"$regex": r"^dummy_user\d+$"}  # dummy_user01, dummy_user02, ...
-POPULAR = 50  # software is picked from the 50 most common products
+# dummy_user01, dummy_user02, ... (the pattern lives in import_data.py)
+DUMMY = {"$regex": f"^{DUMMY_USERNAME.pattern}$"}
+POPULAR = 50  # picked from the 50 most common products
 
 FIRST_NAMES = ["Aisha", "Ben", "Chloe", "Daniel", "Emeka", "Fatima",
                "George", "Hannah", "Ibrahim", "Jack", "Kiran", "Laura",
@@ -45,10 +44,11 @@ def read_count(args):
     """How many users to make, 0 means only remove the old ones"""
     if not args:
         return DEFAULT_COUNT
-    if args[0] == "remove":
+    if args == ["remove"]:
         return 0
-    if not args[0].isdecimal() or not 1 <= int(args[0]) <= MOST:
-        raise ImportFailed(f"give a number from 1 to {MOST}, or remove")
+    if (len(args) > 1 or not args[0].isdecimal()
+            or not 1 <= int(args[0]) <= MOST):
+        raise ImportFailed(f"give one number from 1 to {MOST}, or remove")
     return int(args[0])
 
 
@@ -100,7 +100,7 @@ def dummy_user(db, number, products):
         "_id": ObjectId(),
         "username": username,
         "text": random.choice(NOTES),
-        "created_at": datetime.now() - timedelta(days=random.randint(0, 30)),
+        "created_at": days_ago(random.randint(0, 30)),
     }}}) for cve_id in some_of(affected, 2)]
 
     name = f"{random.choice(FIRST_NAMES)} {random.choice(LAST_NAMES)}"
@@ -109,8 +109,7 @@ def dummy_user(db, number, products):
 
 def main():
     count = read_count(sys.argv[1:])
-    client, db = get_database()
-    try:
+    with open_database() as db:
         removed = remove_dummy_data(db)
         if not count:
             print(f"Removed {removed} dummy users and their notes")
@@ -131,10 +130,6 @@ def main():
         db.users.insert_many(users)
         if notes:
             db.vulnerabilities.bulk_write(notes, ordered=False)
-    except PyMongoError as e:
-        raise ImportFailed(f"Database error: {e}") from e
-    finally:
-        client.close()
 
     assets = sum(len(new_user["assets"]) for new_user in users)
     fixes = sum(len(new_user["fixed"]) for new_user in users)

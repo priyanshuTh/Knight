@@ -8,19 +8,14 @@ from pymongo.errors import DuplicateKeyError
 
 from decorators import jwt_required
 from globals import SECRET_KEY, db
-from validation import (check_names, to_email, to_password, to_text,
-                        to_username)
+from validation import (BCRYPT_LIMIT, check_names, hash_password, to_email,
+                        to_password, to_text, to_username)
 
 auth_bp = Blueprint("auth_bp", __name__)
 users = db.users
 blacklist = db.blacklist
 
 TOKEN_LIFETIME = timedelta(minutes=30)
-
-
-def hash_password(password):
-    """Hash a password with bcrypt"""
-    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode()
 
 
 @auth_bp.route("/auth/register", methods=["POST"])
@@ -40,7 +35,9 @@ def register():
     try:
         users.insert_one(user)
     except DuplicateKeyError as error:
-        taken = list(error.details["keyPattern"])[0]  # username or email
+        # keyPattern names the field, username or email
+        pattern = (error.details or {}).get("keyPattern") or {}
+        taken = next(iter(pattern), "username or email")
         abort(409, f"that {taken} is already registered")
     return make_response(jsonify({
         "message": f"{user['username']} is registered, so you can log in"
@@ -54,7 +51,7 @@ def login():
         abort(401, "send your username and password using Basic Auth")
     user = users.find_one({"username": auth.username.strip().lower()})
     password = auth.password.encode("utf-8")
-    if (user is None or len(password) > 72
+    if (user is None or len(password) > BCRYPT_LIMIT
             or not bcrypt.checkpw(password, user["password"].encode())):
         abort(401, "wrong username or password")
 

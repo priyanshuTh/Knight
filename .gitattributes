@@ -1,2 +1,2 @@
 # Let Git manage line endings for every text file
-* text=auto
+* text=auto eol=lf

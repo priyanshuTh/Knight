@@ -41,6 +41,13 @@ def catalogue_spelling(vendor, product):
     return match["vendor"], match["product"]
 
 
+def has_asset(vendor, product):
+    """True if the logged-in user runs this software, used by fixed too"""
+    mine = {"_id": g.user["_id"],
+            "assets": {"$elemMatch": {"vendor": vendor, "product": product}}}
+    return users.find_one(mine, {"_id": 1}) is not None
+
+
 def find_asset(asset_id):
     """Get one of my assets or 404."""
     user = users.find_one({"_id": g.user["_id"], "assets._id": asset_id},
@@ -53,8 +60,8 @@ def find_asset(asset_id):
 @assets_bp.route(ALL_ASSETS, methods=["GET"])
 @jwt_required
 def show_all_assets():
-    user = users.find_one({"_id": g.user["_id"]}, {"assets": 1})
-    return make_response(jsonify(user["assets"]), 200)
+    user = users.find_one({"_id": g.user["_id"]}, {"assets": 1}) or {}
+    return make_response(jsonify(user.get("assets", [])), 200)
 
 
 @assets_bp.route(ALL_ASSETS, methods=["POST"])
@@ -76,10 +83,7 @@ def add_asset():
                                    form.get("internet_facing", "false")),
         "added_on": datetime.now(),
     }
-    duplicate = {"_id": g.user["_id"],
-                 "assets": {"$elemMatch": {"vendor": vendor,
-                                           "product": product}}}
-    if users.find_one(duplicate):
+    if has_asset(vendor, product):
         abort(409, f"you already have {vendor} {product}")
 
     users.update_one({"_id": g.user["_id"]}, {"$push": {"assets": asset}})

@@ -4,11 +4,11 @@ Drops and recreates the users and blacklist collections
 """
 from datetime import datetime, timedelta
 
-import bcrypt
 from bson import ObjectId
-from pymongo.errors import PyMongoError
 
-from import_data import ImportFailed, create_indexes, get_database, run_script
+# import_data first, it puts the knight folder on the path for validation
+from import_data import create_indexes, open_database, run_script
+from validation import hash_password
 
 
 def days_ago(days):
@@ -35,8 +35,7 @@ def user(name, username, password, admin=False, assets=None, fixed=None):
         "name": name,
         "username": username,
         "email": f"{username}@example.com",
-        "password": bcrypt.hashpw(password.encode("utf-8"),
-                                  bcrypt.gensalt()).decode(),
+        "password": hash_password(password),
         "admin": admin,
         "created_at": days_ago(100),
         "assets": assets or [],
@@ -73,17 +72,12 @@ def test_users():
 
 def main():
     users = test_users()
-    client, db = get_database()
-    try:
+    with open_database() as db:
         db.users.drop()
         db.users.insert_many(users)
         db.blacklist.drop()
         create_indexes(db)
         count = db.users.count_documents({})
-    except PyMongoError as e:
-        raise ImportFailed(f"Database error: {e}") from e
-    finally:
-        client.close()
     print(f"Added {count} users")
 
 

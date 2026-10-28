@@ -23,6 +23,19 @@ SORTS = {"date_added": "date_added", "date_published": "date_published",
          "cvss": "cvss.base_score", "vendor": "vendor", "cve_id": "cve_id"}
 
 
+def not_in_catalogue(cve_id):
+    """The 404 for a CVE ID Knight doesn't have, used by notes and fixed"""
+    abort(404, f"{cve_id} is not in the catalogue")
+
+
+def find_vulnerability(cve_id, fields=None):
+    """Get one vulnerability, only the given fields if any, or 404"""
+    vulnerability = vulnerabilities.find_one({"cve_id": cve_id}, fields)
+    if vulnerability is None:
+        not_in_catalogue(cve_id)
+    return vulnerability
+
+
 def between(args, low_name, high_name, convert):
     """Build a $gte/$lte range from two parameters."""
     limits = {}
@@ -93,10 +106,7 @@ def show_all_vulnerabilities():
 
 @vulnerabilities_bp.route("/vulnerabilities/<cve_id>", methods=["GET"])
 def show_one_vulnerability(cve_id):
-    cve_id = check_cve_id(cve_id)
-    vulnerability = vulnerabilities.find_one({"cve_id": cve_id})
-    if vulnerability is None:
-        abort(404, f"{cve_id} is not in the catalogue")
+    vulnerability = find_vulnerability(check_cve_id(cve_id))
     return make_response(jsonify(vulnerability), 200)
 
 
@@ -200,7 +210,7 @@ def edit_vulnerability(cve_id):
         abort(400, "send at least one field to change")
     result = vulnerabilities.update_one({"cve_id": cve_id}, {"$set": fields})
     if result.matched_count == 0:
-        abort(404, f"{cve_id} is not in the catalogue")
+        not_in_catalogue(cve_id)
     return make_response(jsonify({"url": link_to(cve_id)}), 200)
 
 
@@ -211,16 +221,13 @@ def delete_vulnerability(cve_id):
     cve_id = check_cve_id(cve_id)
     result = vulnerabilities.delete_one({"cve_id": cve_id})
     if result.deleted_count == 0:
-        abort(404, f"{cve_id} is not in the catalogue")
+        not_in_catalogue(cve_id)
     return make_response("", 204)
 
 
 @vulnerabilities_bp.route("/vulnerabilities/<cve_id>/references",
                           methods=["GET"])
 def show_references(cve_id):
-    cve_id = check_cve_id(cve_id)
-    vulnerability = vulnerabilities.find_one({"cve_id": cve_id},
-                                             {"references": 1})
-    if vulnerability is None:
-        abort(404, f"{cve_id} is not in the catalogue")
-    return make_response(jsonify(vulnerability["references"]), 200)
+    vulnerability = find_vulnerability(check_cve_id(cve_id),
+                                       {"references": 1})
+    return make_response(jsonify(vulnerability.get("references", [])), 200)

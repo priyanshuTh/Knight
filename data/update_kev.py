@@ -2,15 +2,13 @@
 import os
 import sys
 import requests
-from pymongo.errors import PyMongoError
 # To import config.py and import_data.py
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from config import get_setting  # noqa: E402
 import fetch_cve  # noqa: E402
-import import_data  # noqa: E402
 from import_data import (COLLECTION, IMPORTS_COLLECTION,  # noqa: E402
-                         KEV_FILE, ImportFailed, get_cve_id, get_database,
-                         kev_entries, kev_fingerprint, run_script, warn,
+                         KEV_FILE, ImportFailed, cve_ids, kev_entries,
+                         kev_fingerprint, open_database, run_script,
                          write_file_safely)
 
 # default, KEV_URL in .env overrides it (config.py loads .env)
@@ -34,30 +32,14 @@ def download_kev(url):
     return response.content, version, entries
 
 
-def cve_ids(entries):
-    """Valid CVE IDs in the entries"""
-    ids = set()
-    for entry in entries:
-        try:
-            ids.add(get_cve_id(entry))
-        except ValueError:
-            pass  # import_data.py warns about these
-    return ids
-
-
 def database_state():
     """(fingerprint, CVE IDs) of the data in the database
     fingerprint is None if the database is empty or has no import record
     """
-    client, db = get_database()
-    try:
+    with open_database() as db:
         held_ids = set(db[COLLECTION].distinct("cve_id"))
         info = (db[IMPORTS_COLLECTION].find_one({"_id": "kev"})
                 if held_ids else None)
-    except PyMongoError as e:
-        raise ImportFailed(f"Database error: {e}") from e
-    finally:
-        client.close()
     return (info or {}).get("fingerprint"), held_ids
 
 
@@ -73,19 +55,14 @@ def update_kev():
               "keeping it")
         return False
 
-    new_ids = sorted(cve_ids(entries) - held_ids)
+    new_ids = sorted(set(cve_ids(entries)) - held_ids)
     print(f"New KEV data: version {version}, {len(entries)} "
           f"vulnerabilities, {len(new_ids)} not in the database yet")
     if held_ids and new_ids:
         print("New:", ", ".join(new_ids))
 
     write_file_safely(KEV_FILE, content)  # the old file stays if this fails
-    try:
-        fetch_cve.main()  # only fetches records not saved yet
-    except ImportFailed as e:
-        warn(f"{e}. Loading the database anyway, run fetch_cve.py and "
-             "import_data.py later to add the missing details")
-    import_data.main()
+    fetch_cve.fetch_and_import()  # only fetches records not saved yet
     return True
 
 

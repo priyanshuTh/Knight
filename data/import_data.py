@@ -4,6 +4,7 @@ import json
 import os
 import re
 import sys
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from bson import ObjectId
 from pymongo import DeleteMany, InsertOne, UpdateOne
@@ -19,6 +20,8 @@ USER_FIELDS = ("notes",)
 IMPORTS_COLLECTION = "imports"  # where KEV data is loaded
 # year and number, e.g. CVE-2021-44228
 CVE_PATTERN = re.compile(r"CVE-(\d{4})-(\d{4,})")
+# accounts made by generate_users.py, their notes don't keep an old CVE
+DUMMY_USERNAME = re.compile(r"dummy_user\d+")
 
 # so config.py can be imported
 sys.path.insert(0, os.path.dirname(DATA_DIR))
@@ -58,6 +61,20 @@ def get_database():
         raise ImportFailed("Could not connect to MongoDB, is it running and "
                            f"is DATABASE_URL right? {reason}") from e
     return client, db
+
+
+@contextmanager
+def open_database():
+    """get_database() for a with block, used by every data script
+    Database errors become ImportFailed, and the connection always closes
+    """
+    client, db = get_database()
+    try:
+        yield db
+    except PyMongoError as e:
+        raise ImportFailed(f"Database error: {e}") from e
+    finally:
+        client.close()
 
 
 def create_indexes(db):
@@ -242,6 +259,19 @@ def get_cve_id(entry):
     return cve_id
 
 
+def cve_ids(entries):
+    """Valid CVE IDs in the entries, in order and without repeats
+    Bad entries are skipped quietly, build_documents warns about them
+    """
+    ids = {}
+    for entry in entries:
+        try:
+            ids[get_cve_id(entry)] = None
+        except ValueError:
+            pass
+    return list(ids)
+
+
 def build_document(entry):
     """KEV entry -> MongoDB document. ValueError if it can't be used."""
     cve_id = get_cve_id(entry)
@@ -302,11 +332,18 @@ def without_ids(items):
             for item in items]
 
 
+def has_real_notes(document):
+    """Notes from real users, dummy users from generate_users.py don't count"""
+    return any(not DUMMY_USERNAME.fullmatch(str(note.get("username") or ""))
+               for note in document.get("notes") or [])
+
+
 def plan_writes(documents, existing, previous_ids):
     """
     Work out the bulk writes: insert new, update changed, delete removed
     Only CVEs from the last import (previous_ids) can be deleted, so ones
-    an admin added through the API are kept
+    an admin added through the API are kept, and so are ones with notes
+    from real users
     Returns (writes, added, updated, removed)
     """
     writes, added, updated = [], 0, 0
@@ -318,7 +355,8 @@ def plan_writes(documents, existing, previous_ids):
             continue
         for field in ("affected", "references"):
             if without_ids(old.get(field, [])) == without_ids(document[field]):
-                document[field] = old[field]  # unchanged keep the same _ids
+                # unchanged keep the same _ids
+                document[field] = old.get(field, document[field])
         changes = {key: value for key, value in document.items()
                    if key not in USER_FIELDS
                    and (key not in old or old[key] != value)}
@@ -332,7 +370,7 @@ def plan_writes(documents, existing, previous_ids):
     for cve_id, old in existing.items():
         if cve_id in current or cve_id not in previous_ids:
             continue
-        if any(old.get(field) for field in USER_FIELDS):
+        if has_real_notes(old):
             warn(f"{cve_id} left the KEV catalogue but has notes, keeping it")
         else:
             removed.append(cve_id)
@@ -395,12 +433,9 @@ def main():
         raise ImportFailed("No usable vulnerabilities in the file, "
                            "database left unchanged")
 
-    client, db = get_database()
-    try:
+    with open_database() as db:
         added, updated, removed = save_documents(db, documents)
         save_import_info(db, version, entries, documents)
-    finally:
-        client.close()
 
     print(f"Saved {len(documents)} vulnerabilities ({added} added, "
           f"{updated} updated, {removed} removed"

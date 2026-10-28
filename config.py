@@ -27,7 +27,7 @@ def connect_database():
     try:
         # 5s timeout instead of the default 30s
         client = MongoClient(url, serverSelectionTimeoutMS=5000)
-    except ConfigurationError as e:
+    except (ConfigurationError, ValueError) as e:  # ValueError: a bad port
         raise SettingsError(
             f"DATABASE_URL is not a valid MongoDB URL: {e}") from e
     return client, client[name]

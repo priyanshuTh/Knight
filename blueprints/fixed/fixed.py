@@ -3,35 +3,31 @@ from datetime import datetime
 
 from flask import Blueprint, abort, g, jsonify, make_response
 
+from blueprints.assets.assets import has_asset
+from blueprints.vulnerabilities.vulnerabilities import find_vulnerability
 from decorators import jwt_required
 from globals import db
 from validation import check_cve_id
 
 fixed_bp = Blueprint("fixed_bp", __name__)
 users = db.users
-vulnerabilities = db.vulnerabilities
 
 ONE_FIX = "/users/me/fixed/<cve_id>"
 
 
 def check_affects_me(cve_id):
     """404 if unknown, 400 if it does not affect any of my assets"""
-    vulnerability = vulnerabilities.find_one({"cve_id": cve_id},
-                                             {"vendor": 1, "product": 1})
-    if vulnerability is None:
-        abort(404, f"{cve_id} is not in the catalogue")
-    mine = {"_id": g.user["_id"],
-            "assets": {"$elemMatch": {"vendor": vulnerability["vendor"],
-                                      "product": vulnerability["product"]}}}
-    if users.find_one(mine) is None:
+    vulnerability = find_vulnerability(cve_id, {"vendor": 1, "product": 1})
+    if not has_asset(vulnerability.get("vendor"),
+                     vulnerability.get("product")):
         abort(400, f"{cve_id} does not affect any of your software")
 
 
 @fixed_bp.route("/users/me/fixed", methods=["GET"])
 @jwt_required
 def show_fixed():
-    user = users.find_one({"_id": g.user["_id"]}, {"fixed": 1})
-    return make_response(jsonify(user["fixed"]), 200)
+    user = users.find_one({"_id": g.user["_id"]}, {"fixed": 1}) or {}
+    return make_response(jsonify(user.get("fixed", [])), 200)
 
 
 @fixed_bp.route(ONE_FIX, methods=["PUT"])
