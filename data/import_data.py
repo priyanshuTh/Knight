@@ -140,14 +140,18 @@ def write_file_safely(path, content):
 
 
 def date_parser(text):
-    """'2023-01-01' -> datetime, None if empty or invalid."""
+    """'2023-01-01', or a full timestamp such as '2023-01-01T10:00:00Z',
+    gives that date at midnight. The whole value must be a real ISO date,
+    so extra text after it is refused. None if empty or invalid
+    """
     if not text:
         return None
     try:
-        return datetime.strptime(str(text)[:10], "%Y-%m-%d")
+        parsed = datetime.fromisoformat(str(text))
     except ValueError:
         warn(f"Unreadable date {text!r}, storing it as empty")
         return None
+    return datetime(parsed.year, parsed.month, parsed.day)
 
 
 def split_text(text, separator):

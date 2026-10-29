@@ -41,13 +41,17 @@ def catalogue_spelling(vendor, product):
     return match["vendor"], match["product"]
 
 
+def same_software(vendor, product):
+    """Matches an asset with this vendor and product, ignoring capitals"""
+    return {"$elemMatch": {"vendor": exactly(vendor),
+                           "product": exactly(product)}}
+
+
 def has_asset(vendor, product):
     """True if the logged-in user runs this software, ignoring capitals
     Used by fixed too
     """
-    mine = {"_id": g.user["_id"],
-            "assets": {"$elemMatch": {"vendor": exactly(vendor),
-                                      "product": exactly(product)}}}
+    mine = {"_id": g.user["_id"], "assets": same_software(vendor, product)}
     return users.find_one(mine, {"_id": 1}) is not None
 
 
@@ -86,10 +90,14 @@ def add_asset():
                                    form.get("internet_facing", "false")),
         "added_on": datetime.now(),
     }
-    if has_asset(vendor, product):
+    # check and add in one step, so two requests at the same moment
+    # cannot both add it: the push only happens if no asset matches
+    result = users.update_one(
+        {"_id": g.user["_id"],
+         "assets": {"$not": same_software(vendor, product)}},
+        {"$push": {"assets": asset}})
+    if result.matched_count == 0:
         abort(409, f"you already have {vendor} {product}")
-
-    users.update_one({"_id": g.user["_id"]}, {"$push": {"assets": asset}})
     # ignoring capitals, the same way the exposure report matches
     known = vulnerabilities.count_documents({"vendor": exactly(vendor),
                                              "product": exactly(product)})
