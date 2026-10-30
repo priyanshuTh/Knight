@@ -1,5 +1,6 @@
-"""Import the KEV catalogue, CVE details and EPSS scores into MongoDB
-The documents are built in documents.py, this merges them in
+"""
+Import the KEV catalogue, CVE details and EPSS scores into MongoDB
+The documents are built in documents.py, this merges them
 """
 from datetime import datetime, timezone
 from pymongo import DeleteMany, InsertOne, UpdateOne
@@ -11,7 +12,7 @@ from common import (COLLECTION, IMPORTS_COLLECTION, KEV_FILE, ImportFailed,
                     open_database, run_script, warn)
 from cve_records import empty_detail
 from documents import build_documents, load_epss
-# accounts made by generate_users.py, their notes don't keep an old CVE
+# accounts made by generate_users.py, their notes do not keep an old CVE
 from validation import DUMMY_USERNAME
 
 # added by users through the API, an import never touches them
@@ -27,7 +28,7 @@ def without_ids(items):
 
 
 def has_real_notes(document):
-    """Notes from real users, dummy users from generate_users.py don't count"""
+    """Notes from real users, dummy users from generate_users.py do not count"""
     return any(not DUMMY_USERNAME.fullmatch(str(note.get("username") or ""))
                for note in document.get("notes") or [])
 
@@ -86,9 +87,8 @@ def plan_writes(documents, existing, previous_ids):
 
 
 def save_documents(db, documents):
-    """Merge the documents in without touching notes. Safe to re-run.
-
-    Returns (added, updated, removed, kept).
+    """Merge the documents in without touching notes, Safe to re-run
+    Returns (added, updated, removed, kept)
     """
     collection = db[COLLECTION]
     create_indexes(db)  # before any writes

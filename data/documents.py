@@ -1,5 +1,6 @@
-"""Turn each KEV entry into a MongoDB document, with the details from its
-CVE record and its EPSS score
+"""
+Turn each KEV entry into a MongoDB document, with the details from
+CVE record and EPSS score
 """
 import json
 import os
@@ -9,7 +10,7 @@ from cve_records import add_cve_detail
 
 
 def split_text(text, separator):
-    """Split and drop empty parts: 'a ; ; b' -> ['a', 'b']."""
+    """Split and drop empty parts: 'a ; ; b' -> ['a', 'b']"""
     if not text or not isinstance(text, str):
         return []
     parts = [part.strip(' ",') for part in text.split(separator)]
@@ -49,7 +50,7 @@ def find_epss(cve_id, scores):
 
 
 def build_document(entry, epss=None):
-    """KEV entry -> MongoDB document. ValueError if it can't be used.
+    """KEV entry -> MongoDB document, ValueError if it can not be used.
     epss is from load_epss(), with None the epss key is left out
     """
     cve_id = get_cve_id(entry)
@@ -79,7 +80,7 @@ def build_document(entry, epss=None):
 
 
 def build_documents(entries, epss=None):
-    """Build all documents, skipping bad entries and duplicates."""
+    """Build all documents, skipping bad entries and duplicates"""
     documents = []
     seen = set()
     skipped = 0

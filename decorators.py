@@ -38,12 +38,13 @@ def jwt_required(func):
         g.user = user
         g.token = token
         g.expires_at = datetime.fromtimestamp(data["exp"], timezone.utc)
+        g.session_id = data.get("sid")  # refresh token, for logout
         return func(*args, **kwargs)
     return check_token
 
 
 def admin_required(func):
-    """Admins only. Goes under @jwt_required."""
+    """Admins only, goes under @jwt_required"""
     @wraps(func)
     def check_admin(*args, **kwargs):
         if not g.user["admin"]:

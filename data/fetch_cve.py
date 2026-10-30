@@ -39,7 +39,7 @@ def download_record(url, path):
     # Other errors such as 429 too many requests or 500
     response.raise_for_status()
     response.json()  # checks is it JSON or not before saving it
-    # .part file first, so a cut-off download is not kept
+    # .part file first, so a cut off download is not kept
     write_file_safely(path, response.content)
     return True
 

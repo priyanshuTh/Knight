@@ -38,7 +38,7 @@ def without_zeros(parts):
 
 
 def version_key(text):
-    """Sort key for a version such as 2.14.1, None if it isn't one"""
+    """Sort key for a version such as 2.14.1, None if it is not one"""
     if not isinstance(text, str):
         return None
     match = VERSION.fullmatch(text.strip().lower())

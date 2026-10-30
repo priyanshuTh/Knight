@@ -86,7 +86,7 @@ def to_text(name, text, longest):
 
 
 def to_list(name, text):
-    """Split "Microsoft, Apple" into ["Microsoft", "Apple"]."""
+    """Split "Microsoft, Apple" into ["Microsoft", "Apple"]"""
     items = [item.strip() for item in text.split(",") if item.strip()]
     if not items:
         abort(400, f"{name} needs at least one value")
@@ -126,7 +126,7 @@ def to_date(name, text):
 
 
 def to_username(text):
-    """Usernames are stored in lower case."""
+    """Usernames are stored in lower case"""
     username = to_text("username", text, 30).lower()
     if not USERNAME_PATTERN.fullmatch(username):
         abort(400, "username must be 3 to 30 letters, digits or underscores")
@@ -143,7 +143,7 @@ def to_email(text):
 
 
 def to_password(text):
-    """Not stripped, spaces are part of the password."""
+    """Not stripped, spaces are part of the password"""
     if text is None or len(text) < SHORTEST_PASSWORD:
         abort(400, f"password must be at least {SHORTEST_PASSWORD} characters")
     if len(text.encode("utf-8")) > BCRYPT_LIMIT:
@@ -157,7 +157,7 @@ def hash_password(password):
 
 
 def check_object_id(name, text):
-    """ObjectId from the URL, e.g. an asset or user ID."""
+    """ObjectId from the URL, e.g. an asset or user ID"""
     if not ObjectId.is_valid(text):
         abort(400, f"{name} is 24 characters long, using 0-9 and a-f")
     return ObjectId(text)

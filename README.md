@@ -33,11 +33,11 @@ Knight lets a user record the software their organisation runs and get back a pr
 - **Data pipeline.** Four scripts download CISA's catalogue, the CVE record behind each entry and its EPSS score, reshape them into one document per vulnerability and merge them into MongoDB. When CISA publishes a new version, `update_kev.py` notices and updates the database without losing anything users have added.
 - **Catalogue search.** The 1,760 vulnerabilities can be listed a page at a time, filtered by vendor, product, severity, CVSS range, CWE, date range, ransomware use and forensic triage, searched by keyword, and sorted.
 - **Full CRUD.** Administrators can add, change and delete vulnerabilities. Logged-in users can add notes to any vulnerability, and change or delete their own.
-- **User accounts.** Users register, then log in with HTTP Basic Auth to receive a JSON Web Token. Passwords are stored only as bcrypt hashes, logging out blacklists the token, and an administrator role protects the routes that change shared data.
+- **User accounts.** Users register, then log in with HTTP Basic Auth to receive a JSON Web Token and a refresh token that keeps them logged in for up to 7 days. Passwords are stored only as bcrypt hashes, 5 wrong passwords lock a username for 15 minutes, logging out blacklists the token and ends its refresh token, and an administrator role protects the routes that change shared data.
 - **"Am I affected?"** Each user keeps a list of the software they run. One aggregation pipeline joins those assets to the catalogue and returns every matching vulnerability with a priority score, whether the asset's version is inside the affected version ranges of the CVE record, whether it has been fixed, how many days it has been open and whether it is overdue.
 - **Reports.** Five reports summarise the whole catalogue: the top vendors, the most common weaknesses, a yearly timeline, the severity breakdown and an overall summary.
 - **Validation and errors.** Every query parameter and form field is checked for type and range, unknown names are refused, and every error, including the database being unavailable, comes back as JSON with a suitable HTTP status code.
-- **Automated tests.** A Postman collection of 82 requests runs 354 tests across all 34 endpoints.
+- **Automated tests.** A Postman collection of 87 requests runs 379 tests across all 35 endpoints.
 
 ## 3. Data Sources
 
@@ -139,6 +139,8 @@ I did not store CISA's data exactly as it arrives. Each change below was made to
 | `vulnerabilities` | one vulnerability, as in the example above. Each note holds its author's `username`, the `text` and `created_at`, plus `edited_at` once it has been changed                                                                                                                                                                                                                                |
 | `users`           | one account: `name`, `username`, `email`, the bcrypt `password` hash, the `admin` flag and `created_at`, plus two lists of sub-documents. Each entry in `assets` is a piece of software the user runs (`vendor`, `product`, `version`, `importance` from 1 to 3, `internet_facing` and `added_on`), and each entry in `fixed` is a vulnerability they have fixed (`cve_id` and `fixed_on`) |
 | `blacklist`       | one logged-out `token` and the time it `expires_at`                                                                                                                                                                                                                                                                                                                                        |
+| `refresh_tokens`  | one login session: the `user_id`, a SHA-256 `token_hash` of its current refresh token and the time it `expires_at` (Section 10.12)                                                                                                                                                                                                                                                         |
+| `failed_logins`   | one wrong password: the `username` that was tried and the time it `expires_at`, 15 minutes later (Section 10.12)                                                                                                                                                                                                                                                                           |
 | `imports`         | a single document (`_id: "kev"`) recording the catalogue `version` the database holds, a SHA-256 `fingerprint` of its contents, the `count`, the `cve_ids` it loaded and `imported_at` (Sections 10.1 and 10.2)                                                                                                                                                                            |
 
 ### 3.3 Indexes
@@ -153,6 +155,10 @@ I did not store CISA's data exactly as it arrives. Each change below was made to
 | `users`           | `username` (unique) and `email` (unique) | refusing a second account with the same username or email          |
 | `blacklist`       | `expires_at` (TTL)                       | MongoDB deletes each token by itself once it would have expired    |
 |                   | `token`                                  | the check made on every request that needs a login                 |
+| `refresh_tokens`  | `token_hash` (unique)                    | finding the session a refresh token belongs to                     |
+|                   | `expires_at` (TTL)                       | MongoDB deletes each session once it has expired                   |
+| `failed_logins`   | `username`                               | counting a username's recent failed logins                         |
+|                   | `expires_at` (TTL)                       | MongoDB deletes each failure after 15 minutes                      |
 
 All of them are made by one function, `create_indexes()` in `data/common.py`. The import calls it before it writes anything, `seed_users.py` calls it after rebuilding the accounts, and `create_indexes.py` calls it after the data has been loaded with `mongoimport`. MongoDB skips any index that already exists.
 
@@ -241,7 +247,7 @@ python data/update_kev.py
 
 EPSS scores change every day, so `python data/fetch_epss.py` downloads all of them again from FIRST, 100 at a time, and imports them, without fetching a new catalogue or any CVE records. It only replaces `data/epss.json` once every score has arrived, so a failed download keeps the scores saved before.
 
-`seed_users.py` adds the five test accounts in Section 6. It drops and rebuilds the `users` and `blacklist` collections each time it runs, so any other accounts are removed.
+`seed_users.py` adds the five test accounts in Section 6. It drops and rebuilds the `users` collection and empties `blacklist`, `refresh_tokens` and `failed_logins` each time it runs, so any other accounts are removed.
 
 _Optionally, dummy users._ To try Knight with more data, `generate_users.py` adds dummy users: 100 by default, or any number from 1 to 100 given after the script name. Each one runs one to four of the 50 most common products in the catalogue, has some of those vulnerabilities marked as fixed, and has written a few notes. They are named `dummy_user01`, `dummy_user02` and so on, and all log in with `dummy-pass-2026`. Running the script again replaces them, and `remove` deletes them together with their notes:
 
@@ -303,7 +309,7 @@ The setup Job usually restarts once or twice while MongoDB is still starting, th
 
 The Postman collection needs the API running and the test accounts loaded, because it logs in as `admin`. Import `postman/Knight.postman_collection.json` and `postman/Knight.postman_environment.json` into Postman, choose the Knight environment (its `base_url` is `http://127.0.0.1:5001/api/v1`), and run the collection in the Collection Runner. **`postman/TESTING.md`** is a guide for testers: it lists every request with the keys and values it sends, the status code it expects and what its tests check.
 
-The 82 requests are grouped into six folders (Auth, Vulnerabilities, Notes, Assets, exposure, Stats, and Admin), use all 34 endpoints and run 354 tests. Each request has its own tests on the status code and, for most, the content of the reply, and a collection-level script adds three checks to every request: that it answers in under a second, that it sends JSON (except for a 204), and that every error has the `{"error": ...}` shape. The run registers a new user with a unique name (`tester` followed by a timestamp), adds and removes its own test vulnerability and notes, and deletes the new user at the end, so it can be run again and again without changing the catalogue or the test accounts.
+The 87 requests are grouped into six folders (Auth, Vulnerabilities, Notes, Assets, exposure, Stats, and Admin), use all 35 endpoints and run 379 tests. Each request has its own tests on the status code and, for most, the content of the reply, and a collection-level script adds three checks to every request: that it answers in under a second, that it sends JSON (except for a 204), and that every error has the `{"error": ...}` shape. The run registers a new user with a unique name (`tester` followed by a timestamp), adds and removes its own test vulnerability and notes, and deletes the new user at the end, so it can be run again and again without changing the catalogue or the test accounts.
 
 **Load testing.** `postman/Knight_load_test.postman_collection.json` holds seven read-only requests (the list, a filter, a keyword search, one vulnerability, its references and two reports) for a Postman performance test, with a check that every reply is `200` JSON. It deliberately leaves out logins, which are slow on purpose because bcrypt is built to resist password guessing, and anything that writes to the database. In Postman, open the collection's Run, choose Performance, set a fixed load of 5 to 10 virtual users for a minute or two with the Knight environment, and run it. Error % (requests with no reply at all) and Failure % (replies that failed the check) should both be 0.
 
@@ -326,8 +332,9 @@ Every address starts with `http://127.0.0.1:5001/api/v1/`. Request bodies are fo
 | Method | Address                                    | Purpose                                                                                 | Who                    | Status codes            |
 | ------ | ------------------------------------------ | --------------------------------------------------------------------------------------- | ---------------------- | ----------------------- |
 | POST   | `auth/register`                            | Register an account                                                                     | Anyone                 | 201, 400, 409           |
-| POST   | `auth/login`                               | Log in with Basic Auth and get a token                                                  | Anyone                 | 200, 401                |
-| POST   | `auth/logout`                              | Log out: the token is blacklisted                                                       | Logged in              | 200, 401                |
+| POST   | `auth/login`                               | Log in with Basic Auth and get a token and a refresh token                              | Anyone                 | 200, 401, 429           |
+| POST   | `auth/refresh`                             | Swap a refresh token for a new token and refresh token                                  | Anyone                 | 200, 400, 401           |
+| POST   | `auth/logout`                              | Log out: the token is blacklisted and its refresh token ends                            | Logged in              | 200, 401                |
 | GET    | `auth/me`                                  | Show my own account                                                                     | Logged in              | 200, 401                |
 | GET    | `vulnerabilities`                          | List the catalogue, with filters, keyword search, sorting and pages                     | Anyone                 | 200, 400                |
 | POST   | `vulnerabilities`                          | Add a vulnerability                                                                     | Admin                  | 201, 400, 401, 403, 409 |
@@ -397,6 +404,7 @@ The list of vulnerabilities, the exposure report and the list of users come in p
 | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | POST `auth/register`                                                                     | `name` (up to 100 characters), `username` (3 to 30 letters, digits or underscores, saved in lower case; names like `dummy_user01` are kept for the dummy users), `email` and `password` (at least 16 characters and at most 72 bytes, the most bcrypt can use); all four are required                             |
 | POST `auth/login`                                                                        | no body: the username and password are sent with Basic Auth                                                                                                                                                                                                                                                       |
+| POST `auth/refresh`                                                                      | `refresh_token`, from logging in or from the last refresh                                                                                                                                                                                                                                                         |
 | POST `vulnerabilities`                                                                   | required: `cve_id`, `vendor`, `product`, `name` and `description`; optional: `required_action`, `date_added` and `due_date` (as `YYYY-MM-DD`), `ransomware_use` (`true` or `false`), `cwes` (separated by commas) and `cvss_score` (0 to 10, rounded to one decimal place, from which the severity is worked out) |
 | PUT `vulnerabilities/<cve_id>`                                                           | any of the same fields except `cve_id`, at least one                                                                                                                                                                                                                                                              |
 | POST `vulnerabilities/<cve_id>/notes` and PUT `vulnerabilities/<cve_id>/notes/<note_id>` | `text`, up to 1,000 characters                                                                                                                                                                                                                                                                                    |
@@ -408,7 +416,7 @@ Text is trimmed, must not be empty and cannot contain a null character. An unkno
 
 ### 7.3 Replies and errors
 
-Adding a vulnerability, note or asset returns 201 with the new item's full address, such as `{"url": "http://127.0.0.1:5001/api/v1/users/me/assets/<asset_id>"}`, and changing one returns 200 with the same. Adding software also returns how many known vulnerabilities it has. Registering, logging out and marking a fix return a short `message`, logging in returns `{"token": "..."}`, and a delete returns 204 with no body. Dates are sent as `YYYY-MM-DD`, MongoDB IDs as plain strings, and each document's fields keep the order they were saved in.
+Adding a vulnerability, note or asset returns 201 with the new item's full address, such as `{"url": "http://127.0.0.1:5001/api/v1/users/me/assets/<asset_id>"}`, and changing one returns 200 with the same. Adding software also returns how many known vulnerabilities it has. Registering, logging out and marking a fix return a short `message`, logging in and refreshing return `{"token": "...", "refresh_token": "..."}`, and a delete returns 204 with no body. Dates are sent as `YYYY-MM-DD`, MongoDB IDs as plain strings, and each document's fields keep the order they were saved in.
 
 Every error has the same shape, `{"error": "<message>"}`, so a client only has to handle one format:
 
@@ -420,6 +428,7 @@ Every error has the same shape, `{"error": "<message>"}`, so a client only has t
 | 404 Not Found             | the item or the address does not exist                                             | `vulnerabilities/CVE-1999-0001`      |
 | 405 Method Not Allowed    | the address does not accept that method; the `Allow` header lists the ones it does | PUT `users/<user_id>`                |
 | 409 Conflict              | the item already exists                                                            | registering a username twice         |
+| 429 Too Many Requests     | 5 wrong passwords for a username in 15 minutes; `Retry-After` gives the wait       | a 6th wrong password in a row        |
 | 500 Internal Server Error | Knight itself failed; the details are hidden                                       | none expected                        |
 | 503 Service Unavailable   | MongoDB did not answer within five seconds                                         | any request while MongoDB is stopped |
 
@@ -523,6 +532,8 @@ The full reasoning behind each decision, with the alternatives considered, is in
 
 **10.11 Keeping administrators' edits.** When an administrator changes a vulnerability with PUT, the names of the fields they changed are added to its `edited_fields` list, and the import leaves those fields alone and prints which values it kept. Without this, the next import would quietly set a corrected description or score back to CISA's. Field names are stored rather than a copy of CISA's values because the import already knows CISA's values, and `$addToSet` adds each name once however often the field is changed. A locked field would otherwise ignore CISA's later corrections for ever, so `DELETE vulnerabilities/<cve_id>/edited/<field>` unmarks it, and the next import puts CISA's value back. Creating a vulnerability with POST does not count as an edit: if CISA later lists a CVE an administrator added by hand, its data replaces the hand-made placeholder.
 
+**10.12 Login limits and refresh tokens.** bcrypt makes each guess slow, but nothing stopped a script from trying password after password. Each wrong password is now saved in `failed_logins` with an `expires_at` 15 minutes ahead, and once a username has 5 that have not expired, logging in as it returns 429 with a `Retry-After` header, even with the right password, until the oldest one expires. The count is per username rather than per address, because behind Docker or Kubernetes many users can arrive from one address; the cost is that someone who knows a username can lock its owner out for 15 minutes. Unknown usernames are counted in the same way, so a lockout does not reveal which accounts exist. Refresh tokens let a user stay logged in without making the 30-minute token last longer. Each one is a random string of 256 bits, stored only as a SHA-256 hash, and it works once: `find_one_and_update` swaps it for a new one in a single step, so two requests cannot both use it, and a stolen copy is useless once the owner has refreshed. A session lasts 7 days from its last refresh. The access token carries the session's ID (`sid`), so logging out ends the refresh token as well, and deleting a user ends all of theirs.
+
 ## 11. Limitations
 
 - **Many versions cannot be checked.** 1,007 of the 1,760 saved CVE records give no version ranges Knight can read, for example only `n/a` or a sentence such as "Windows 7 SP1; Windows 8.1", so every version of that software is `unknown`. Versions are compared as numbers and words, which suits most products, but vendors with their own schemes, such as Juniper's `18.4R1-S7`, may be ordered wrongly. A CVE record that lists several products is matched by name, so a range for another product can still be counted, which errs towards `affected`.
@@ -530,16 +541,15 @@ The full reasoning behind each decision, with the alternatives considered, is in
 - **The data is a snapshot.** CISA adds entries several times a week and FIRST updates EPSS every day, so in a real deployment `update_kev.py` and `fetch_epss.py` would need to run on a schedule, for example once a day.
 - **CVSS v3 and v4.0 scores are mixed.** 81 vulnerabilities are scored under CVSS v4.0 and the rest under v3, and the two versions do not always give the same number for the same flaw, so their priorities are not perfectly comparable.
 - **Edited fields stop following CISA.** Once an administrator has changed a field, CISA's later corrections to it are ignored until an administrator unmarks it, and Knight does not record who made an edit or when.
-- **No limit on login attempts.** A password could be guessed by trying many in a row.
-- **Tokens cannot be refreshed.** Users must log in again after 30 minutes.
+- **A lockout can be used against a user.** Anyone who knows a username can lock its owner out for 15 minutes by sending wrong passwords.
+- **Old tokens live on after a refresh.** A refresh does not cancel the previous 30-minute token, so it keeps working until it expires, unless it was the one used to log out.
 - **Saved CVE records are not refreshed.** Once a record has been downloaded it is not fetched again, so later corrections are missed unless the saved copy is deleted.
 
 ## 12. Future Work
 
 1. Matching software against CPE names as well as version ranges. Only 221 of the 1,760 saved CVE records contain a CPE name today, and their vendor and product names (`apache:log4j`) differ from CISA's (`Apache`, `Log4j2`), so this would need a mapping between the two.
-2. Limiting failed login attempts, and adding refresh tokens.
-3. Running `update_kev.py` and `fetch_epss.py` on a schedule, and telling users when a new vulnerability affects their software.
-4. A front end built on the API.
+2. Running `update_kev.py` and `fetch_epss.py` on a schedule, and telling users when a new vulnerability affects their software.
+3. A front end built on the API.
 
 ## 13. Use of Generative AI
 

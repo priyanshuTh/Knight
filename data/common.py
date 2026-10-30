@@ -1,4 +1,5 @@
-"""Tools shared by every data script: settings, the database, the data
+"""
+Tools shared by every data script: settings, database, data
 files and short error messages
 """
 import hashlib
@@ -20,13 +21,13 @@ IMPORTS_COLLECTION = "imports"  # where KEV data is loaded
 # year and number, e.g. CVE-2021-44228
 CVE_PATTERN = re.compile(r"CVE-(\d{4})-(\d{4,})")
 
-# so config.py, validation.py and versions.py can be imported
+# config.py, validation.py and versions.py can be imported
 sys.path.insert(0, os.path.dirname(DATA_DIR))
 from config import SettingsError, connect_database  # noqa: E402
 
 
 class ImportFailed(Exception):
-    """A data script can't continue."""
+    """A data script can't continue"""
 
 
 def warn(message):
@@ -34,7 +35,7 @@ def warn(message):
 
 
 def run_script(main, cancelled):
-    """Run main(), showing a short error and exit code, not a traceback."""
+    """Run main(), showing a short error and exit code, not a traceback"""
     try:
         main()
     except (ImportFailed, SettingsError) as e:
@@ -46,7 +47,7 @@ def run_script(main, cancelled):
 
 
 def get_database():
-    """Connect to MongoDB and check it's running."""
+    """Connect to MongoDB and check it is running or not"""
     client, db = connect_database()
     try:
         # MongoClient is lazy, so ping it
@@ -75,7 +76,7 @@ def open_database():
 
 
 def create_indexes(db):
-    """All of Knight's indexes, MongoDB skips the ones that already exist"""
+    """All of Knight indexes, MongoDB skips the ones that already exist"""
     try:
         vulnerabilities = db[COLLECTION]
         # unique index first, so a CVE cannot be added twice
@@ -87,15 +88,19 @@ def create_indexes(db):
         vulnerabilities.create_index([("cvss.base_score", -1)])
         db.users.create_index("username", unique=True)
         db.users.create_index("email", unique=True)
-        # TTL index deletes tokens once expires_at has passed
+        # TTL indexes delete these once expires_at has passed
         db.blacklist.create_index("expires_at", expireAfterSeconds=0)
         db.blacklist.create_index("token")
+        db.failed_logins.create_index("expires_at", expireAfterSeconds=0)
+        db.failed_logins.create_index("username")
+        db.refresh_tokens.create_index("expires_at", expireAfterSeconds=0)
+        db.refresh_tokens.create_index("token_hash", unique=True)
     except PyMongoError as e:
         raise ImportFailed(f"Could not create the indexes: {e}") from e
 
 
 def load_kev_file(path):
-    """Read the KEV file, return (version, entries)."""
+    """Read the KEV file, return (version, entries)"""
     try:
         with open(path, encoding="utf-8") as f:
             kev = json.load(f)
@@ -110,7 +115,7 @@ def load_kev_file(path):
 
 
 def kev_entries(kev, source):
-    """(version, entries) from KEV JSON, CISA's format or a plain list."""
+    """(version, entries) from KEV JSON, CISA format or a plain list"""
     if isinstance(kev, list):
         return "unknown", kev
     if isinstance(kev, dict) and isinstance(kev.get("vulnerabilities"), list):
@@ -120,13 +125,13 @@ def kev_entries(kev, source):
 
 
 def kev_fingerprint(entries):
-    """SHA-256 of the entries, changes if any entry changes."""
+    """SHA-256 of the entries, changes if any entry changes"""
     text = json.dumps(entries, sort_keys=True)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def write_file_safely(path, content):
-    """Write to a .part file then rename, so no half-written files."""
+    """Write to a .part file then rename, so no half-written files"""
     part_path = path + ".part"
     try:
         with open(part_path, "wb") as f:
@@ -137,7 +142,7 @@ def write_file_safely(path, content):
 
 
 def get_cve_id(entry):
-    """The entry's CVE ID, ValueError if it has no valid one."""
+    """The entry CVE ID, ValueError if it has no valid one"""
     if not isinstance(entry, dict):
         raise ValueError("entry is not a JSON object")
     cve_id = entry.get("cveID")

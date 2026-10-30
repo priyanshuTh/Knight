@@ -1,4 +1,5 @@
-"""Read the details Knight uses from a saved CVE record: the CVSS score,
+"""
+Read the details Knight uses from a saved CVE record: the CVSS score,
 the affected products and version ranges, and the reference links
 """
 import json
@@ -43,7 +44,8 @@ def cvss_from(metrics, versions):
 
 
 def find_cvss(record):
-    """CISA-ADP score if there is one, otherwise the CNA's, and v3 from
+    """
+    CISA-ADP score if there is one, otherwise the CNA's, and v3 from
     either before v4.0
     """
     containers = [adp for adp in record["containers"].get("adp", [])
@@ -58,7 +60,7 @@ def find_cvss(record):
 
 
 def version_text(version):
-    """Version range as text, e.g. '2.0 to before 2.15'."""
+    """Version range as text, e.g. '2.0 to before 2.15'"""
     if "lessThan" in version:
         return f"{version['version']} to before {version['lessThan']}"
     if "lessThanOrEqual" in version:
@@ -67,7 +69,7 @@ def version_text(version):
 
 
 def find_affected(record):
-    """Affected products, each with an _id."""
+    """Affected products, each with an _id"""
     affected = []
     for item in record["containers"]["cna"].get("affected", []):
         affected.append({
@@ -136,7 +138,7 @@ def entry_ranges(entry):
 
 
 def named_products(record, product):
-    """The CNA's affected products named like the KEV product, e.g.
+    """The CNA affected products named like the KEV product, e.g.
     Apache Log4j2 for Log4j2, or all of them if none are
     """
     items = record["containers"]["cna"].get("affected", [])
@@ -148,7 +150,7 @@ def named_products(record, product):
 
 def find_version_check(record, product):
     """Affected version ranges for the exposure report, None if there are
-    none. complete is False when some entries can't be read, so a version
+    none. complete is False when some entries can not be read, so a version
     outside the ranges may still be affected
     """
     ranges, complete = [], True
@@ -173,7 +175,7 @@ def find_version_check(record, product):
 
 
 def find_references(record):
-    """Reference links, each with an _id."""
+    """Reference links, each with an _id"""
     references = []
     for ref in record["containers"]["cna"].get("references", []):
         references.append({

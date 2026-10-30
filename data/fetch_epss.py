@@ -1,4 +1,5 @@
-"""Download the EPSS score of each KEV entry from FIRST
+"""
+Download the EPSS score of each KEV entry from FIRST
 EPSS changes every day, so run this again to refresh the priorities
 """
 import json
