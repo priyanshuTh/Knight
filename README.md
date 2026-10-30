@@ -37,7 +37,7 @@ Knight lets a user record the software their organisation runs and get back a pr
 - **"Am I affected?"** Each user keeps a list of the software they run. One aggregation pipeline joins those assets to the catalogue and returns every matching vulnerability with a priority score, whether the asset's version is inside the affected version ranges of the CVE record, whether it has been fixed, how many days it has been open and whether it is overdue.
 - **Reports.** Five reports summarise the whole catalogue: the top vendors, the most common weaknesses, a yearly timeline, the severity breakdown and an overall summary.
 - **Validation and errors.** Every query parameter and form field is checked for type and range, unknown names are refused, and every error, including the database being unavailable, comes back as JSON with a suitable HTTP status code.
-- **Automated tests.** A Postman collection of 79 requests runs 340 tests across all 33 endpoints.
+- **Automated tests.** A Postman collection of 82 requests runs 354 tests across all 34 endpoints.
 
 ## 3. Data Sources
 
@@ -130,7 +130,7 @@ I did not store CISA's data exactly as it arrives. Each change below was made to
 }
 ```
 
-`version_check` holds the version ranges the CVE record lists as affected, here 2.0-beta9 to before 2.3.1, 2.4 to before 2.12.2 and 2.13.0 to before 2.15.0, written as keys that sort in version order (Section 8). It is only used inside the exposure report, so the API leaves it out of every reply.
+`version_check` holds the version ranges the CVE record lists as affected, here 2.0-beta9 to before 2.3.1, 2.4 to before 2.12.2 and 2.13.0 to before 2.15.0, written as keys that sort in version order (Section 8). It is only used inside the exposure report, so the API leaves it out of every reply. Once an administrator has changed a vulnerability, it also has an `edited_fields` list, such as `["description"]`, naming the fields an import must leave alone (Section 10.11).
 
 ### 3.2 Collections
 
@@ -303,7 +303,7 @@ The setup Job usually restarts once or twice while MongoDB is still starting, th
 
 The Postman collection needs the API running and the test accounts loaded, because it logs in as `admin`. Import `postman/Knight.postman_collection.json` and `postman/Knight.postman_environment.json` into Postman, choose the Knight environment (its `base_url` is `http://127.0.0.1:5001/api/v1`), and run the collection in the Collection Runner. **`postman/TESTING.md`** is a guide for testers: it lists every request with the keys and values it sends, the status code it expects and what its tests check.
 
-The 79 requests are grouped into six folders (Auth, Vulnerabilities, Notes, Assets, exposure, Stats, and Admin), use all 33 endpoints and run 340 tests. Each request has its own tests on the status code and, for most, the content of the reply, and a collection-level script adds three checks to every request: that it answers in under a second, that it sends JSON (except for a 204), and that every error has the `{"error": ...}` shape. The run registers a new user with a unique name (`tester` followed by a timestamp), adds and removes its own test vulnerability and notes, and deletes the new user at the end, so it can be run again and again without changing the catalogue or the test accounts.
+The 82 requests are grouped into six folders (Auth, Vulnerabilities, Notes, Assets, exposure, Stats, and Admin), use all 34 endpoints and run 354 tests. Each request has its own tests on the status code and, for most, the content of the reply, and a collection-level script adds three checks to every request: that it answers in under a second, that it sends JSON (except for a 204), and that every error has the `{"error": ...}` shape. The run registers a new user with a unique name (`tester` followed by a timestamp), adds and removes its own test vulnerability and notes, and deletes the new user at the end, so it can be run again and again without changing the catalogue or the test accounts.
 
 **Load testing.** `postman/Knight_load_test.postman_collection.json` holds seven read-only requests (the list, a filter, a keyword search, one vulnerability, its references and two reports) for a Postman performance test, with a check that every reply is `200` JSON. It deliberately leaves out logins, which are slow on purpose because bcrypt is built to resist password guessing, and anything that writes to the database. In Postman, open the collection's Run, choose Performance, set a fixed load of 5 to 10 virtual users for a minute or two with the Knight environment, and run it. Error % (requests with no reply at all) and Failure % (replies that failed the check) should both be 0.
 
@@ -334,6 +334,7 @@ Every address starts with `http://127.0.0.1:5001/api/v1/`. Request bodies are fo
 | GET    | `vulnerabilities/<cve_id>`                 | Show one vulnerability in full                                                          | Anyone                 | 200, 400, 404           |
 | PUT    | `vulnerabilities/<cve_id>`                 | Change a vulnerability                                                                  | Admin                  | 200, 400, 401, 403, 404 |
 | DELETE | `vulnerabilities/<cve_id>`                 | Delete a vulnerability                                                                  | Admin                  | 204, 400, 401, 403, 404 |
+| DELETE | `vulnerabilities/<cve_id>/edited/<field>`  | Unmark a field an admin edited, so the next import restores CISA's value                | Admin                  | 204, 400, 401, 403, 404 |
 | GET    | `vulnerabilities/<cve_id>/references`      | Show a vulnerability's references                                                       | Anyone                 | 200, 400, 404           |
 | GET    | `vulnerabilities/<cve_id>/notes`           | List the notes on a vulnerability                                                       | Anyone                 | 200, 400, 404           |
 | POST   | `vulnerabilities/<cve_id>/notes`           | Add a note                                                                              | Logged in              | 201, 400, 401, 404      |
@@ -500,13 +501,11 @@ Each blueprint lives in its own folder, as `blueprints/<name>/<name>.py`, and al
 
 The full reasoning behind each decision, with the alternatives considered, is in my Design and Development document. In brief:
 
-**10.1 Updating the data instead of reloading it.** My first version of the import script deleted the whole collection and inserted every document again on each run. This was simple, but every re-import would have deleted the notes users had written. The current version compares the new data with what is already stored and only writes the differences: new vulnerabilities are inserted, existing ones have only their changed fields updated, and the `_id`s of unchanged affected products and references are kept. A vulnerability that CISA removes from the catalogue is deleted, unless real users have written notes on it, in which case it is kept and a warning is shown; it stays on the import record, so a later import removes it once those notes are gone. Notes from the dummy accounts made by `generate_users.py` do not count, so test data cannot keep old entries alive. A vulnerability that an administrator added through the API is never deleted by an import, because the `imports` record lists the CVE IDs the previous import loaded, and only those can be removed. All the changes are sent to MongoDB in a single bulk operation.
+**10.1 Updating the data instead of reloading it.** My first version of the import script deleted the whole collection and inserted every document again on each run. This was simple, but every re-import would have deleted the notes users had written. The current version compares the new data with what is already stored and only writes the differences: new vulnerabilities are inserted, existing ones have only their changed fields updated, except fields an administrator has edited (Section 10.11), and the `_id`s of unchanged affected products and references are kept. A vulnerability that CISA removes from the catalogue is deleted, unless real users have written notes on it, in which case it is kept and a warning is shown; it stays on the import record, so a later import removes it once those notes are gone. Notes from the dummy accounts made by `generate_users.py` do not count, so test data cannot keep old entries alive. A vulnerability that an administrator added through the API is never deleted by an import, because the `imports` record lists the CVE IDs the previous import loaded, and only those can be removed. All the changes are sent to MongoDB in a single bulk operation.
 
 **10.2 Detecting new versions from the database.** After each successful import, the catalogue version and a SHA-256 fingerprint of its contents are saved in the `imports` collection. `update_kev.py` compares a newly downloaded catalogue against this record, not against the file on disk, so an import that fails halfway through is noticed and repeated on the next run.
 
 **10.3 Which severity score to use.** A CVE record can contain scores from more than one organisation. Knight uses the score in CISA's own section of the record (`CISA-ADP`) where there is one, and otherwise the score from the organisation that issued the CVE. A CVSS v3.0 or v3.1 score is used first (FIRST, 2019), and a CVSS v4.0 score (FIRST, 2023) only when the record has no v3 score. This fills the 81 scores that used to be empty without changing any score that was already there, and both versions use the same severity bands, so the `severity` filter and the reports treat them alike. `cvss.version` records which version each score comes from.
-
-**10.10 EPSS in the priority.** CVSS describes how bad a vulnerability would be, not how likely it is to be used, and the ransomware flag only says yes or no. EPSS adds a measure of likelihood that changes as attacks rise and fall. It is multiplied by 3 rather than split into bands, so a score of 0.49 and one of 0.51 differ by a fraction of a point instead of a whole one, and 3 points is the same weight as known ransomware use. The scores are saved in `data/epss.json`, like the CVE records, so an import works without a network connection, and `fetch_epss.py` refreshes them.
 
 **10.4 Sub-documents for user data.** Notes live inside their vulnerability, and assets and fixes inside their user, because each is always read together with its parent. Vulnerabilities are shared by every user, so they have a collection of their own, and the exposure report joins the two.
 
@@ -520,13 +519,17 @@ The full reasoning behind each decision, with the alternatives considered, is in
 
 **10.9 Comparing versions inside MongoDB.** The version check could have been done in Python after the pipeline, but then the `fixed`, `overdue` and `version_status` filters, the sorting and the paging would all have had to move to Python as well, and the report would no longer be one query. Instead, versions are stored as keys that sort in version order, so MongoDB can compare them with ordinary operators. The keys for the CVE ranges are made once, at import, while the key for each asset is made when the report is asked for. Storing it on the asset would have meant changing every asset already saved, and recomputing them whenever the key format changed. I also chose to answer `unknown` rather than guess: a version outside the ranges only counts as `unaffected` when the whole record could be read and uses the same numbering as the asset, because wrongly telling a user they are safe is worse than asking them to check.
 
+**10.10 EPSS in the priority.** CVSS describes how bad a vulnerability would be, not how likely it is to be used, and the ransomware flag only says yes or no. EPSS adds a measure of likelihood that changes as attacks rise and fall. It is multiplied by 3 rather than split into bands, so a score of 0.49 and one of 0.51 differ by a fraction of a point instead of a whole one, and 3 points is the same weight as known ransomware use. The scores are saved in `data/epss.json`, like the CVE records, so an import works without a network connection, and `fetch_epss.py` refreshes them.
+
+**10.11 Keeping administrators' edits.** When an administrator changes a vulnerability with PUT, the names of the fields they changed are added to its `edited_fields` list, and the import leaves those fields alone and prints which values it kept. Without this, the next import would quietly set a corrected description or score back to CISA's. Field names are stored rather than a copy of CISA's values because the import already knows CISA's values, and `$addToSet` adds each name once however often the field is changed. A locked field would otherwise ignore CISA's later corrections for ever, so `DELETE vulnerabilities/<cve_id>/edited/<field>` unmarks it, and the next import puts CISA's value back. Creating a vulnerability with POST does not count as an edit: if CISA later lists a CVE an administrator added by hand, its data replaces the hand-made placeholder.
+
 ## 11. Limitations
 
 - **Many versions cannot be checked.** 1,007 of the 1,760 saved CVE records give no version ranges Knight can read, for example only `n/a` or a sentence such as "Windows 7 SP1; Windows 8.1", so every version of that software is `unknown`. Versions are compared as numbers and words, which suits most products, but vendors with their own schemes, such as Juniper's `18.4R1-S7`, may be ordered wrongly. A CVE record that lists several products is matched by name, so a range for another product can still be counted, which errs towards `affected`.
 - **Keyword search matches whole words.** `q=log4j` finds nothing, while `q=log4j2` finds two entries.
 - **The data is a snapshot.** CISA adds entries several times a week and FIRST updates EPSS every day, so in a real deployment `update_kev.py` and `fetch_epss.py` would need to run on a schedule, for example once a day.
 - **CVSS v3 and v4.0 scores are mixed.** 81 vulnerabilities are scored under CVSS v4.0 and the rest under v3, and the two versions do not always give the same number for the same flaw, so their priorities are not perfectly comparable.
-- **An import overwrites administrators' edits.** If an administrator changes a field that also comes from CISA, such as the description, the next import sets it back to CISA's value.
+- **Edited fields stop following CISA.** Once an administrator has changed a field, CISA's later corrections to it are ignored until an administrator unmarks it, and Knight does not record who made an edit or when.
 - **No limit on login attempts.** A password could be guessed by trying many in a row.
 - **Tokens cannot be refreshed.** Users must log in again after 30 minutes.
 - **Saved CVE records are not refreshed.** Once a record has been downloaded it is not fetched again, so later corrections are missed unless the saved copy is deleted.
@@ -534,10 +537,9 @@ The full reasoning behind each decision, with the alternatives considered, is in
 ## 12. Future Work
 
 1. Matching software against CPE names as well as version ranges. Only 221 of the 1,760 saved CVE records contain a CPE name today, and their vendor and product names (`apache:log4j`) differ from CISA's (`Apache`, `Log4j2`), so this would need a mapping between the two.
-2. Recording which fields an administrator has edited, so that an import leaves them alone.
-3. Limiting failed login attempts, and adding refresh tokens.
-4. Running `update_kev.py` and `fetch_epss.py` on a schedule, and telling users when a new vulnerability affects their software.
-5. A front end built on the API.
+2. Limiting failed login attempts, and adding refresh tokens.
+3. Running `update_kev.py` and `fetch_epss.py` on a schedule, and telling users when a new vulnerability affects their software.
+4. A front end built on the API.
 
 ## 13. Use of Generative AI
 

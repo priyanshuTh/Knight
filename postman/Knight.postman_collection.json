@@ -2474,6 +2474,9 @@
                   "    const cvss = pm.response.json().cvss;",
                   "    pm.expect(cvss.base_score).to.eql(9.8);",
                   "    pm.expect(cvss.severity).to.eql(\"CRITICAL\");",
+                  "});",
+                  "pm.test(\"It records cvss as edited, so an import keeps it\", function () {",
+                  "    pm.expect(pm.response.json().edited_fields).to.eql([\"cvss\"]);",
                   "});"
                 ]
               }
@@ -2528,7 +2531,259 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"_id\": \"6ae0190455f5ce48a4c7d8d0\",\n  \"cve_id\": \"CVE-2099-0001\",\n  \"vendor\": \"Knight\",\n  \"product\": \"Test App\",\n  \"name\": \"Knight Test App Vulnerability\",\n  \"description\": \"A made-up vulnerability for the Postman tests.\",\n  \"required_action\": \"\",\n  \"date_added\": \"2026-10-27\",\n  \"due_date\": null,\n  \"ransomware_use\": false,\n  \"forensic_triage\": false,\n  \"cwes\": [],\n  \"sources\": [],\n  \"notes\": [],\n  \"cvss\": {\n    \"base_score\": 9.8,\n    \"severity\": \"CRITICAL\",\n    \"vector\": null,\n    \"version\": null\n  },\n  \"affected\": [],\n  \"references\": [],\n  \"date_published\": null,\n  \"epss\": null\n}"
+              "body": "{\n  \"_id\": \"6ae0190455f5ce48a4c7d8d0\",\n  \"cve_id\": \"CVE-2099-0001\",\n  \"vendor\": \"Knight\",\n  \"product\": \"Test App\",\n  \"name\": \"Knight Test App Vulnerability\",\n  \"description\": \"A made-up vulnerability for the Postman tests.\",\n  \"required_action\": \"\",\n  \"date_added\": \"2026-10-27\",\n  \"due_date\": null,\n  \"ransomware_use\": false,\n  \"forensic_triage\": false,\n  \"cwes\": [],\n  \"sources\": [],\n  \"notes\": [],\n  \"cvss\": {\n    \"base_score\": 9.8,\n    \"severity\": \"CRITICAL\",\n    \"vector\": null,\n    \"version\": null\n  },\n  \"affected\": [],\n  \"references\": [],\n  \"date_published\": null,\n  \"epss\": null,\n  \"edited_fields\": [\n    \"cvss\"\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Unmark the edited score",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 204 No Content\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});",
+                  "pm.test(\"Sends no body\", function () {",
+                  "    pm.expect(pm.response.text()).to.eql(\"\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/vulnerabilities/{{new_cve_id}}/edited/cvss",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "vulnerabilities",
+                "{{new_cve_id}}",
+                "edited",
+                "cvss"
+              ]
+            },
+            "description": "Admins only. An import keeps the value of any field an admin has\nchanged. This unmarks one field, so the next import puts CISA's value\nback.\n\n**204** unmarked · **400** not a field that can be edited · **401** ·\n**403** · **404** not edited, or not in the catalogue"
+          },
+          "response": [
+            {
+              "name": "204 No Content",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{admin_token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/vulnerabilities/{{new_cve_id}}/edited/cvss",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "vulnerabilities",
+                    "{{new_cve_id}}",
+                    "edited",
+                    "cvss"
+                  ]
+                },
+                "description": "Admins only. An import keeps the value of any field an admin has\nchanged. This unmarks one field, so the next import puts CISA's value\nback.\n\n**204** unmarked · **400** not a field that can be edited · **401** ·\n**403** · **404** not edited, or not in the catalogue"
+              },
+              "status": "No Content",
+              "code": 204,
+              "_postman_previewlanguage": "text",
+              "header": [],
+              "cookie": [],
+              "body": ""
+            }
+          ]
+        },
+        {
+          "name": "Unmark it again",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404 Not Found\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test(\"Error says: has not been edited\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"has not been edited\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/vulnerabilities/{{new_cve_id}}/edited/cvss",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "vulnerabilities",
+                "{{new_cve_id}}",
+                "edited",
+                "cvss"
+              ]
+            },
+            "description": "It is no longer marked, so a second unmark gives **404 Not Found**."
+          },
+          "response": [
+            {
+              "name": "404 Not Found",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{admin_token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/vulnerabilities/{{new_cve_id}}/edited/cvss",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "vulnerabilities",
+                    "{{new_cve_id}}",
+                    "edited",
+                    "cvss"
+                  ]
+                },
+                "description": "It is no longer marked, so a second unmark gives **404 Not Found**."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"cvss of CVE-2099-0001 has not been edited\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Unmark a field that can't be edited",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error says: field must be one of\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"field must be one of: vendor, product, name, description, required_action, date_added, due_date, ransomware_use, cwes, cvss\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/vulnerabilities/{{new_cve_id}}/edited/notes",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "vulnerabilities",
+                "{{new_cve_id}}",
+                "edited",
+                "notes"
+              ]
+            },
+            "description": "Only the fields PUT can change can be unmarked, so `notes` gives\n**400 Bad Request**."
+          },
+          "response": [
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{admin_token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/vulnerabilities/{{new_cve_id}}/edited/notes",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "vulnerabilities",
+                    "{{new_cve_id}}",
+                    "edited",
+                    "notes"
+                  ]
+                },
+                "description": "Only the fields PUT can change can be unmarked, so `notes` gives\n**400 Bad Request**."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"field must be one of: vendor, product, name, description, required_action, date_added, due_date, ransomware_use, cwes, cvss\"\n}"
             }
           ]
         },

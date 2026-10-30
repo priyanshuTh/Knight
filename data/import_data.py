@@ -40,7 +40,7 @@ def plan_writes(documents, existing, previous_ids):
     from real users
     Returns (writes, added, updated, removed, kept)
     """
-    writes, added, updated, kept = [], 0, 0, []
+    writes, added, updated, kept, edits = [], 0, 0, [], []
     for document in documents:
         old = existing.get(document["cve_id"])
         if old is None:
@@ -57,10 +57,18 @@ def plan_writes(documents, existing, previous_ids):
         changes = {key: value for key, value in document.items()
                    if key not in USER_FIELDS
                    and (key not in old or old[key] != value)}
+        # an admin changed these through the API, so their values stay
+        for key in old.get("edited_fields") or []:
+            if key in changes:
+                del changes[key]
+                edits.append(f"{document['cve_id']} {key}")
         if changes:
             writes.append(UpdateOne({"cve_id": document["cve_id"]},
                                     {"$set": changes}))
             updated += 1
+    if edits:
+        print("Kept what an admin edited instead of CISA's value: "
+              + ", ".join(edits))
 
     current = {document["cve_id"] for document in documents}
     removed = []

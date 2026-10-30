@@ -118,6 +118,9 @@ OPTIONAL = ["required_action", "date_added", "due_date", "ransomware_use",
             "cwes", "cvss_score"]
 LONGEST = {"vendor": 200, "product": 200, "name": 200,
            "description": 2000, "required_action": 2000}
+# the stored fields PUT can change, so the ones that can be marked edited
+EDITABLE = ["vendor", "product", "name", "description", "required_action",
+            "date_added", "due_date", "ransomware_use", "cwes", "cvss"]
 
 
 def severity_of(score):
@@ -213,10 +216,31 @@ def edit_vulnerability(cve_id):
     fields = read_form(request.form, creating=False)
     if not fields:
         abort(400, "send at least one field to change")
-    result = vulnerabilities.update_one({"cve_id": cve_id}, {"$set": fields})
+    # edited_fields tells an import to keep the admin's values
+    result = vulnerabilities.update_one({"cve_id": cve_id}, {
+        "$set": fields,
+        "$addToSet": {"edited_fields": {"$each": list(fields)}},
+    })
     if result.matched_count == 0:
         not_in_catalogue(cve_id)
     return make_response(jsonify({"url": link_to(cve_id)}), 200)
+
+
+@vulnerabilities_bp.route("/vulnerabilities/<cve_id>/edited/<field>",
+                          methods=["DELETE"])
+@jwt_required
+@admin_required
+def forget_edit(cve_id, field):
+    """Unmark an edited field, so the next import puts CISA's value back"""
+    cve_id = check_cve_id(cve_id)
+    to_choice("field", field, EDITABLE)
+    result = vulnerabilities.update_one(
+        {"cve_id": cve_id, "edited_fields": field},
+        {"$pull": {"edited_fields": field}})
+    if result.matched_count == 0:
+        find_vulnerability(cve_id, {"_id": 1})  # 404 if there is no such CVE
+        abort(404, f"{field} of {cve_id} has not been edited")
+    return make_response("", 204)
 
 
 @vulnerabilities_bp.route("/vulnerabilities/<cve_id>", methods=["DELETE"])
