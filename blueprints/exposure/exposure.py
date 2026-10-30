@@ -17,6 +17,9 @@ VERSION_STATUSES = ["affected", "unaffected", "unknown"]
 # Cyber Essentials: CVSS 7+ has to be fixed within 14 days
 SERIOUS_SCORE = 7
 DAYS_TO_FIX = 14
+EPSS_POINTS = 3  # EPSS is 0 to 1, so it adds up to 3, as ransomware does
+# 10 CVSS + 3 ransomware + 3 EPSS + 2 internet facing + 3 importance
+HIGHEST_PRIORITY = 21
 
 
 def build_filter(args):
@@ -24,7 +27,8 @@ def build_filter(args):
     conditions = {}
     if "min_priority" in args:
         conditions["priority"] = {
-            "$gte": to_number("min_priority", args["min_priority"], 0, 18)}
+            "$gte": to_number("min_priority", args["min_priority"], 0,
+                              HIGHEST_PRIORITY)}
     if "ransomware" in args:
         conditions["match.ransomware_use"] = to_bool("ransomware",
                                                      args["ransomware"])
@@ -117,12 +121,15 @@ def exposure_pipeline(user_id, assets, conditions):
 
         # priority, fixed flag and days open
         {"$addFields": {
-            "priority": {"$add": [
+            # one decimal place, so 9.8 + 2.7 is 12.5 not 12.500000000000002
+            "priority": {"$round": [{"$add": [
                 {"$ifNull": ["$match.cvss.base_score", 0]},
                 {"$cond": ["$match.ransomware_use", 3, 0]},
+                {"$multiply": [{"$ifNull": ["$match.epss.score", 0]},
+                               EPSS_POINTS]},
                 {"$cond": ["$assets.internet_facing", 2, 0]},
                 "$assets.importance",
-            ]},
+            ]}, 1]},
             "is_fixed": {"$in": ["$match.cve_id",
                                  {"$ifNull": ["$fixed.cve_id", []]}]},
             "days_open": {"$dateDiff": {
@@ -170,6 +177,7 @@ def exposure_pipeline(user_id, assets, conditions):
             "overdue": "$is_overdue",
             "days_open": "$days_open",
             "cvss": "$match.cvss.base_score",
+            "epss": "$match.epss.score",
             "ransomware_use": "$match.ransomware_use",
             "internet_facing": "$assets.internet_facing",
             "importance": "$assets.importance",

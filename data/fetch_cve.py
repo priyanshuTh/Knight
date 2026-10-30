@@ -6,6 +6,7 @@ import requests
 # To import config.py and import_data.py
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from config import get_setting  # noqa: E402
+import fetch_epss  # noqa: E402
 import import_data  # noqa: E402
 from import_data import (CVE_DIR, CVE_PATTERN, KEV_FILE,  # noqa: E402
                          ImportFailed, cve_ids, load_kev_file, run_script,
@@ -115,14 +116,20 @@ def main():
 
 
 def fetch_and_import():
-    """Download the records, then load everything into MongoDB
-    Failed downloads still import what was saved, other errors stop here
+    """Download the records and EPSS scores, then load everything into
+    MongoDB. Failed downloads still import what was saved, other errors
+    stop here
     """
     try:
         main()
     except DownloadsFailed as e:
         warn(f"{e}. Loading the database anyway, run fetch_cve.py again "
              "later to add the missing details")
+    try:
+        fetch_epss.main()
+    except ImportFailed as e:
+        warn(f"{e}. Loading the database anyway, run fetch_epss.py again "
+             "later to refresh them")
     import_data.main()
 
 

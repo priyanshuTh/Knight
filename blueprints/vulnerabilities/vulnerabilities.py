@@ -121,7 +121,7 @@ LONGEST = {"vendor": 200, "product": 200, "name": 200,
 
 
 def severity_of(score):
-    """CVSS v3 severity for a score."""
+    """CVSS severity for a score, the same bands in v3 and v4.0"""
     if score >= 9:
         return "CRITICAL"
     if score >= 7:
@@ -160,7 +160,8 @@ def read_form(form, creating):
         score = round(to_score("cvss_score", form["cvss_score"]), 1)
         fields["cvss"] = {"base_score": score,
                           "severity": severity_of(score),
-                          "vector": None}
+                          "vector": None,
+                          "version": None}
     return fields
 
 
@@ -195,6 +196,7 @@ def add_vulnerability():
         "affected": [],
         "references": [],
         "date_published": None,
+        "epss": None,
     }
     try:
         vulnerabilities.insert_one(document)

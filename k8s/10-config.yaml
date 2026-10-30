@@ -9,3 +9,4 @@ data:
   DATABASE_URL: mongodb://mongo:27017  # the mongo Service below
   DATABASE_NAME: knight
   CVE_URL: https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves
+  EPSS_URL: https://api.first.org/data/v1/epss

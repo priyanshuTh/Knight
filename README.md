@@ -30,25 +30,26 @@ Knight lets a user record the software their organisation runs and get back a pr
 
 ## 2. What Knight Does
 
-- **Data pipeline.** Three scripts download CISA's catalogue and the CVE record behind each entry, reshape them into one document per vulnerability and merge them into MongoDB. When CISA publishes a new version, `update_kev.py` notices and updates the database without losing anything users have added.
-- **Catalogue search.** The 1,758 vulnerabilities can be listed a page at a time, filtered by vendor, product, severity, CVSS range, CWE, date range, ransomware use and forensic triage, searched by keyword, and sorted.
+- **Data pipeline.** Four scripts download CISA's catalogue, the CVE record behind each entry and its EPSS score, reshape them into one document per vulnerability and merge them into MongoDB. When CISA publishes a new version, `update_kev.py` notices and updates the database without losing anything users have added.
+- **Catalogue search.** The 1,760 vulnerabilities can be listed a page at a time, filtered by vendor, product, severity, CVSS range, CWE, date range, ransomware use and forensic triage, searched by keyword, and sorted.
 - **Full CRUD.** Administrators can add, change and delete vulnerabilities. Logged-in users can add notes to any vulnerability, and change or delete their own.
 - **User accounts.** Users register, then log in with HTTP Basic Auth to receive a JSON Web Token. Passwords are stored only as bcrypt hashes, logging out blacklists the token, and an administrator role protects the routes that change shared data.
 - **"Am I affected?"** Each user keeps a list of the software they run. One aggregation pipeline joins those assets to the catalogue and returns every matching vulnerability with a priority score, whether the asset's version is inside the affected version ranges of the CVE record, whether it has been fixed, how many days it has been open and whether it is overdue.
 - **Reports.** Five reports summarise the whole catalogue: the top vendors, the most common weaknesses, a yearly timeline, the severity breakdown and an overall summary.
 - **Validation and errors.** Every query parameter and form field is checked for type and range, unknown names are refused, and every error, including the database being unavailable, comes back as JSON with a suitable HTTP status code.
-- **Automated tests.** A Postman collection of 79 requests runs 339 tests across all 33 endpoints.
+- **Automated tests.** A Postman collection of 79 requests runs 340 tests across all 33 endpoints.
 
 ## 3. Data Sources
 
-Knight combines two authoritative sources, joined on the CVE identifier.
+Knight combines three authoritative sources, joined on the CVE identifier.
 
 | Source                      | What Knight takes from it                                                                                                                                                                                           | Where it comes from                                                             |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | CISA KEV catalogue          | vendor, product, name and description of the vulnerability, the date CISA listed it, the remediation due date and required action, known ransomware use, the forensic triage flag, CWE identifiers and source links | `cisagov/kev-data`, CISA's official copy on GitHub (CISA, 2026)                 |
-| CVE records (JSON 5 format) | the CVSS v3 base score, severity and vector string, the affected products and version ranges, reference links, and the publication date                                                                             | `CVEProject/cvelistV5`, the CVE Program's record repository (CVE Program, 2026) |
+| CVE records (JSON 5 format) | the CVSS base score, severity and vector string (v3, or v4.0 where there is no v3 score), the affected products and version ranges, reference links, and the publication date                                       | `CVEProject/cvelistV5`, the CVE Program's record repository (CVE Program, 2026) |
+| EPSS scores                 | the Exploit Prediction Scoring System score, the probability that a vulnerability is exploited in the next 30 days, with its percentile and date                                                                    | FIRST's EPSS API, `api.first.org` (FIRST, 2026)                                 |
 
-The data currently loaded is **catalogue version 2026.10.26, which contains 1,758 vulnerabilities**. Of these, 1,678 have a CVSS v3 score: 569 are critical, 898 high, 202 medium and 9 low. The other 80 have so far only been scored under the newer CVSS v4.0, so Knight stores their score as `null` (see Section 11). 361 of the 1,758 are known to have been used in ransomware campaigns.
+The data currently loaded is **catalogue version 2026.10.27, which contains 1,760 vulnerabilities**. Every one has a CVSS score: 1,679 from CVSS v3, and 81 that have so far only been scored under the newer CVSS v4.0 (Section 10.3). 622 are critical, 922 high, 207 medium and 9 low. 361 of the 1,760 are known to have been used in ransomware campaigns. Every one also has an EPSS score; the median is 0.54, but a quarter are below 0.1, so even among exploited vulnerabilities the likelihood of attack varies widely.
 
 ### 3.1 How the data is reshaped
 
@@ -64,8 +65,9 @@ I did not store CISA's data exactly as it arrives. Each change below was made to
 | not present                                                                         | `notes`: a list of sub-documents                             | comments added by users                                                                    |
 | from the CVE record                                                                 | `cvss`, `affected`, `references`, `date_published`           | the details added from the second source                                                   |
 | the affected versions in the CVE record                                             | `version_check`: the version ranges as keys                  | lets the exposure report compare versions inside MongoDB (Section 8)                       |
+| not present                                                                         | `epss`: the `score`, `percentile` and `date` from FIRST      | how likely exploitation is, added to the priority (Section 8)                              |
 
-`cvss` is an embedded document, while `affected`, `references` and `notes` are lists of sub-documents, each with its own `_id`. A shortened example of a stored document, for CVE-2021-44228 ("Log4Shell"), is shown below; the long text is cut, and only the first of its 53 references is kept.
+`cvss` and `epss` are embedded documents, while `affected`, `references` and `notes` are lists of sub-documents, each with its own `_id`. `cvss.version` says which CVSS version the score comes from. A shortened example of a stored document, for CVE-2021-44228 ("Log4Shell"), is shown below; the long text is cut, and only the first of its 53 references is kept.
 
 ```json
 {
@@ -92,7 +94,8 @@ I did not store CISA's data exactly as it arrives. Each change below was made to
   "cvss": {
     "base_score": 10,
     "severity": "CRITICAL",
-    "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H"
+    "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H",
+    "version": "3.1"
   },
   "affected": [
     {
@@ -110,6 +113,11 @@ I did not store CISA's data exactly as it arrives. Each change below was made to
     }
   ],
   "date_published": "2021-12-10",
+  "epss": {
+    "score": 0.99999,
+    "percentile": 1.0,
+    "date": "2026-10-30"
+  },
   "version_check": {
     "ranges": [
       {"from": ".0000000002,beta.0000000009-", "before": ".0000000002.0000000003.0000000001-"},
@@ -198,6 +206,7 @@ pip install -r requirements.txt
 | `SECRET_KEY`    | yes, for the app | the key that signs login tokens                                                                       |
 | `CVE_URL`       | no               | where `fetch_cve.py` downloads CVE records from; the CVE Program's `cvelistV5` repository if left out |
 | `KEV_URL`       | no               | where `update_kev.py` downloads the catalogue from; CISA's `kev-data` repository if left out          |
+| `EPSS_URL`      | no               | where `fetch_epss.py` downloads EPSS scores from; FIRST's EPSS API if left out                        |
 
 If a required setting is missing or empty, every data script stops with a one-line message that names it, such as `ERROR: DATABASE_URL is missing from the .env file`, and `app.py` will not start, with an error that names the missing setting.
 
@@ -213,22 +222,24 @@ mongoimport --db=knight --collection=imports --file=imports.json
 python data/create_indexes.py
 ```
 
-These commands use the database name `knight`, so `--db` needs changing if `DATABASE_NAME` is different. `mongoexport` does not save indexes, so `create_indexes.py` makes them again, including the text index that the keyword search needs and the unique indexes that refuse duplicates. The export holds catalogue version 2026.10.26, the five test accounts in Section 6 and three example notes.
+These commands use the database name `knight`, so `--db` needs changing if `DATABASE_NAME` is different. `mongoexport` does not save indexes, so `create_indexes.py` makes them again, including the text index that the keyword search needs and the unique indexes that refuse duplicates. The export holds catalogue version 2026.10.27, the five test accounts in Section 6 and three example notes.
 
-_Or from the files in the repository._ The repository holds the KEV catalogue and, in `data/cve/`, the saved CVE record for every entry, so nothing needs downloading:
+_Or from the files in the repository._ The repository holds the KEV catalogue, the saved CVE record for every entry in `data/cve/`, and their EPSS scores in `data/epss.json`, so nothing needs downloading:
 
 ```
 python data/import_data.py
 python data/seed_users.py
 ```
 
-To move to CISA's newest catalogue instead, run `update_kev.py`. It downloads the newest catalogue and compares its SHA-256 fingerprint with the one stored in the `imports` collection. If the database already holds that version, it stops there. Otherwise it saves the new catalogue and runs `fetch_cve.py`, which downloads only the CVE records not yet in `data/cve/` (usually just a few), deletes the records of vulnerabilities no longer in the catalogue, and merges everything into MongoDB. Pressing Ctrl+C keeps the records saved so far, so running the script again carries on where it stopped.
+To move to CISA's newest catalogue instead, run `update_kev.py`. It downloads the newest catalogue and compares its SHA-256 fingerprint with the one stored in the `imports` collection. If the database already holds that version, it stops there. Otherwise it saves the new catalogue and runs `fetch_cve.py`, which downloads only the CVE records not yet in `data/cve/` (usually just a few), deletes the records of vulnerabilities no longer in the catalogue, downloads the EPSS scores, and merges everything into MongoDB. Pressing Ctrl+C keeps the records saved so far, so running the script again carries on where it stopped.
 
 ```
 python data/update_kev.py
 ```
 
 `python data/fetch_cve.py` does the same download, clean-up and import for the catalogue already in `data/`, without fetching a new one. If a vulnerability's record is missing from `data/cve/`, the import keeps the details the database already has for it instead of emptying them.
+
+EPSS scores change every day, so `python data/fetch_epss.py` downloads all of them again from FIRST, 100 at a time, and imports them, without fetching a new catalogue or any CVE records. It only replaces `data/epss.json` once every score has arrived, so a failed download keeps the scores saved before.
 
 `seed_users.py` adds the five test accounts in Section 6. It drops and rebuilds the `users` and `blacklist` collections each time it runs, so any other accounts are removed.
 
@@ -292,7 +303,7 @@ The setup Job usually restarts once or twice while MongoDB is still starting, th
 
 The Postman collection needs the API running and the test accounts loaded, because it logs in as `admin`. Import `postman/Knight.postman_collection.json` and `postman/Knight.postman_environment.json` into Postman, choose the Knight environment (its `base_url` is `http://127.0.0.1:5001/api/v1`), and run the collection in the Collection Runner. **`postman/TESTING.md`** is a guide for testers: it lists every request with the keys and values it sends, the status code it expects and what its tests check.
 
-The 79 requests are grouped into six folders (Auth, Vulnerabilities, Notes, Assets, exposure, Stats, and Admin), use all 33 endpoints and run 339 tests. Each request has its own tests on the status code and, for most, the content of the reply, and a collection-level script adds three checks to every request: that it answers in under a second, that it sends JSON (except for a 204), and that every error has the `{"error": ...}` shape. The run registers a new user with a unique name (`tester` followed by a timestamp), adds and removes its own test vulnerability and notes, and deletes the new user at the end, so it can be run again and again without changing the catalogue or the test accounts.
+The 79 requests are grouped into six folders (Auth, Vulnerabilities, Notes, Assets, exposure, Stats, and Admin), use all 33 endpoints and run 340 tests. Each request has its own tests on the status code and, for most, the content of the reply, and a collection-level script adds three checks to every request: that it answers in under a second, that it sends JSON (except for a 204), and that every error has the `{"error": ...}` shape. The run registers a new user with a unique name (`tester` followed by a timestamp), adds and removes its own test vulnerability and notes, and deletes the new user at the end, so it can be run again and again without changing the catalogue or the test accounts.
 
 **Load testing.** `postman/Knight_load_test.postman_collection.json` holds seven read-only requests (the list, a filter, a keyword search, one vulnerability, its references and two reports) for a Postman performance test, with a check that every reply is `200` JSON. It deliberately leaves out logins, which are slow on purpose because bcrypt is built to resist password guessing, and anything that writes to the database. In Postman, open the collection's Run, choose Performance, set a fixed load of 5 to 10 virtual users for a minute or two with the Knight environment, and run it. Error % (requests with no reply at all) and Failure % (replies that failed the check) should both be 0.
 
@@ -368,7 +379,7 @@ A few rules sit behind these codes. Only a note's author or an administrator can
 |                                                     | `sort`                           | `date_added` (the default), `date_published`, `cvss`, `vendor` or `cve_id` |
 |                                                     | `order`                          | `desc` (the default) or `asc`                                              |
 | `users/me/exposure`                                 | `page`, `page_size`              | as above                                                                   |
-|                                                     | `min_priority`                   | the lowest priority to include, from 0 to 18                               |
+|                                                     | `min_priority`                   | the lowest priority to include, from 0 to 21                               |
 |                                                     | `ransomware`, `fixed`, `overdue` | `true` or `false`                                                          |
 |                                                     | `version_status`                 | `affected`, `unaffected` or `unknown`, separated by commas                 |
 | `stats/vendors`, `stats/cwes`                       | `top`                            | how many rows to return, from 1 to 100; the default is 10                  |
@@ -377,7 +388,7 @@ A few rules sit behind these codes. Only a note's author or an administrator can
 
 The parameters can be combined, for example `vulnerabilities?vendor=Microsoft&severity=critical&ransomware=true&sort=cvss`. A keyword search adds a `score` to each result, and without a `sort` the best matches come first. On all of these endpoints an unknown parameter is refused with a message that lists the allowed ones, so a typing mistake such as `vendr` cannot go unnoticed.
 
-The list of vulnerabilities, the exposure report and the list of users come in pages, in the shape `{"page": 1, "page_size": 10, "pages": 176, "total": 1758, "results": [...]}`.
+The list of vulnerabilities, the exposure report and the list of users come in pages, in the shape `{"page": 1, "page_size": 10, "pages": 176, "total": 1760, "results": [...]}`.
 
 ### 7.2 Request bodies
 
@@ -415,16 +426,17 @@ Every error has the same shape, `{"error": "<message>"}`, so a client only has t
 
 The report is built by one aggregation pipeline on the `users` collection (`blueprints/exposure/exposure.py`). It starts from the logged-in user's document, puts in the user's assets with a key for each version (see Versions below), makes one document per asset with `$unwind`, joins each asset to the vulnerabilities with the same vendor and product (ignoring capitals, because CISA spells a few products two ways, such as `Drupal core` and `Drupal Core`) using `$lookup`, and makes one row for each asset and vulnerability pair. `$addFields` then works out whether the asset's version is affected, the priority, whether the vulnerability is fixed, how many days it has been open and whether it is overdue, and `$facet` returns the total and one page in a single trip to the database.
 
-**Priority.** Each row gets a priority from 0 to 18:
+**Priority.** Each row gets a priority from 0 to 21, rounded to one decimal place:
 
 | Part                         | Points                           |
 | ---------------------------- | -------------------------------- |
 | CVSS base score              | 0 to 10 (0 if there is no score) |
 | Used by ransomware           | +3                               |
+| EPSS score (0 to 1) × 3      | 0 to 3                           |
 | The asset is internet facing | +2                               |
 | The asset's importance       | +1, +2 or +3                     |
 
-For example, Log4Shell on the test user `aoife`'s Log4j2 server, which is internet facing and rated as most important, scores 10 + 3 + 2 + 3 = 18, the maximum.
+For example, Log4Shell on the test user `aoife`'s Log4j2 server, which is internet facing and rated as most important, scores 10 + 3 + 3.0 (EPSS 0.99999) + 2 + 3 = 21, the maximum. EPSS (FIRST, 2026) is the probability that a vulnerability will be exploited in the next 30 days. Every vulnerability in the catalogue has already been exploited somewhere, but EPSS still separates the ones attackers are using widely from the ones seen once, so it gets the same weight as known ransomware use.
 
 **Versions.** Matching on vendor and product alone would give a patched Log4j2 2.17.1 the same answer as 2.14.1, so each row also gets a `version_status`, using the same three words as the CVE records: `affected`, `unaffected` or `unknown`. When the catalogue is imported, `import_data.py` reads the versions each CVE record lists as affected (a `version` with `lessThan` or `lessThanOrEqual`, or a single version, plus the `changes` list that switches a range off and on, as Log4Shell's does) and stores them as `version_check` ranges. MongoDB compares text one character at a time, so `2.9` would come after `2.15`. `versions.py` therefore turns each version into a key in which every number is padded to ten digits and a test release such as `2.0-beta9` comes before `2.0` itself. These keys sort in version order, so the pipeline can compare them with `$lte` and `$lt`. The key for the asset's version is worked out in Python when the report is asked for, so assets saved earlier need no change. A row is:
 
@@ -436,7 +448,7 @@ When a CVE record lists several products, only those whose name contains the KEV
 
 **Overdue.** Following the Cyber Essentials requirement to install high-risk and critical updates within 14 days (NCSC, n.d.), a row is overdue when it has not been marked as fixed, its CVSS score is 7 or more, the asset's version is not `unaffected`, and more than 14 days have passed since the later of two dates: the day CISA listed it and the day the user added that software to Knight. The later date is used because a user cannot be expected to fix software before they have told Knight they run it.
 
-Rows still to fix come first, and unaffected versions come after the rest, each highest priority first. `version_status=affected,unknown` leaves out the rows that are known to be safe. Each row gives the CVE ID and name, the asset's vendor, product, version and ID, the `version_status`, the priority, `fixed`, `overdue` and `days_open`, the CVSS score, ransomware use, whether the asset is internet facing, its importance, the date the vulnerability was added and CISA's required action.
+Rows still to fix come first, and unaffected versions come after the rest, each highest priority first. `version_status=affected,unknown` leaves out the rows that are known to be safe. Each row gives the CVE ID and name, the asset's vendor, product, version and ID, the `version_status`, the priority, `fixed`, `overdue` and `days_open`, the CVSS and EPSS scores, ransomware use, whether the asset is internet facing, its importance, the date the vulnerability was added and CISA's required action.
 
 ## 9. Project Structure
 
@@ -458,8 +470,10 @@ knight/
 │   ├── stats/              the five catalogue reports
 │   └── users/              account management for administrators
 ├── data/
-│   ├── known_exploited_vulnerabilities.json    the KEV catalogue, version 2026.10.26
+│   ├── known_exploited_vulnerabilities.json    the KEV catalogue, version 2026.10.27
+│   ├── epss.json           the EPSS score of each vulnerability, kept in Git too
 │   ├── fetch_cve.py        downloads the CVE record for each vulnerability, then imports
+│   ├── fetch_epss.py       downloads the EPSS scores again, then imports
 │   ├── import_data.py      reshapes the data and merges it into MongoDB, and holds
 │   │                       the helpers the other data scripts share
 │   ├── update_kev.py       checks for a new catalogue, then downloads and imports it
@@ -487,7 +501,9 @@ The full reasoning behind each decision, with the alternatives considered, is in
 
 **10.2 Detecting new versions from the database.** After each successful import, the catalogue version and a SHA-256 fingerprint of its contents are saved in the `imports` collection. `update_kev.py` compares a newly downloaded catalogue against this record, not against the file on disk, so an import that fails halfway through is noticed and repeated on the next run.
 
-**10.3 Which severity score to use.** A CVE record can contain scores from more than one organisation. Knight uses the score in CISA's own section of the record (`CISA-ADP`) where there is one, and otherwise the score from the organisation that issued the CVE. Only CVSS v3.0 and v3.1 scores are used, so that every score falls into the same severity bands (FIRST, 2019).
+**10.3 Which severity score to use.** A CVE record can contain scores from more than one organisation. Knight uses the score in CISA's own section of the record (`CISA-ADP`) where there is one, and otherwise the score from the organisation that issued the CVE. A CVSS v3.0 or v3.1 score is used first (FIRST, 2019), and a CVSS v4.0 score (FIRST, 2023) only when the record has no v3 score. This fills the 81 scores that used to be empty without changing any score that was already there, and both versions use the same severity bands, so the `severity` filter and the reports treat them alike. `cvss.version` records which version each score comes from.
+
+**10.10 EPSS in the priority.** CVSS describes how bad a vulnerability would be, not how likely it is to be used, and the ransomware flag only says yes or no. EPSS adds a measure of likelihood that changes as attacks rise and fall. It is multiplied by 3 rather than split into bands, so a score of 0.49 and one of 0.51 differ by a fraction of a point instead of a whole one, and 3 points is the same weight as known ransomware use. The scores are saved in `data/epss.json`, like the CVE records, so an import works without a network connection, and `fetch_epss.py` refreshes them.
 
 **10.4 Sub-documents for user data.** Notes live inside their vulnerability, and assets and fixes inside their user, because each is always read together with its parent. Vulnerabilities are shared by every user, so they have a collection of their own, and the exposure report joins the two.
 
@@ -505,8 +521,8 @@ The full reasoning behind each decision, with the alternatives considered, is in
 
 - **Many versions cannot be checked.** 1,007 of the 1,760 saved CVE records give no version ranges Knight can read, for example only `n/a` or a sentence such as "Windows 7 SP1; Windows 8.1", so every version of that software is `unknown`. Versions are compared as numbers and words, which suits most products, but vendors with their own schemes, such as Juniper's `18.4R1-S7`, may be ordered wrongly. A CVE record that lists several products is matched by name, so a range for another product can still be counted, which errs towards `affected`.
 - **Keyword search matches whole words.** `q=log4j` finds nothing, while `q=log4j2` finds two entries.
-- **The data is a snapshot.** CISA adds entries several times a week, so in a real deployment `update_kev.py` would need to run on a schedule, for example once a day.
-- **Only CVSS v3 is supported.** The 80 vulnerabilities that only have a CVSS v4.0 score have no score in Knight, so their priority comes from the other three parts alone, and they never count as overdue.
+- **The data is a snapshot.** CISA adds entries several times a week and FIRST updates EPSS every day, so in a real deployment `update_kev.py` and `fetch_epss.py` would need to run on a schedule, for example once a day.
+- **CVSS v3 and v4.0 scores are mixed.** 81 vulnerabilities are scored under CVSS v4.0 and the rest under v3, and the two versions do not always give the same number for the same flaw, so their priorities are not perfectly comparable.
 - **An import overwrites administrators' edits.** If an administrator changes a field that also comes from CISA, such as the description, the next import sets it back to CISA's value.
 - **No limit on login attempts.** A password could be guessed by trying many in a row.
 - **Tokens cannot be refreshed.** Users must log in again after 30 minutes.
@@ -515,11 +531,10 @@ The full reasoning behind each decision, with the alternatives considered, is in
 ## 12. Future Work
 
 1. Matching software against CPE names as well as version ranges. Only 221 of the 1,760 saved CVE records contain a CPE name today, and their vendor and product names (`apache:log4j`) differ from CISA's (`Apache`, `Log4j2`), so this would need a mapping between the two.
-2. Supporting CVSS v4.0 scores, and adding exploit-likelihood data such as EPSS to the priority.
-3. Recording which fields an administrator has edited, so that an import leaves them alone.
-4. Limiting failed login attempts, and adding refresh tokens.
-5. Running `update_kev.py` on a schedule, and telling users when a new vulnerability affects their software.
-6. A front end built on the API.
+2. Recording which fields an administrator has edited, so that an import leaves them alone.
+3. Limiting failed login attempts, and adding refresh tokens.
+4. Running `update_kev.py` and `fetch_epss.py` on a schedule, and telling users when a new vulnerability affects their software.
+5. A front end built on the API.
 
 ## 13. Use of Generative AI
 
@@ -534,6 +549,10 @@ CISA (2026) _Known Exploited Vulnerabilities Catalog_. Available at: https://www
 CVE Program (2026) _cvelistV5: CVE records in JSON 5 format_. Available at: https://github.com/CVEProject/cvelistV5
 
 FIRST (2019) _Common Vulnerability Scoring System v3.1: Specification Document_. Available at: https://www.first.org/cvss/v3.1/specification-document
+
+FIRST (2023) _Common Vulnerability Scoring System Version 4.0: Specification Document_. Available at: https://www.first.org/cvss/v4.0/specification-document
+
+FIRST (2026) _Exploit Prediction Scoring System (EPSS)_. Available at: https://www.first.org/epss/
 
 Jones, M., Bradley, J. and Sakimura, N. (2015) _JSON Web Token (JWT)_. RFC 7519. Available at: https://www.rfc-editor.org/rfc/rfc7519
 

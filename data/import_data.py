@@ -14,7 +14,11 @@ from pymongo.errors import BulkWriteError, PyMongoError
 DATA_DIR = os.path.dirname(os.path.abspath(__file__))
 KEV_FILE = os.path.join(DATA_DIR, "known_exploited_vulnerabilities.json")
 CVE_DIR = os.path.join(DATA_DIR, "cve")  # filled by fetch_cve.py
+EPSS_FILE = os.path.join(DATA_DIR, "epss.json")  # filled by fetch_epss.py
 COLLECTION = "vulnerabilities"
+# CVSS v3 first, so the scores already used stay the same, then v4.0,
+# which has the same severity bands
+CVSS_VERSIONS = [{"cvssV3_1": "3.1", "cvssV3_0": "3.0"}, {"cvssV4_0": "4.0"}]
 # added by users through the API, an import never touches them
 USER_FIELDS = ("notes",)
 IMPORTS_COLLECTION = "imports"  # where KEV data is loaded
@@ -176,27 +180,34 @@ def load_cve(cve_id):
         return None
 
 
-def cvss_from(metrics):
-    """First CVSS v3.x score in the metrics, or None."""
+def cvss_from(metrics, versions):
+    """First score of these CVSS versions in the metrics, or None"""
     for metric in metrics:
-        score = metric.get("cvssV3_1") or metric.get("cvssV3_0")
-        if score:
-            return {
-                "base_score": score["baseScore"],
-                "severity": score["baseSeverity"],
-                "vector": score["vectorString"],
-            }
+        for name, version in versions.items():
+            score = metric.get(name)
+            if score:
+                return {
+                    "base_score": score["baseScore"],
+                    "severity": score["baseSeverity"],
+                    "vector": score["vectorString"],
+                    "version": version,
+                }
     return None
 
 
 def find_cvss(record):
-    """CISA-ADP score if there is one, otherwise the CNA's."""
-    for adp in record["containers"].get("adp", []):
-        if adp["providerMetadata"].get("shortName") == "CISA-ADP":
-            cvss = cvss_from(adp.get("metrics", []))
+    """CISA-ADP score if there is one, otherwise the CNA's, and v3 from
+    either before v4.0
+    """
+    containers = [adp for adp in record["containers"].get("adp", [])
+                  if adp["providerMetadata"].get("shortName") == "CISA-ADP"]
+    containers.append(record["containers"]["cna"])
+    for versions in CVSS_VERSIONS:
+        for container in containers:
+            cvss = cvss_from(container.get("metrics", []), versions)
             if cvss:
                 return cvss
-    return cvss_from(record["containers"]["cna"].get("metrics", []))
+    return None
 
 
 def version_text(version):
@@ -357,6 +368,38 @@ def add_cve_detail(document):
     document.update(detail)
 
 
+def load_epss():
+    """EPSS scores saved by fetch_epss.py, by CVE ID
+    None if there is no file, so the scores in the database are kept
+    """
+    if not os.path.exists(EPSS_FILE):
+        return None
+    try:
+        with open(EPSS_FILE, encoding="utf-8") as f:
+            scores = json.load(f)
+    except (OSError, ValueError) as e:
+        warn(f"Could not read {EPSS_FILE}: {e}")
+        return None
+    if not isinstance(scores, dict):
+        warn(f"{EPSS_FILE} does not hold scores by CVE ID, ignoring it")
+        return None
+    return scores
+
+
+def find_epss(cve_id, scores):
+    """score (0 to 1), percentile and date for one CVE, None if FIRST has
+    no score for it
+    """
+    found = scores.get(cve_id)
+    try:
+        epss = {"score": float(found["score"]),
+                "percentile": float(found["percentile"]),
+                "date": date_parser(found.get("date"))}
+    except (TypeError, KeyError, ValueError):
+        return None
+    return epss if 0 <= epss["score"] <= 1 else None
+
+
 def get_cve_id(entry):
     """The entry's CVE ID, ValueError if it has no valid one."""
     if not isinstance(entry, dict):
@@ -380,8 +423,10 @@ def cve_ids(entries):
     return list(ids)
 
 
-def build_document(entry):
-    """KEV entry -> MongoDB document. ValueError if it can't be used."""
+def build_document(entry, epss=None):
+    """KEV entry -> MongoDB document. ValueError if it can't be used.
+    epss is from load_epss(), with None the epss key is left out
+    """
     cve_id = get_cve_id(entry)
     # a list in CISAs feed a "CWE-1, CWE-2" string in some copies
     cwes = entry.get("cwes")
@@ -403,10 +448,12 @@ def build_document(entry):
         "notes": [],  # only used when the CVE is first inserted
     }
     add_cve_detail(document)
+    if epss is not None:
+        document["epss"] = find_epss(cve_id, epss)
     return document
 
 
-def build_documents(entries):
+def build_documents(entries, epss=None):
     """Build all documents, skipping bad entries and duplicates."""
     documents = []
     seen = set()
@@ -414,7 +461,7 @@ def build_documents(entries):
 
     for position, entry in enumerate(entries, start=1):
         try:
-            document = build_document(entry)
+            document = build_document(entry, epss)
         except ValueError as e:
             warn(f"Skipping entry #{position}: {e}")
             skipped += 1
@@ -458,8 +505,9 @@ def plan_writes(documents, existing, previous_ids):
     for document in documents:
         old = existing.get(document["cve_id"])
         if old is None:
-            # a new CVE with no saved record starts with empty details
-            writes.append(InsertOne({**empty_detail(), **document}))
+            # a new CVE with no saved record or score starts with empty details
+            writes.append(InsertOne({**empty_detail(), "epss": None,
+                                     **document}))
             added += 1
             continue
         for field in ("affected", "references"):
@@ -541,7 +589,8 @@ def main():
     version, entries = load_kev_file(KEV_FILE)
     print(f"Loading KEV data version {version} into database")
 
-    documents, skipped = build_documents(entries)
+    epss = load_epss()
+    documents, skipped = build_documents(entries, epss)
     if not documents:
         raise ImportFailed("No usable vulnerabilities in the file, "
                            "database left unchanged")
@@ -562,6 +611,12 @@ def main():
     if not scored:
         warn("No CVSS scores found, run fetch_cve.py first to download "
              "the CVE records")
+    if epss is None:
+        warn("No EPSS scores in data/epss.json, so the ones already in the "
+             "database were kept. Run fetch_epss.py to download them")
+    else:
+        rated = sum(1 for document in documents if document["epss"])
+        print(f"{rated} of them have an EPSS score")
 
 
 if __name__ == "__main__":
