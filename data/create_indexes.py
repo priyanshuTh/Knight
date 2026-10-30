@@ -4,7 +4,7 @@ mongoexport does not keep indexes, so run this once after importing:
 python data/create_indexes.py
 import_data.py and seed_users.py create the same ones
 """
-from import_data import create_indexes, open_database, run_script
+from common import create_indexes, open_database, run_script
 
 
 def main():

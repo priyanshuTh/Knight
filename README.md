@@ -154,7 +154,7 @@ I did not store CISA's data exactly as it arrives. Each change below was made to
 | `blacklist`       | `expires_at` (TTL)                       | MongoDB deletes each token by itself once it would have expired    |
 |                   | `token`                                  | the check made on every request that needs a login                 |
 
-All of them are made by one function, `create_indexes()` in `import_data.py`. The import calls it before it writes anything, `seed_users.py` calls it after rebuilding the accounts, and `create_indexes.py` calls it after the data has been loaded with `mongoimport`. MongoDB skips any index that already exists.
+All of them are made by one function, `create_indexes()` in `data/common.py`. The import calls it before it writes anything, `seed_users.py` calls it after rebuilding the accounts, and `create_indexes.py` calls it after the data has been loaded with `mongoimport`. MongoDB skips any index that already exists.
 
 ## 4. Technologies Used
 
@@ -438,7 +438,7 @@ The report is built by one aggregation pipeline on the `users` collection (`blue
 
 For example, Log4Shell on the test user `aoife`'s Log4j2 server, which is internet facing and rated as most important, scores 10 + 3 + 3.0 (EPSS 0.99999) + 2 + 3 = 21, the maximum. EPSS (FIRST, 2026) is the probability that a vulnerability will be exploited in the next 30 days. Every vulnerability in the catalogue has already been exploited somewhere, but EPSS still separates the ones attackers are using widely from the ones seen once, so it gets the same weight as known ransomware use.
 
-**Versions.** Matching on vendor and product alone would give a patched Log4j2 2.17.1 the same answer as 2.14.1, so each row also gets a `version_status`, using the same three words as the CVE records: `affected`, `unaffected` or `unknown`. When the catalogue is imported, `import_data.py` reads the versions each CVE record lists as affected (a `version` with `lessThan` or `lessThanOrEqual`, or a single version, plus the `changes` list that switches a range off and on, as Log4Shell's does) and stores them as `version_check` ranges. MongoDB compares text one character at a time, so `2.9` would come after `2.15`. `versions.py` therefore turns each version into a key in which every number is padded to ten digits and a test release such as `2.0-beta9` comes before `2.0` itself. These keys sort in version order, so the pipeline can compare them with `$lte` and `$lt`. The key for the asset's version is worked out in Python when the report is asked for, so assets saved earlier need no change. A row is:
+**Versions.** Matching on vendor and product alone would give a patched Log4j2 2.17.1 the same answer as 2.14.1, so each row also gets a `version_status`, using the same three words as the CVE records: `affected`, `unaffected` or `unknown`. When the catalogue is imported, `cve_records.py` reads the versions each CVE record lists as affected (a `version` with `lessThan` or `lessThanOrEqual`, or a single version, plus the `changes` list that switches a range off and on, as Log4Shell's does) and stores them as `version_check` ranges. MongoDB compares text one character at a time, so `2.9` would come after `2.15`. `versions.py` therefore turns each version into a key in which every number is padded to ten digits and a test release such as `2.0-beta9` comes before `2.0` itself. These keys sort in version order, so the pipeline can compare them with `$lte` and `$lt`. The key for the asset's version is worked out in Python when the report is asked for, so assets saved earlier need no change. A row is:
 
 - `affected` when the asset's version is inside one of the ranges;
 - `unaffected` when it is outside all of them, every affected entry in the record could be read, and the record uses the same first number as the asset, so that `Exchange Server 2019` is never compared with build numbers such as `15.2`;
@@ -474,8 +474,11 @@ knight/
 │   ├── epss.json           the EPSS score of each vulnerability, kept in Git too
 │   ├── fetch_cve.py        downloads the CVE record for each vulnerability, then imports
 │   ├── fetch_epss.py       downloads the EPSS scores again, then imports
-│   ├── import_data.py      reshapes the data and merges it into MongoDB, and holds
-│   │                       the helpers the other data scripts share
+│   ├── import_data.py      merges the documents into MongoDB, the script to run
+│   ├── documents.py        turns each KEV entry into one document, with its EPSS score
+│   ├── cve_records.py      reads the CVSS score, affected versions and references
+│   │                       from a saved CVE record
+│   ├── common.py           the helpers every data script shares
 │   ├── update_kev.py       checks for a new catalogue, then downloads and imports it
 │   ├── seed_users.py       adds the five test accounts
 │   ├── generate_users.py   adds dummy users with random software, fixes and notes
@@ -513,7 +516,7 @@ The full reasoning behind each decision, with the alternatives considered, is in
 
 **10.7 One error handler for every HTTP error.** Rather than writing a handler for each status code, `app.py` has one handler for all of Werkzeug's HTTP errors, which turns each into `{"error": ...}` while keeping headers such as `Allow`. A second handler turns a lost MongoDB connection into a 503, and `config.py` sets a five-second timeout so that the reply comes quickly instead of after PyMongo's default 30 seconds.
 
-**10.8 Safe data scripts.** Downloads are first written to a temporary `.part` file and only renamed once they are complete, so a download that was cut off part way never looks like a saved record. `fetch_cve.py` gives up after five failed downloads in a row, as that usually means the network is down. All six data scripts share the same helpers from `import_data.py`: `open_database()` checks that MongoDB is answering before anything is changed, turns any database error into one clear message and always closes the connection, and `run_script()` turns a known problem into a one-line message and exit code 1, and Ctrl+C into exit code 130, instead of a traceback.
+**10.8 Safe data scripts.** Downloads are first written to a temporary `.part` file and only renamed once they are complete, so a download that was cut off part way never looks like a saved record. `fetch_cve.py` gives up after five failed downloads in a row, as that usually means the network is down. All seven data scripts share the same helpers from `common.py`: `open_database()` checks that MongoDB is answering before anything is changed, turns any database error into one clear message and always closes the connection, and `run_script()` turns a known problem into a one-line message and exit code 1, and Ctrl+C into exit code 130, instead of a traceback. The import itself is split by job, so each file has one reason to change: `cve_records.py` reads a CVE record, `documents.py` builds each document from a KEV entry, its CVE record and its EPSS score, and `import_data.py` only merges the documents into MongoDB.
 
 **10.9 Comparing versions inside MongoDB.** The version check could have been done in Python after the pipeline, but then the `fixed`, `overdue` and `version_status` filters, the sorting and the paging would all have had to move to Python as well, and the report would no longer be one query. Instead, versions are stored as keys that sort in version order, so MongoDB can compare them with ordinary operators. The keys for the CVE ranges are made once, at import, while the key for each asset is made when the report is asked for. Storing it on the asset would have meant changing every asset already saved, and recomputing them whenever the key format changed. I also chose to answer `unknown` rather than guess: a version outside the ranges only counts as `unaffected` when the whole record could be read and uses the same numbering as the asset, because wrongly telling a user they are safe is worse than asking them to check.
 

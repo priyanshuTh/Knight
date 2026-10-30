@@ -2,14 +2,14 @@
 import os
 import sys
 import requests
-# To import config.py and import_data.py
+# To import config.py
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from config import get_setting  # noqa: E402
+from common import (COLLECTION, IMPORTS_COLLECTION,  # noqa: E402
+                    KEV_FILE, ImportFailed, cve_ids, kev_entries,
+                    kev_fingerprint, open_database, run_script,
+                    write_file_safely)
 import fetch_cve  # noqa: E402
-from import_data import (COLLECTION, IMPORTS_COLLECTION,  # noqa: E402
-                         KEV_FILE, ImportFailed, cve_ids, kev_entries,
-                         kev_fingerprint, open_database, run_script,
-                         write_file_safely)
 
 # default, KEV_URL in .env overrides it (config.py loads .env)
 KEV_URL = ("https://raw.githubusercontent.com/cisagov/kev-data/develop/"

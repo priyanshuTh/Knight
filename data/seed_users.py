@@ -6,8 +6,8 @@ from datetime import datetime, timedelta
 
 from bson import ObjectId
 
-# import_data first, it puts the knight folder on the path for validation
-from import_data import create_indexes, open_database, run_script
+# common first, it puts the knight folder on the path for validation
+from common import create_indexes, open_database, run_script
 from validation import hash_password
 
 

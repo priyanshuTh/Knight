@@ -10,8 +10,10 @@ import sys
 from bson import ObjectId
 from pymongo import UpdateOne
 
-from import_data import DUMMY_USERNAME, ImportFailed, open_database, run_script
+# common first, it puts the knight folder on the path for validation
+from common import ImportFailed, open_database, run_script
 from seed_users import asset, days_ago, user
+from validation import DUMMY_USERNAME
 
 DEFAULT_COUNT = 100
 MOST = 100  # each password hash takes a moment

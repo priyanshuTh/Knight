@@ -6,13 +6,12 @@ import os
 import sys
 import time
 import requests
-# To import config.py and import_data.py
+# To import config.py
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from config import get_setting  # noqa: E402
+from common import (EPSS_FILE, KEV_FILE, ImportFailed,  # noqa: E402
+                    cve_ids, load_kev_file, run_script, write_file_safely)
 import import_data  # noqa: E402
-from import_data import (EPSS_FILE, KEV_FILE, ImportFailed,  # noqa: E402
-                         cve_ids, load_kev_file, run_script,
-                         write_file_safely)
 
 # EPSS_URL in .env is used when it is set,
 # otherwise this one

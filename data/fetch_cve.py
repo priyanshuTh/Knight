@@ -3,14 +3,14 @@ import os
 import sys
 import time
 import requests
-# To import config.py and import_data.py
+# To import config.py
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from config import get_setting  # noqa: E402
+from common import (CVE_DIR, CVE_PATTERN, KEV_FILE,  # noqa: E402
+                    ImportFailed, cve_ids, load_kev_file, run_script, warn,
+                    write_file_safely)
 import fetch_epss  # noqa: E402
 import import_data  # noqa: E402
-from import_data import (CVE_DIR, CVE_PATTERN, KEV_FILE,  # noqa: E402
-                         ImportFailed, cve_ids, load_kev_file, run_script,
-                         warn, write_file_safely)
 
 MAX_FAILURES_IN_A_ROW = 5  # stop early when the network is down
 # CVE_URL in .env is used when it is set,
