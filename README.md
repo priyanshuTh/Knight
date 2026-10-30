@@ -34,10 +34,10 @@ Knight lets a user record the software their organisation runs and get back a pr
 - **Catalogue search.** The 1,758 vulnerabilities can be listed a page at a time, filtered by vendor, product, severity, CVSS range, CWE, date range, ransomware use and forensic triage, searched by keyword, and sorted.
 - **Full CRUD.** Administrators can add, change and delete vulnerabilities. Logged-in users can add notes to any vulnerability, and change or delete their own.
 - **User accounts.** Users register, then log in with HTTP Basic Auth to receive a JSON Web Token. Passwords are stored only as bcrypt hashes, logging out blacklists the token, and an administrator role protects the routes that change shared data.
-- **"Am I affected?"** Each user keeps a list of the software they run (their assets). One aggregation pipeline joins those assets to the catalogue and returns every matching vulnerability with a priority score, whether it has been fixed, how many days it has been open and whether it is overdue.
+- **"Am I affected?"** Each user keeps a list of the software they run. One aggregation pipeline joins those assets to the catalogue and returns every matching vulnerability with a priority score, whether the asset's version is inside the affected version ranges of the CVE record, whether it has been fixed, how many days it has been open and whether it is overdue.
 - **Reports.** Five reports summarise the whole catalogue: the top vendors, the most common weaknesses, a yearly timeline, the severity breakdown and an overall summary.
 - **Validation and errors.** Every query parameter and form field is checked for type and range, unknown names are refused, and every error, including the database being unavailable, comes back as JSON with a suitable HTTP status code.
-- **Automated tests.** A Postman collection of 76 requests runs 324 tests across all 33 endpoints.
+- **Automated tests.** A Postman collection of 79 requests runs 339 tests across all 33 endpoints.
 
 ## 3. Data Sources
 
@@ -63,6 +63,7 @@ I did not store CISA's data exactly as it arrives. Each change below was made to
 | `notes`: links in one string, separated by semicolons                               | `sources`: a list of links                                   | a list can be used directly by a client; renamed so that `notes` is free for user comments |
 | not present                                                                         | `notes`: a list of sub-documents                             | comments added by users                                                                    |
 | from the CVE record                                                                 | `cvss`, `affected`, `references`, `date_published`           | the details added from the second source                                                   |
+| the affected versions in the CVE record                                             | `version_check`: the version ranges as keys                  | lets the exposure report compare versions inside MongoDB (Section 8)                       |
 
 `cvss` is an embedded document, while `affected`, `references` and `notes` are lists of sub-documents, each with its own `_id`. A shortened example of a stored document, for CVE-2021-44228 ("Log4Shell"), is shown below; the long text is cut, and only the first of its 53 references is kept.
 
@@ -108,9 +109,20 @@ I did not store CISA's data exactly as it arrives. Each change below was made to
       "tags": []
     }
   ],
-  "date_published": "2021-12-10"
+  "date_published": "2021-12-10",
+  "version_check": {
+    "ranges": [
+      {"from": ".0000000002,beta.0000000009-", "before": ".0000000002.0000000003.0000000001-"},
+      {"from": ".0000000002.0000000004-", "before": ".0000000002.0000000012.0000000002-"},
+      {"from": ".0000000002.0000000013-", "before": ".0000000002.0000000015-"}
+    ],
+    "complete": true,
+    "majors": [2]
+  }
 }
 ```
+
+`version_check` holds the version ranges the CVE record lists as affected, here 2.0-beta9 to before 2.3.1, 2.4 to before 2.12.2 and 2.13.0 to before 2.15.0, written as keys that sort in version order (Section 8). It is only used inside the exposure report, so the API leaves it out of every reply.
 
 ### 3.2 Collections
 
@@ -280,7 +292,7 @@ The setup Job usually restarts once or twice while MongoDB is still starting, th
 
 The Postman collection needs the API running and the test accounts loaded, because it logs in as `admin`. Import `postman/Knight.postman_collection.json` and `postman/Knight.postman_environment.json` into Postman, choose the Knight environment (its `base_url` is `http://127.0.0.1:5001/api/v1`), and run the collection in the Collection Runner. **`postman/TESTING.md`** is a guide for testers: it lists every request with the keys and values it sends, the status code it expects and what its tests check.
 
-The 76 requests are grouped into six folders (Auth, Vulnerabilities, Notes, Assets, exposure, Stats, and Admin), use all 33 endpoints and run 324 tests. Each request has its own tests on the status code and, for most, the content of the reply, and a collection-level script adds three checks to every request: that it answers in under a second, that it sends JSON (except for a 204), and that every error has the `{"error": ...}` shape. The run registers a new user with a unique name (`tester` followed by a timestamp), adds and removes its own test vulnerability and notes, and deletes the new user at the end, so it can be run again and again without changing the catalogue or the test accounts.
+The 79 requests are grouped into six folders (Auth, Vulnerabilities, Notes, Assets, exposure, Stats, and Admin), use all 33 endpoints and run 339 tests. Each request has its own tests on the status code and, for most, the content of the reply, and a collection-level script adds three checks to every request: that it answers in under a second, that it sends JSON (except for a 204), and that every error has the `{"error": ...}` shape. The run registers a new user with a unique name (`tester` followed by a timestamp), adds and removes its own test vulnerability and notes, and deletes the new user at the end, so it can be run again and again without changing the catalogue or the test accounts.
 
 **Load testing.** `postman/Knight_load_test.postman_collection.json` holds seven read-only requests (the list, a filter, a keyword search, one vulnerability, its references and two reports) for a Postman performance test, with a check that every reply is `200` JSON. It deliberately leaves out logins, which are slow on purpose because bcrypt is built to resist password guessing, and anything that writes to the database. In Postman, open the collection's Run, choose Performance, set a fixed load of 5 to 10 virtual users for a minute or two with the Knight environment, and run it. Error % (requests with no reply at all) and Failure % (replies that failed the check) should both be 0.
 
@@ -358,6 +370,7 @@ A few rules sit behind these codes. Only a note's author or an administrator can
 | `users/me/exposure`                                 | `page`, `page_size`              | as above                                                                   |
 |                                                     | `min_priority`                   | the lowest priority to include, from 0 to 18                               |
 |                                                     | `ransomware`, `fixed`, `overdue` | `true` or `false`                                                          |
+|                                                     | `version_status`                 | `affected`, `unaffected` or `unknown`, separated by commas                 |
 | `stats/vendors`, `stats/cwes`                       | `top`                            | how many rows to return, from 1 to 100; the default is 10                  |
 | `users`                                             | `page`, `page_size`              | as above                                                                   |
 | `stats/timeline`, `stats/severity`, `stats/summary` | none                             |                                                                            |
@@ -400,7 +413,7 @@ Every error has the same shape, `{"error": "<message>"}`, so a client only has t
 
 ## 8. How the Exposure Report Works
 
-The report is built by one aggregation pipeline on the `users` collection (`blueprints/exposure/exposure.py`). It starts from the logged-in user's document, makes one document per asset with `$unwind`, joins each asset to the vulnerabilities with the same vendor and product (ignoring capitals, because CISA spells a few products two ways, such as `Drupal core` and `Drupal Core`) using `$lookup`, and makes one row for each asset and vulnerability pair. `$addFields` then works out the priority, whether the vulnerability is fixed, how many days it has been open and whether it is overdue, and `$facet` returns the total and one page in a single trip to the database.
+The report is built by one aggregation pipeline on the `users` collection (`blueprints/exposure/exposure.py`). It starts from the logged-in user's document, puts in the user's assets with a key for each version (see Versions below), makes one document per asset with `$unwind`, joins each asset to the vulnerabilities with the same vendor and product (ignoring capitals, because CISA spells a few products two ways, such as `Drupal core` and `Drupal Core`) using `$lookup`, and makes one row for each asset and vulnerability pair. `$addFields` then works out whether the asset's version is affected, the priority, whether the vulnerability is fixed, how many days it has been open and whether it is overdue, and `$facet` returns the total and one page in a single trip to the database.
 
 **Priority.** Each row gets a priority from 0 to 18:
 
@@ -413,9 +426,17 @@ The report is built by one aggregation pipeline on the `users` collection (`blue
 
 For example, Log4Shell on the test user `aoife`'s Log4j2 server, which is internet facing and rated as most important, scores 10 + 3 + 2 + 3 = 18, the maximum.
 
-**Overdue.** Following the Cyber Essentials requirement to install high-risk and critical updates within 14 days (NCSC, n.d.), a row is overdue when it has not been marked as fixed, its CVSS score is 7 or more, and more than 14 days have passed since the later of two dates: the day CISA listed it and the day the user added that software to Knight. The later date is used because a user cannot be expected to fix software before they have told Knight they run it.
+**Versions.** Matching on vendor and product alone would give a patched Log4j2 2.17.1 the same answer as 2.14.1, so each row also gets a `version_status`, using the same three words as the CVE records: `affected`, `unaffected` or `unknown`. When the catalogue is imported, `import_data.py` reads the versions each CVE record lists as affected (a `version` with `lessThan` or `lessThanOrEqual`, or a single version, plus the `changes` list that switches a range off and on, as Log4Shell's does) and stores them as `version_check` ranges. MongoDB compares text one character at a time, so `2.9` would come after `2.15`. `versions.py` therefore turns each version into a key in which every number is padded to ten digits and a test release such as `2.0-beta9` comes before `2.0` itself. These keys sort in version order, so the pipeline can compare them with `$lte` and `$lt`. The key for the asset's version is worked out in Python when the report is asked for, so assets saved earlier need no change. A row is:
 
-Rows still to fix come first, highest priority first. Each row gives the CVE ID and name, the asset's vendor, product and ID, the priority, `fixed`, `overdue` and `days_open`, the CVSS score, ransomware use, whether the asset is internet facing, its importance, the date the vulnerability was added and CISA's required action.
+- `affected` when the asset's version is inside one of the ranges;
+- `unaffected` when it is outside all of them, every affected entry in the record could be read, and the record uses the same first number as the asset, so that `Exchange Server 2019` is never compared with build numbers such as `15.2`;
+- `unknown` in every other case: the asset has no version, its version is not a version number (Windows `11 24H2`), or the CVE record has no ranges Knight can read.
+
+When a CVE record lists several products, only those whose name contains the KEV product are used, such as `Apache Log4j2` for `Log4j2`, or all of them if none do. 753 of the 1,760 saved CVE records have ranges Knight can read. For the test accounts, `aoife`'s Log4j2 2.14.1 is affected by both Log4j2 entries, and changing it to 2.17.1 makes both unaffected, while `seun`'s FortiOS 7.2.4 is affected by CVE-2024-21762 but not by CVE-2022-42475, which only reaches 7.2.2. A short version such as `10.2` is read as `10.2.0`.
+
+**Overdue.** Following the Cyber Essentials requirement to install high-risk and critical updates within 14 days (NCSC, n.d.), a row is overdue when it has not been marked as fixed, its CVSS score is 7 or more, the asset's version is not `unaffected`, and more than 14 days have passed since the later of two dates: the day CISA listed it and the day the user added that software to Knight. The later date is used because a user cannot be expected to fix software before they have told Knight they run it.
+
+Rows still to fix come first, and unaffected versions come after the rest, each highest priority first. `version_status=affected,unknown` leaves out the rows that are known to be safe. Each row gives the CVE ID and name, the asset's vendor, product, version and ID, the `version_status`, the priority, `fixed`, `overdue` and `days_open`, the CVSS score, ransomware use, whether the asset is internet facing, its importance, the date the vulnerability was added and CISA's required action.
 
 ## 9. Project Structure
 
@@ -425,6 +446,7 @@ knight/
 ├── config.py           reads the settings and creates the database connection
 ├── globals.py          the database connection and secret key shared by the blueprints
 ├── validation.py       every check on the values a request sends
+├── versions.py         turns version numbers into keys that sort in version order
 ├── decorators.py       @jwt_required and @admin_required
 ├── blueprints/
 │   ├── auth/               register, log in, log out, who am I
@@ -477,9 +499,11 @@ The full reasoning behind each decision, with the alternatives considered, is in
 
 **10.8 Safe data scripts.** Downloads are first written to a temporary `.part` file and only renamed once they are complete, so a download that was cut off part way never looks like a saved record. `fetch_cve.py` gives up after five failed downloads in a row, as that usually means the network is down. All six data scripts share the same helpers from `import_data.py`: `open_database()` checks that MongoDB is answering before anything is changed, turns any database error into one clear message and always closes the connection, and `run_script()` turns a known problem into a one-line message and exit code 1, and Ctrl+C into exit code 130, instead of a traceback.
 
+**10.9 Comparing versions inside MongoDB.** The version check could have been done in Python after the pipeline, but then the `fixed`, `overdue` and `version_status` filters, the sorting and the paging would all have had to move to Python as well, and the report would no longer be one query. Instead, versions are stored as keys that sort in version order, so MongoDB can compare them with ordinary operators. The keys for the CVE ranges are made once, at import, while the key for each asset is made when the report is asked for. Storing it on the asset would have meant changing every asset already saved, and recomputing them whenever the key format changed. I also chose to answer `unknown` rather than guess: a version outside the ranges only counts as `unaffected` when the whole record could be read and uses the same numbering as the asset, because wrongly telling a user they are safe is worse than asking them to check.
+
 ## 11. Limitations
 
-- **Versions are not matched.** Knight matches software on vendor and product only, so Log4j2 2.14.1 and a patched 2.17.1 get the same answer.
+- **Many versions cannot be checked.** 1,007 of the 1,760 saved CVE records give no version ranges Knight can read, for example only `n/a` or a sentence such as "Windows 7 SP1; Windows 8.1", so every version of that software is `unknown`. Versions are compared as numbers and words, which suits most products, but vendors with their own schemes, such as Juniper's `18.4R1-S7`, may be ordered wrongly. A CVE record that lists several products is matched by name, so a range for another product can still be counted, which errs towards `affected`.
 - **Keyword search matches whole words.** `q=log4j` finds nothing, while `q=log4j2` finds two entries.
 - **The data is a snapshot.** CISA adds entries several times a week, so in a real deployment `update_kev.py` would need to run on a schedule, for example once a day.
 - **Only CVSS v3 is supported.** The 80 vulnerabilities that only have a CVSS v4.0 score have no score in Knight, so their priority comes from the other three parts alone, and they never count as overdue.
@@ -490,7 +514,7 @@ The full reasoning behind each decision, with the alternatives considered, is in
 
 ## 12. Future Work
 
-1. Matching software versions against the version ranges in each CVE record, or against CPE names.
+1. Matching software against CPE names as well as version ranges. Only 221 of the 1,760 saved CVE records contain a CPE name today, and their vendor and product names (`apache:log4j`) differ from CISA's (`Apache`, `Log4j2`), so this would need a mapping between the two.
 2. Supporting CVSS v4.0 scores, and adding exploit-likelihood data such as EPSS to the priority.
 3. Recording which fields an administrator has edited, so that an import leaves them alone.
 4. Limiting failed login attempts, and adding refresh tokens.
@@ -499,7 +523,7 @@ The full reasoning behind each decision, with the alternatives considered, is in
 
 ## 13. Use of Generative AI
 
-I used generative AI tools while developing Knight: a tutoring chat that guided me through the build plan stage by stage, and Claude Code. Claude Code helped with the error handling in the data scripts, the `config.py` module, the incremental import and the update script. Working from the lesson kit's finished code, it also added test accounts, the index script and the Postman collection. Later it tidied my own files to the PEP 8 style and helped write this README.
+I used generative AI tools while developing Knight: a tutoring chat that guided me through the build plan stage by stage, and Claude Code. Claude Code helped with the error handling in the data scripts, the `config.py` module, the incremental import, the update script. Working from the lesson kit's finished code, it also added test accounts, the index script and the Postman collection. Later it tidied my own files to the PEP 8 style and helped write this README.
 
 ## References
 

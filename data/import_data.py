@@ -26,6 +26,7 @@ sys.path.insert(0, os.path.dirname(DATA_DIR))
 from config import SettingsError, connect_database  # noqa: E402
 # accounts made by generate_users.py, their notes don't keep an old CVE
 from validation import DUMMY_USERNAME  # noqa: E402
+from versions import major_version, up_to, version_key  # noqa: E402
 
 
 class ImportFailed(Exception):
@@ -221,6 +222,98 @@ def find_affected(record):
     return affected
 
 
+def range_start(text):
+    """Key a range starts at, None for from the first version
+    0, unspecified and product names all mean from the first version
+    """
+    key = version_key(text)
+    return key if major_version(key) is not None else None
+
+
+def entry_ranges(entry):
+    """Affected ranges in one versions entry of a CVE record, as
+    {"from", "before"} version keys, where None is an open end
+    None if the entry can't be read
+    """
+    if entry.get("versionType") == "git":  # commit hashes
+        return None
+    if "lessThan" in entry:
+        end = entry["lessThan"]
+    elif "lessThanOrEqual" in entry:
+        end = entry["lessThanOrEqual"]
+    else:
+        # one version on its own
+        key = version_key(entry.get("version"))
+        return [{"from": key, "before": up_to(key)}] if key else None
+
+    start = range_start(entry.get("version"))
+    if "*" in str(end):  # no upper end, e.g. log4j-core*
+        before = None
+    else:
+        before = version_key(end)
+        if before is None:
+            return None
+        if "lessThan" not in entry:
+            before = up_to(before)
+    if start and before and before <= start:  # e.g. Citrix 14.1 before 8.50
+        return None
+
+    # changes turn it off and on inside the range, as in Log4j
+    changes = []
+    for change in entry.get("changes", []):
+        at = version_key(change.get("at"))
+        if at is None:
+            return None
+        changes.append((at, change.get("status") == "affected"))
+    ranges, affected = [], True
+    for at, now_affected in sorted(changes):
+        if affected and not now_affected:
+            ranges.append({"from": start, "before": at})
+        elif now_affected and not affected:
+            start = at
+        affected = now_affected
+    if affected:
+        ranges.append({"from": start, "before": before})
+    return ranges
+
+
+def named_products(record, product):
+    """The CNA's affected products named like the KEV product, e.g.
+    Apache Log4j2 for Log4j2, or all of them if none are
+    """
+    items = record["containers"]["cna"].get("affected", [])
+    name = str(product or "").lower()
+    named = [item for item in items
+             if name and name in str(item.get("product") or "").lower()]
+    return named or items
+
+
+def find_version_check(record, product):
+    """Affected version ranges for the exposure report, None if there are
+    none. complete is False when some entries can't be read, so a version
+    outside the ranges may still be affected
+    """
+    ranges, complete = [], True
+    for item in named_products(record, product):
+        entries = [entry for entry in item.get("versions", [])
+                   if entry.get("status") == "affected"]
+        if not entries:
+            complete = False
+        for entry in entries:
+            found = entry_ranges(entry)
+            if found is None:
+                complete = False
+            else:
+                ranges.extend(found)
+    if not ranges:
+        return None
+    # the first numbers the record uses, e.g. [2] for Log4j
+    majors = {major_version(key) for found in ranges
+              for key in (found["from"], found["before"])}
+    return {"ranges": ranges, "complete": complete,
+            "majors": sorted(majors - {None})}
+
+
 def find_references(record):
     """Reference links, each with an _id."""
     references = []
@@ -236,13 +329,14 @@ def find_references(record):
 def empty_detail():
     """CVE details for a vulnerability with no usable record"""
     return {"cvss": None, "affected": [], "references": [],
-            "date_published": None}
+            "date_published": None, "version_check": None}
 
 
 def add_cve_detail(document):
-    """Add CVSS, affected, references and date_published from the saved
-    CVE record. With no saved record the keys are left out, so an import
-    keeps the details the database already has instead of emptying them
+    """Add CVSS, affected, references, date_published and version_check
+    from the saved CVE record. With no saved record the keys are left out,
+    so an import keeps the details the database already has instead of
+    emptying them
     """
     record = load_cve(document["cve_id"])
     if record is None:
@@ -254,6 +348,7 @@ def add_cve_detail(document):
             "affected": find_affected(record),
             "references": find_references(record),
             "date_published": date_parser(published),
+            "version_check": find_version_check(record, document["product"]),
         }
     except (KeyError, TypeError, AttributeError) as e:
         warn(f"Unexpected layout in {document['cve_id']}.json ({e!r}), "

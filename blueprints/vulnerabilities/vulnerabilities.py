@@ -14,8 +14,10 @@ from validation import (check_cve_id, check_names, page_reply, read_page,
 vulnerabilities_bp = Blueprint("vulnerabilities_bp", __name__)
 vulnerabilities = db.vulnerabilities
 
+# version keys are only for the exposure report
+HIDDEN = {"version_check": 0}
 # big arrays are left out of the list GET one returns everything
-LEAVE_OUT = {"affected": 0, "references": 0, "notes": 0}
+LEAVE_OUT = {"affected": 0, "references": 0, "notes": 0, **HIDDEN}
 PARAMETERS = ["page", "page_size", "vendor", "product", "ransomware",
               "severity", "cwe", "min_cvss", "max_cvss", "from", "to", "q",
               "sort", "order", "forensic"]
@@ -106,7 +108,7 @@ def show_all_vulnerabilities():
 
 @vulnerabilities_bp.route("/vulnerabilities/<cve_id>", methods=["GET"])
 def show_one_vulnerability(cve_id):
-    vulnerability = find_vulnerability(check_cve_id(cve_id))
+    vulnerability = find_vulnerability(check_cve_id(cve_id), HIDDEN)
     return make_response(jsonify(vulnerability), 200)
 
 

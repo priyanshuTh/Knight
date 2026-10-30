@@ -4241,6 +4241,96 @@
           ]
         },
         {
+          "name": "Am I affected at 2.14.1?",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"One row for each known vulnerability\", function () {",
+                  "    const known = Number(pm.environment.get(\"known\"));",
+                  "    pm.expect(pm.response.json().total).to.eql(known);",
+                  "});",
+                  "pm.test(\"2.14.1 is affected by both\", function () {",
+                  "    pm.response.json().results.forEach(function (row) {",
+                  "        pm.expect(row.version).to.eql(\"2.14.1\");",
+                  "        pm.expect(row.version_status).to.eql(\"affected\");",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/me/exposure",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "exposure"
+              ]
+            },
+            "description": "The exposure report while the asset is still on 2.14.1. Both Log4j2\nCVE records list 2.14.1 inside their affected version ranges, so\nboth rows say `\"version_status\": \"affected\"`.\n\n**200** · **401**"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/users/me/exposure",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me",
+                    "exposure"
+                  ]
+                },
+                "description": "The exposure report while the asset is still on 2.14.1. Both Log4j2\nCVE records list 2.14.1 inside their affected version ranges, so\nboth rows say `\"version_status\": \"affected\"`.\n\n**200** · **401**"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"page\": 1,\n  \"page_size\": 10,\n  \"pages\": 1,\n  \"total\": 2,\n  \"results\": [\n    {\n      \"cve_id\": \"CVE-2021-44228\",\n      \"name\": \"Apache Log4j2 Remote Code Execution Vulnerability\",\n      \"vendor\": \"Apache\",\n      \"product\": \"Log4j2\",\n      \"version\": \"2.14.1\",\n      \"asset_id\": \"6ae0190555f5ce48a4c7d8d5\",\n      \"version_status\": \"affected\",\n      \"priority\": 18,\n      \"fixed\": false,\n      \"overdue\": false,\n      \"days_open\": 0,\n      \"cvss\": 10,\n      \"ransomware_use\": true,\n      \"internet_facing\": true,\n      \"importance\": 3,\n      \"date_added\": \"2021-12-10\",\n      \"required_action\": \"For all affected software assets for which updates exist, the only acceptable remediation actions are: 1) Apply updates; OR 2) remove affected assets from agency networks. Temporary mitigations using one of the measures provided at https://www.cisa.gov/uscert/ed-22-02-apache-log4j-recommended-mitigation-measures are only acceptable until updates are available.\"\n    },\n    {\n      \"cve_id\": \"CVE-2021-45046\",\n      \"name\": \"Apache Log4j2 Deserialization of Untrusted Data Vulnerability\",\n      \"vendor\": \"Apache\",\n      \"product\": \"Log4j2\",\n      \"version\": \"2.14.1\",\n      \"asset_id\": \"6ae0190555f5ce48a4c7d8d5\",\n      \"version_status\": \"affected\",\n      \"priority\": 17,\n      \"fixed\": false,\n      \"overdue\": false,\n      \"days_open\": 0,\n      \"cvss\": 9,\n      \"ransomware_use\": true,\n      \"internet_facing\": true,\n      \"importance\": 3,\n      \"date_added\": \"2023-05-01\",\n      \"required_action\": \"Apply updates per vendor instructions.\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
           "name": "Change my asset",
           "event": [
             {
@@ -4431,7 +4521,7 @@
           ]
         },
         {
-          "name": "Am I affected?",
+          "name": "Am I affected at 2.17.1?",
           "event": [
             {
               "listen": "test",
@@ -4454,6 +4544,12 @@
                   "pm.test(\"Nothing is overdue on the day it is added\", function () {",
                   "    pm.response.json().results.forEach(function (row) {",
                   "        pm.expect(row.overdue).to.eql(false);",
+                  "    });",
+                  "});",
+                  "pm.test(\"2.17.1 is unaffected by both\", function () {",
+                  "    pm.response.json().results.forEach(function (row) {",
+                  "        pm.expect(row.version).to.eql(\"2.17.1\");",
+                  "        pm.expect(row.version_status).to.eql(\"unaffected\");",
                   "    });",
                   "});"
                 ]
@@ -4482,7 +4578,7 @@
                 "exposure"
               ]
             },
-            "description": "The exposure report: every catalogue vulnerability that matches one of\nyour assets, highest priority first, ten to a page. Each row has its\npriority (CVSS score, plus 3 for ransomware use, 2 if the asset faces the\ninternet, and the asset's importance), whether you have fixed it, the\ndays it has been open, and whether it is overdue under the UK Cyber\nEssentials rule (not fixed, CVSS 7 or more, and open for over 14 days).\n\nQuery parameters, all optional: `page`, `page_size`, `min_priority`\n(0 to 18), `ransomware`, `fixed` and `overdue` (true or false).\n\n**200** · **400** an unknown parameter or a bad value · **401**"
+            "description": "The exposure report: every catalogue vulnerability that matches one of\nyour assets, highest priority first, ten to a page. Each row has its\npriority (CVSS score, plus 3 for ransomware use, 2 if the asset faces the\ninternet, and the asset's importance), whether you have fixed it, the\ndays it has been open, and whether it is overdue under the UK Cyber\nEssentials rule (not fixed, CVSS 7 or more, and open for over 14 days).\n\n`version_status` compares the asset's version with the version ranges\nin the CVE record: `affected`, `unaffected`, or `unknown` when there is\nno version or the record's ranges cannot be read. Log4j2 2.17.1 is\noutside the ranges of both vulnerabilities, so both rows are\n`unaffected`. Unaffected rows come after the rest and are never overdue.\n\nQuery parameters, all optional: `page`, `page_size`, `min_priority`\n(0 to 18), `ransomware`, `fixed` and `overdue` (true or false), and\n`version_status` (affected, unaffected or unknown, separated by commas).\n\n**200** · **400** an unknown parameter or a bad value · **401**"
           },
           "response": [
             {
@@ -4509,7 +4605,7 @@
                     "exposure"
                   ]
                 },
-                "description": "The exposure report: every catalogue vulnerability that matches one of\nyour assets, highest priority first, ten to a page. Each row has its\npriority (CVSS score, plus 3 for ransomware use, 2 if the asset faces the\ninternet, and the asset's importance), whether you have fixed it, the\ndays it has been open, and whether it is overdue under the UK Cyber\nEssentials rule (not fixed, CVSS 7 or more, and open for over 14 days).\n\nQuery parameters, all optional: `page`, `page_size`, `min_priority`\n(0 to 18), `ransomware`, `fixed` and `overdue` (true or false).\n\n**200** · **400** an unknown parameter or a bad value · **401**"
+                "description": "The exposure report: every catalogue vulnerability that matches one of\nyour assets, highest priority first, ten to a page. Each row has its\npriority (CVSS score, plus 3 for ransomware use, 2 if the asset faces the\ninternet, and the asset's importance), whether you have fixed it, the\ndays it has been open, and whether it is overdue under the UK Cyber\nEssentials rule (not fixed, CVSS 7 or more, and open for over 14 days).\n\n`version_status` compares the asset's version with the version ranges\nin the CVE record: `affected`, `unaffected`, or `unknown` when there is\nno version or the record's ranges cannot be read. Log4j2 2.17.1 is\noutside the ranges of both vulnerabilities, so both rows are\n`unaffected`. Unaffected rows come after the rest and are never overdue.\n\nQuery parameters, all optional: `page`, `page_size`, `min_priority`\n(0 to 18), `ransomware`, `fixed` and `overdue` (true or false), and\n`version_status` (affected, unaffected or unknown, separated by commas).\n\n**200** · **400** an unknown parameter or a bad value · **401**"
               },
               "status": "OK",
               "code": 200,
@@ -4521,7 +4617,198 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"page\": 1,\n  \"page_size\": 10,\n  \"pages\": 1,\n  \"total\": 2,\n  \"results\": [\n    {\n      \"cve_id\": \"CVE-2021-44228\",\n      \"name\": \"Apache Log4j2 Remote Code Execution Vulnerability\",\n      \"vendor\": \"Apache\",\n      \"product\": \"Log4j2\",\n      \"asset_id\": \"6ae0190555f5ce48a4c7d8d5\",\n      \"priority\": 18,\n      \"fixed\": false,\n      \"overdue\": false,\n      \"days_open\": 0,\n      \"cvss\": 10,\n      \"ransomware_use\": true,\n      \"internet_facing\": true,\n      \"importance\": 3,\n      \"date_added\": \"2021-12-10\",\n      \"required_action\": \"For all affected software assets for which updates exist, the only acceptable remediation actions are: 1) Apply updates; OR 2) remove affected assets from agency networks. Temporary mitigations using one of the measures provided at https://www.cisa.gov/uscert/ed-22-02-apache-log4j-recommended-mitigation-measures are only acceptable until updates are available.\"\n    },\n    {\n      \"cve_id\": \"CVE-2021-45046\",\n      \"name\": \"Apache Log4j2 Deserialization of Untrusted Data Vulnerability\",\n      \"vendor\": \"Apache\",\n      \"product\": \"Log4j2\",\n      \"asset_id\": \"6ae0190555f5ce48a4c7d8d5\",\n      \"priority\": 17,\n      \"fixed\": false,\n      \"overdue\": false,\n      \"days_open\": 0,\n      \"cvss\": 9,\n      \"ransomware_use\": true,\n      \"internet_facing\": true,\n      \"importance\": 3,\n      \"date_added\": \"2023-05-01\",\n      \"required_action\": \"Apply updates per vendor instructions.\"\n    }\n  ]\n}"
+              "body": "{\n  \"page\": 1,\n  \"page_size\": 10,\n  \"pages\": 1,\n  \"total\": 2,\n  \"results\": [\n    {\n      \"cve_id\": \"CVE-2021-44228\",\n      \"name\": \"Apache Log4j2 Remote Code Execution Vulnerability\",\n      \"vendor\": \"Apache\",\n      \"product\": \"Log4j2\",\n      \"version\": \"2.17.1\",\n      \"asset_id\": \"6ae0190555f5ce48a4c7d8d5\",\n      \"version_status\": \"unaffected\",\n      \"priority\": 18,\n      \"fixed\": false,\n      \"overdue\": false,\n      \"days_open\": 0,\n      \"cvss\": 10,\n      \"ransomware_use\": true,\n      \"internet_facing\": true,\n      \"importance\": 3,\n      \"date_added\": \"2021-12-10\",\n      \"required_action\": \"For all affected software assets for which updates exist, the only acceptable remediation actions are: 1) Apply updates; OR 2) remove affected assets from agency networks. Temporary mitigations using one of the measures provided at https://www.cisa.gov/uscert/ed-22-02-apache-log4j-recommended-mitigation-measures are only acceptable until updates are available.\"\n    },\n    {\n      \"cve_id\": \"CVE-2021-45046\",\n      \"name\": \"Apache Log4j2 Deserialization of Untrusted Data Vulnerability\",\n      \"vendor\": \"Apache\",\n      \"product\": \"Log4j2\",\n      \"version\": \"2.17.1\",\n      \"asset_id\": \"6ae0190555f5ce48a4c7d8d5\",\n      \"version_status\": \"unaffected\",\n      \"priority\": 17,\n      \"fixed\": false,\n      \"overdue\": false,\n      \"days_open\": 0,\n      \"cvss\": 9,\n      \"ransomware_use\": true,\n      \"internet_facing\": true,\n      \"importance\": 3,\n      \"date_added\": \"2023-05-01\",\n      \"required_action\": \"Apply updates per vendor instructions.\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Hide the unaffected rows",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"No rows left, 2.17.1 is unaffected by both\", function () {",
+                  "    pm.expect(pm.response.json().total).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/me/exposure?version_status=affected,unknown",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "exposure"
+              ],
+              "query": [
+                {
+                  "key": "version_status",
+                  "value": "affected,unknown"
+                }
+              ]
+            },
+            "description": "`version_status` keeps only the rows with the statuses listed. With\nthe asset on 2.17.1 both rows are unaffected, so none are left.\n\n**200** · **400** · **401**"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/users/me/exposure?version_status=affected,unknown",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me",
+                    "exposure"
+                  ],
+                  "query": [
+                    {
+                      "key": "version_status",
+                      "value": "affected,unknown"
+                    }
+                  ]
+                },
+                "description": "`version_status` keeps only the rows with the statuses listed. With\nthe asset on 2.17.1 both rows are unaffected, so none are left.\n\n**200** · **400** · **401**"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"page\": 1,\n  \"page_size\": 10,\n  \"pages\": 0,\n  \"total\": 0,\n  \"results\": []\n}"
+            }
+          ]
+        },
+        {
+          "name": "Exposure with a bad version status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error says: version_status must be one of: affected, unaffected, unknown\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"version_status must be one of: affected, unaffected, unknown\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/me/exposure?version_status=maybe",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "exposure"
+              ],
+              "query": [
+                {
+                  "key": "version_status",
+                  "value": "maybe"
+                }
+              ]
+            },
+            "description": "`version_status` must be affected, unaffected or unknown."
+          },
+          "response": [
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/users/me/exposure?version_status=maybe",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me",
+                    "exposure"
+                  ],
+                  "query": [
+                    {
+                      "key": "version_status",
+                      "value": "maybe"
+                    }
+                  ]
+                },
+                "description": "`version_status` must be affected, unaffected or unknown."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"version_status must be one of: affected, unaffected, unknown\"\n}"
             }
           ]
         },
