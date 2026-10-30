@@ -95,6 +95,8 @@ def create_indexes(db):
         db.failed_logins.create_index("username")
         db.refresh_tokens.create_index("expires_at", expireAfterSeconds=0)
         db.refresh_tokens.create_index("token_hash", unique=True)
+        # a user alerts, newest first
+        db.alerts.create_index([("user_id", 1), ("created_at", -1)])
     except PyMongoError as e:
         raise ImportFailed(f"Could not create the indexes: {e}") from e
 

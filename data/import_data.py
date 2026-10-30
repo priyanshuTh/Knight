@@ -10,6 +10,7 @@ from pymongo.errors import BulkWriteError, PyMongoError
 from common import (COLLECTION, IMPORTS_COLLECTION, KEV_FILE, ImportFailed,
                     create_indexes, kev_fingerprint, load_kev_file,
                     open_database, run_script, warn)
+from alerts import create_alerts, remove_alerts
 from cve_records import empty_detail
 from documents import build_documents, load_epss
 # accounts made by generate_users.py, their notes do not keep an old CVE
@@ -39,16 +40,17 @@ def plan_writes(documents, existing, previous_ids):
     Only CVEs from the last import (previous_ids) can be deleted, so ones
     an admin added through the API are kept, and so are ones with notes
     from real users
-    Returns (writes, added, updated, removed, kept)
+    Returns (writes, added, updated, removed, kept): added are the new
+    documents, removed and kept are CVE IDs
     """
-    writes, added, updated, kept, edits = [], 0, 0, [], []
+    writes, added, updated, kept, edits = [], [], 0, [], []
     for document in documents:
         old = existing.get(document["cve_id"])
         if old is None:
             # a new CVE with no saved record or score starts with empty details
             writes.append(InsertOne({**empty_detail(), "epss": None,
                                      **document}))
-            added += 1
+            added.append(document)
             continue
         for field in ("affected", "references"):
             if field in document and (without_ids(old.get(field, []))
@@ -83,7 +85,7 @@ def plan_writes(documents, existing, previous_ids):
             removed.append(cve_id)
     if removed:
         writes.append(DeleteMany({"cve_id": {"$in": removed}}))
-    return writes, added, updated, len(removed), kept
+    return writes, added, updated, removed, kept
 
 
 def save_documents(db, documents):
@@ -143,12 +145,19 @@ def main():
                            "database left unchanged")
 
     with open_database() as db:
+        # the first import fills an empty database, so it alerts nobody
+        first_import = db[IMPORTS_COLLECTION].find_one({"_id": "kev"}) is None
         added, updated, removed, kept = save_documents(db, documents)
         save_import_info(db, version, entries, documents, kept)
+        alerted = 0 if first_import else create_alerts(db, added)
+        remove_alerts(db, removed)
 
-    print(f"Saved {len(documents)} vulnerabilities ({added} added, "
-          f"{updated} updated, {removed} removed"
+    print(f"Saved {len(documents)} vulnerabilities ({len(added)} added, "
+          f"{updated} updated, {len(removed)} removed"
           + (f", {skipped} skipped" if skipped else "") + ")")
+    if alerted:
+        print(f"Made {alerted} alert{'s' if alerted > 1 else ''} for users "
+              "who run the software of a new vulnerability")
     scored = sum(1 for document in documents if document.get("cvss"))
     print(f"{scored} of them have a CVSS score")
     no_record = sum(1 for document in documents if "cvss" not in document)

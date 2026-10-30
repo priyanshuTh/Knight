@@ -37,7 +37,8 @@ Knight lets a user record the software their organisation runs and get back a pr
 - **"Am I affected?"** Each user keeps a list of the software they run. One aggregation pipeline joins those assets to the catalogue and returns every matching vulnerability with a priority score, whether the asset's version is inside the affected version ranges of the CVE record, whether it has been fixed, how many days it has been open and whether it is overdue.
 - **Reports.** Five reports summarise the whole catalogue: the top vendors, the most common weaknesses, a yearly timeline, the severity breakdown and an overall summary.
 - **Validation and errors.** Every query parameter and form field is checked for type and range, unknown names are refused, and every error, including the database being unavailable, comes back as JSON with a suitable HTTP status code.
-- **Automated tests.** A Postman collection of 87 requests runs 379 tests across all 35 endpoints.
+- **Alerts and a daily update.** `daily_update.py` loads CISA new catalogue, or else refreshes the EPSS scores, and is meant to run once a day. When an import adds a vulnerability, every user whose software it matches gets an alert to read through the API.
+- **Automated tests.** A Postman collection of 91 requests runs 396 tests across all 38 endpoints.
 
 ## 3. Data Sources
 
@@ -141,6 +142,7 @@ I did not store CISA's data exactly as it arrives. Each change below was made to
 | `blacklist`       | one logged-out `token` and the time it `expires_at`                                                                                                                                                                                                                                                                                                                                        |
 | `refresh_tokens`  | one login session: the `user_id`, a SHA-256 `token_hash` of its current refresh token and the time it `expires_at` (Section 10.12)                                                                                                                                                                                                                                                         |
 | `failed_logins`   | one wrong password: the `username` that was tried and the time it `expires_at`, 15 minutes later (Section 10.12)                                                                                                                                                                                                                                                                           |
+| `alerts`          | one alert that a newly imported vulnerability matches a user's software: the `cve_id` and `name`, the asset's `vendor`, `product` and `asset_id`, the `user_id` and `created_at` (Section 10.13)                                                                                                                                                                                           |
 | `imports`         | a single document (`_id: "kev"`) recording the catalogue `version` the database holds, a SHA-256 `fingerprint` of its contents, the `count`, the `cve_ids` it loaded and `imported_at` (Sections 10.1 and 10.2)                                                                                                                                                                            |
 
 ### 3.3 Indexes
@@ -159,6 +161,7 @@ I did not store CISA's data exactly as it arrives. Each change below was made to
 |                   | `expires_at` (TTL)                       | MongoDB deletes each session once it has expired                   |
 | `failed_logins`   | `username`                               | counting a username's recent failed logins                         |
 |                   | `expires_at` (TTL)                       | MongoDB deletes each failure after 15 minutes                      |
+| `alerts`          | `user_id` and `created_at` (descending)  | listing a user's alerts, newest first                              |
 
 All of them are made by one function, `create_indexes()` in `data/common.py`. The import calls it before it writes anything, `seed_users.py` calls it after rebuilding the accounts, and `create_indexes.py` calls it after the data has been loaded with `mongoimport`. MongoDB skips any index that already exists.
 
@@ -284,13 +287,14 @@ The first command builds the image and starts both containers. The other two loa
 
 The `k8s/` folder describes the same setup for Kubernetes, tested with the cluster built into Docker Desktop (Settings, Kubernetes, Enable). Everything goes into a `knight` namespace:
 
-| File                | What it creates                                                                                                           |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `00-namespace.yaml` | the `knight` namespace                                                                                                    |
-| `10-config.yaml`    | a ConfigMap with the settings that are not secret                                                                         |
-| `20-mongo.yaml`     | MongoDB as a StatefulSet with 1 GB of storage and at most 1 CPU core, and its Service                                     |
-| `30-knight.yaml`    | the API as a Deployment of two copies, each limited to 1 CPU core and 256 MB, and a LoadBalancer Service in front of them |
-| `40-setup-job.yaml` | a Job that loads the catalogue and the test accounts once                                                                 |
+| File                   | What it creates                                                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `00-namespace.yaml`    | the `knight` namespace                                                                                                    |
+| `10-config.yaml`       | a ConfigMap with the settings that are not secret                                                                         |
+| `20-mongo.yaml`        | MongoDB as a StatefulSet with 1 GB of storage and at most 1 CPU core, and its Service                                     |
+| `30-knight.yaml`       | the API as a Deployment of two copies, each limited to 1 CPU core and 256 MB, and a LoadBalancer Service in front of them |
+| `40-setup-job.yaml`    | a Job that loads the catalogue and the test accounts once                                                                 |
+| `50-daily-update.yaml` | a CronJob that runs the daily update at 06:00 UTC (Section 5.3)                                                           |
 
 `SECRET_KEY` is kept in a Kubernetes Secret, made with a command so that it is never written into a file. From the `knight` folder:
 
@@ -305,11 +309,26 @@ kubectl get service knight -n knight
 
 The setup Job usually restarts once or twice while MongoDB is still starting, then shows `Completed`. The `knight` Service is a LoadBalancer, which Docker Desktop publishes on the computer itself: once `kubectl get service` shows `localhost` as its external IP, the cluster's Knight answers at `http://127.0.0.1:5001` with nothing more to run. Port 5001 then stays taken for as long as Knight runs in the cluster, so before running Knight with `python app.py` or Docker Compose, stop the cluster's copies with `kubectl scale deployment/knight --replicas=0 -n knight` (and `--replicas=2` to bring them back). On a cluster without LoadBalancer support, `kubectl port-forward service/knight 5001:5001 -n knight` does the same job for as long as it runs, but it is a debugging tunnel and is not suitable for load tests. Each copy of Knight has two health checks: Kubernetes restarts a copy that stops answering at `/`, and only sends requests to copies whose `vulnerabilities` endpoint works, which needs MongoDB. A copy being replaced, for example in an update, keeps answering for 5 seconds while requests move to the new copies, so a rolling update loses no requests: in a test, 0 of 8,163 requests failed during a restart, against 71 of 4,452 without the pause. Because Knight keeps no state of its own (logins are tokens, and logouts are stored in MongoDB), either copy can answer any request. `kubectl get pods -n knight` shows what is running, and `kubectl delete namespace knight` removes all of it.
 
+### 5.3 Running the daily update
+
+CISA adds entries to its catalogue several times a week, and FIRST updates EPSS every day, so `data/daily_update.py` is meant to run once a day. It runs `update_kev.py`, which loads CISA new catalogue if there is one, together with the new CVE records and the EPSS scores; if there is nothing new, it downloads fresh EPSS scores and imports them instead. Either way, a vulnerability that the import adds for the first time gives an alert to every user whose software it matches (Section 10.13). It exits with code 1 if something fails, so a scheduler can report the failure.
+
+The schedule lives outside Knight, in the operating system or in Kubernetes. A timer inside the API would run once in every gunicorn worker, and not at all while the API was stopped.
+
+| Where Knight runs | How to run the update every day at 06:00                                                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows           | `schtasks /Create /TN "Knight daily update" /SC DAILY /ST 06:00 /TR "C:\path\to\knight\venv\Scripts\python.exe C:\path\to\knight\data\daily_update.py"` |
+| Linux or macOS    | the cron line `0 6 * * * cd /path/to/knight && venv/bin/python data/daily_update.py >> daily_update.log 2>&1`                                           |
+| Docker Compose    | the same, with the command `docker compose run --rm knight python data/daily_update.py`                                                                 |
+| Kubernetes        | nothing more: `kubectl apply -f k8s/` creates the `knight-daily-update` CronJob from `k8s/50-daily-update.yaml`                                         |
+
+To run it at once instead: `python data/daily_update.py`, or `kubectl create job --from=cronjob/knight-daily-update knight-update-now -n knight` on Kubernetes. Each Kubernetes run starts from the files built into the image, so it downloads any CVE records that are newer than the image; rebuilding the image now and then keeps those downloads small.
+
 ## 6. Testing
 
 The Postman collection needs the API running and the test accounts loaded, because it logs in as `admin`. Import `postman/Knight.postman_collection.json` and `postman/Knight.postman_environment.json` into Postman, choose the Knight environment (its `base_url` is `http://127.0.0.1:5001/api/v1`), and run the collection in the Collection Runner. **`postman/TESTING.md`** is a guide for testers: it lists every request with the keys and values it sends, the status code it expects and what its tests check.
 
-The 87 requests are grouped into six folders (Auth, Vulnerabilities, Notes, Assets, exposure, Stats, and Admin), use all 35 endpoints and run 379 tests. Each request has its own tests on the status code and, for most, the content of the reply, and a collection-level script adds three checks to every request: that it answers in under a second, that it sends JSON (except for a 204), and that every error has the `{"error": ...}` shape. The run registers a new user with a unique name (`tester` followed by a timestamp), adds and removes its own test vulnerability and notes, and deletes the new user at the end, so it can be run again and again without changing the catalogue or the test accounts.
+The 91 requests are grouped into six folders (Auth, Vulnerabilities, Notes, Assets, exposure, Stats, and Admin), use all 38 endpoints and run 396 tests. Each request has its own tests on the status code and, for most, the content of the reply, and a collection-level script adds three checks to every request: that it answers in under a second, that it sends JSON (except for a 204), and that every error has the `{"error": ...}` shape. The run registers a new user with a unique name (`tester` followed by a timestamp), adds and removes its own test vulnerability and notes, and deletes the new user at the end, so it can be run again and again without changing the catalogue or the test accounts.
 
 **Load testing.** `postman/Knight_load_test.postman_collection.json` holds seven read-only requests (the list, a filter, a keyword search, one vulnerability, its references and two reports) for a Postman performance test, with a check that every reply is `200` JSON. It deliberately leaves out logins, which are slow on purpose because bcrypt is built to resist password guessing, and anything that writes to the database. In Postman, open the collection's Run, choose Performance, set a fixed load of 5 to 10 virtual users for a minute or two with the Knight environment, and run it. Error % (requests with no reply at all) and Failure % (replies that failed the check) should both be 0.
 
@@ -357,6 +376,9 @@ Every address starts with `http://127.0.0.1:5001/api/v1/`. Request bodies are fo
 | GET    | `users/me/fixed`                           | List what I have fixed                                                                  | Logged in              | 200, 401                |
 | PUT    | `users/me/fixed/<cve_id>`                  | Mark a vulnerability as fixed                                                           | Logged in              | 201, 200, 400, 401, 404 |
 | DELETE | `users/me/fixed/<cve_id>`                  | Take it off my fixed list                                                               | Logged in              | 204, 400, 401, 404      |
+| GET    | `users/me/alerts`                          | List my alerts: new vulnerabilities in my software, newest first                        | Logged in              | 200, 400, 401           |
+| DELETE | `users/me/alerts/<alert_id>`               | Dismiss one of my alerts                                                                | Logged in              | 204, 400, 401, 404      |
+| DELETE | `users/me/alerts`                          | Clear all my alerts                                                                     | Logged in              | 204, 401                |
 | GET    | `stats/vendors`                            | The vendors with the most vulnerabilities                                               | Anyone                 | 200, 400                |
 | GET    | `stats/cwes`                               | The most common weaknesses (CWEs)                                                       | Anyone                 | 200, 400                |
 | GET    | `stats/timeline`                           | How many were added each year, and how many are used by ransomware                      | Anyone                 | 200, 400                |
@@ -392,6 +414,7 @@ A few rules sit behind these codes. Only a note's author or an administrator can
 |                                                     | `version_status`                 | `affected`, `unaffected` or `unknown`, separated by commas                 |
 | `stats/vendors`, `stats/cwes`                       | `top`                            | how many rows to return, from 1 to 100; the default is 10                  |
 | `users`                                             | `page`, `page_size`              | as above                                                                   |
+| `users/me/alerts`                                   | `page`, `page_size`              | as above                                                                   |
 | `stats/timeline`, `stats/severity`, `stats/summary` | none                             |                                                                            |
 
 The parameters can be combined, for example `vulnerabilities?vendor=Microsoft&severity=critical&ransomware=true&sort=cvss`. A keyword search adds a `score` to each result, and without a `sort` the best matches come first. On all of these endpoints an unknown parameter is refused with a message that lists the allowed ones, so a typing mistake such as `vendr` cannot go unnoticed.
@@ -477,6 +500,7 @@ knight/
 │   ├── assets/             each user's software
 │   ├── exposure/           the "Am I affected?" report
 │   ├── fixed/              each user's fixed list
+│   ├── alerts/             each user's alerts about new vulnerabilities
 │   ├── stats/              the five catalogue reports
 │   └── users/              account management for administrators
 ├── data/
@@ -490,12 +514,14 @@ knight/
 │   │                       from a saved CVE record
 │   ├── common.py           the helpers every data script shares
 │   ├── update_kev.py       checks for a new catalogue, then downloads and imports it
+│   ├── daily_update.py     the daily job: update_kev.py, or else fetch_epss.py
+│   ├── alerts.py           makes the alerts when an import adds a vulnerability
 │   ├── seed_users.py       adds the five test accounts
 │   ├── generate_users.py   adds dummy users with random software, fixes and notes
 │   ├── create_indexes.py   makes the indexes after mongoimport
 │   └── cve/                the saved CVE records, kept in Git so nothing needs downloading
 ├── postman/            the test collections, their environment and TESTING.md
-├── k8s/                the Kubernetes manifests (Section 5.2)
+├── k8s/                the Kubernetes manifests (Sections 5.2 and 5.3)
 ├── Dockerfile          how the Docker image is built (Section 5.1)
 ├── .dockerignore       what stays out of the image, such as .env
 ├── docker-compose.yml  Knight and MongoDB in containers together
@@ -504,7 +530,7 @@ knight/
 └── requirements.txt    the libraries and their exact versions
 ```
 
-Each blueprint lives in its own folder, as `blueprints/<name>/<name>.py`, and all eight are registered in `app.py` under the prefix `/api/v1`.
+Each blueprint lives in its own folder, as `blueprints/<name>/<name>.py`, and all nine are registered in `app.py` under the prefix `/api/v1`.
 
 ## 10. Design Decisions
 
@@ -534,11 +560,13 @@ The full reasoning behind each decision, with the alternatives considered, is in
 
 **10.12 Login limits and refresh tokens.** bcrypt makes each guess slow, but nothing stopped a script from trying password after password. Each wrong password is now saved in `failed_logins` with an `expires_at` 15 minutes ahead, and once a username has 5 that have not expired, logging in as it returns 429 with a `Retry-After` header, even with the right password, until the oldest one expires. The count is per username rather than per address, because behind Docker or Kubernetes many users can arrive from one address; the cost is that someone who knows a username can lock its owner out for 15 minutes. Unknown usernames are counted in the same way, so a lockout does not reveal which accounts exist. Refresh tokens let a user stay logged in without making the 30-minute token last longer. Each one is a random string of 256 bits, stored only as a SHA-256 hash, and it works once: `find_one_and_update` swaps it for a new one in a single step, so two requests cannot both use it, and a stolen copy is useless once the owner has refreshed. A session lasts 7 days from its last refresh. The access token carries the session's ID (`sid`), so logging out ends the refresh token as well, and deleting a user ends all of theirs.
 
+**10.13 Alerts made by the import.** Only the import knows when a vulnerability is new to Knight, so it makes the alerts: for each vulnerability it inserts, it finds the users with an asset of the same vendor and product, ignoring capitals as the exposure report does, and saves one alert for each. The first import into an empty database makes none, or every user would receive 1,760. Alerts have a collection of their own rather than living inside the user, as notes and fixes do, because they keep arriving and are read on their own, a page at a time. They are deleted once they no longer make sense: when the user dismisses them, deletes that asset or is deleted, and when the vulnerability leaves the catalogue. An alert only says that the software matches; whether the user's version is affected is in the exposure report, which works it out fresh every time. Users read their alerts through `users/me/alerts` rather than by email, so Knight needs no mail server and the whole feature can be tested with Postman.
+
 ## 11. Limitations
 
 - **Many versions cannot be checked.** 1,007 of the 1,760 saved CVE records give no version ranges Knight can read, for example only `n/a` or a sentence such as "Windows 7 SP1; Windows 8.1", so every version of that software is `unknown`. Versions are compared as numbers and words, which suits most products, but vendors with their own schemes, such as Juniper's `18.4R1-S7`, may be ordered wrongly. A CVE record that lists several products is matched by name, so a range for another product can still be counted, which errs towards `affected`.
 - **Keyword search matches whole words.** `q=log4j` finds nothing, while `q=log4j2` finds two entries.
-- **The data is a snapshot.** CISA adds entries several times a week and FIRST updates EPSS every day, so in a real deployment `update_kev.py` and `fetch_epss.py` would need to run on a schedule, for example once a day.
+- **Alerts stay inside the API.** Users only see an alert when they ask for their alerts, as Knight sends no email, and an alert is made for a matching product even when the user's version turns out not to be affected.
 - **CVSS v3 and v4.0 scores are mixed.** 81 vulnerabilities are scored under CVSS v4.0 and the rest under v3, and the two versions do not always give the same number for the same flaw, so their priorities are not perfectly comparable.
 - **Edited fields stop following CISA.** Once an administrator has changed a field, CISA's later corrections to it are ignored until an administrator unmarks it, and Knight does not record who made an edit or when.
 - **A lockout can be used against a user.** Anyone who knows a username can lock its owner out for 15 minutes by sending wrong passwords.
@@ -548,7 +576,7 @@ The full reasoning behind each decision, with the alternatives considered, is in
 ## 12. Future Work
 
 1. Matching software against CPE names as well as version ranges. Only 221 of the 1,760 saved CVE records contain a CPE name today, and their vendor and product names (`apache:log4j`) differ from CISA's (`Apache`, `Log4j2`), so this would need a mapping between the two.
-2. Running `update_kev.py` and `fetch_epss.py` on a schedule, and telling users when a new vulnerability affects their software.
+2. Sending alerts by email as well, to the address each user registered with.
 3. A front end built on the API.
 
 ## 13. Use of Generative AI

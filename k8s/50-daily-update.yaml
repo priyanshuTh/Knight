@@ -1,0 +1,31 @@
+# Runs data/daily_update.py every day at 06:00 UTC: CISA's new catalogue
+# if there is one, otherwise fresh EPSS scores, then alerts for new entries
+# To run it now: kubectl create job --from=cronjob/knight-daily-update knight-update-now -n knight
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: knight-daily-update
+  namespace: knight
+spec:
+  schedule: "0 6 * * *"
+  timeZone: "Etc/UTC"
+  concurrencyPolicy: Forbid  # never two updates at once
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+          containers:
+            - name: update
+              image: knight:1.0
+              imagePullPolicy: IfNotPresent
+              command: ["python", "data/daily_update.py"]
+              envFrom:
+                - configMapRef:
+                    name: knight-config

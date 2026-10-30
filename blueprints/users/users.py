@@ -71,4 +71,5 @@ def delete_user(user_id):
     if result.deleted_count == 0:
         abort(404, f"there is no user {user_id}")
     db.refresh_tokens.delete_many({"user_id": user_id})  # they can't refresh
+    db.alerts.delete_many({"user_id": user_id})
     return make_response("", 204)

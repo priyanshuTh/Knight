@@ -4410,7 +4410,7 @@
     },
     {
       "name": "Assets and exposure",
-      "description": "Each user's own software (their assets), the vulnerabilities they have\nfixed, and the exposure report: which actively exploited vulnerabilities\naffect their software, highest priority first. Every request here needs a\nlogin, and `me` in the address means the logged-in user, so nobody can\nreach anyone else's data.",
+      "description": "Each user's own software (their assets), the vulnerabilities they have\nfixed, and the exposure report: which actively exploited vulnerabilities\naffect their software, highest priority first. Every request here needs a\nlogin, and `me` in the address means the logged-in user, so nobody can\nreach anyone else's data.\nAlerts tell a user when an import adds a vulnerability that matches\ntheir software.",
       "item": [
         {
           "name": "List my assets, none yet",
@@ -6070,6 +6070,341 @@
                   ]
                 },
                 "description": "Takes a vulnerability off your fixed list, for example if the fix did\nnot work.\n\n**204** · **400** not a CVE ID · **401** · **404** not on your list"
+              },
+              "status": "No Content",
+              "code": 204,
+              "_postman_previewlanguage": "text",
+              "header": [],
+              "cookie": [],
+              "body": ""
+            }
+          ]
+        },
+        {
+          "name": "My alerts, none yet",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Comes in pages, with no alerts for a new user\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.keys(\"page\", \"page_size\", \"pages\", \"total\", \"results\");",
+                  "    pm.expect(body.total).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/me/alerts",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "alerts"
+              ]
+            },
+            "description": "When an import adds a vulnerability that was not in the catalogue\nbefore, every user whose software it matches gets an alert. This lists\nmine, newest first, in pages. A new user has none, as only an import\nmakes them.\n\nQuery parameters, all optional: `page` and `page_size`.\n\n**200** · **400** an unknown parameter or a bad value · **401**"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/users/me/alerts",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me",
+                    "alerts"
+                  ]
+                },
+                "description": "When an import adds a vulnerability that was not in the catalogue\nbefore, every user whose software it matches gets an alert. This lists\nmine, newest first, in pages. A new user has none, as only an import\nmakes them.\n\nQuery parameters, all optional: `page` and `page_size`.\n\n**200** · **400** an unknown parameter or a bad value · **401**"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"page\": 1,\n  \"page_size\": 10,\n  \"pages\": 0,\n  \"total\": 0,\n  \"results\": []\n}"
+            }
+          ]
+        },
+        {
+          "name": "Dismiss an alert that is not there",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404 Not Found\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test(\"Error says: you have no alert\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"you have no alert\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/me/alerts/000000000000000000000000",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "alerts",
+                "000000000000000000000000"
+              ]
+            },
+            "description": "Dismissing deletes one of my alerts. An ID I have no alert with,\nincluding someone else's, gives **404 Not Found**.\n\n**204** dismissed · **400** a bad ID · **401** · **404**"
+          },
+          "response": [
+            {
+              "name": "404 Not Found",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/users/me/alerts/000000000000000000000000",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me",
+                    "alerts",
+                    "000000000000000000000000"
+                  ]
+                },
+                "description": "Dismissing deletes one of my alerts. An ID I have no alert with,\nincluding someone else's, gives **404 Not Found**.\n\n**204** dismissed · **400** a bad ID · **401** · **404**"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"you have no alert 000000000000000000000000\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Dismiss an alert with a bad ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error says: an alert ID is 24 characters long\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"an alert ID is 24 characters long\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/me/alerts/not-an-id",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "alerts",
+                "not-an-id"
+              ]
+            },
+            "description": "An alert ID is a MongoDB ObjectId, so `not-an-id` gives **400 Bad Request**."
+          },
+          "response": [
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/users/me/alerts/not-an-id",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me",
+                    "alerts",
+                    "not-an-id"
+                  ]
+                },
+                "description": "An alert ID is a MongoDB ObjectId, so `not-an-id` gives **400 Bad Request**."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"an alert ID is 24 characters long, using 0-9 and a-f\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Clear my alerts",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 204 No Content\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});",
+                  "pm.test(\"Sends no body\", function () {",
+                  "    pm.expect(pm.response.text()).to.eql(\"\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/me/alerts",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "alerts"
+              ]
+            },
+            "description": "Deletes all my alerts at once.\n\n**204** cleared, even if there were none · **401**"
+          },
+          "response": [
+            {
+              "name": "204 No Content",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/users/me/alerts",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me",
+                    "alerts"
+                  ]
+                },
+                "description": "Deletes all my alerts at once.\n\n**204** cleared, even if there were none · **401**"
               },
               "status": "No Content",
               "code": 204,

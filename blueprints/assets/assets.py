@@ -146,4 +146,6 @@ def delete_asset(asset_id):
                               {"$pull": {"assets": {"_id": asset_id}}})
     if result.matched_count == 0:
         abort(404, f"you have no asset {asset_id}")
+    # its alerts are about software I no longer run
+    db.alerts.delete_many({"user_id": g.user["_id"], "asset_id": asset_id})
     return make_response("", 204)

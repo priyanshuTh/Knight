@@ -55,9 +55,11 @@ def read_count(args):
 
 
 def remove_dummy_data(db):
-    """Delete the dummy users and their notes, return how many users"""
+    """Delete the dummy users, their notes and alerts, return how many users"""
     db.vulnerabilities.update_many({"notes.username": DUMMY},
                                    {"$pull": {"notes": {"username": DUMMY}}})
+    ids = db.users.distinct("_id", {"username": DUMMY})
+    db.alerts.delete_many({"user_id": {"$in": ids}})
     return db.users.delete_many({"username": DUMMY}).deleted_count
 
 

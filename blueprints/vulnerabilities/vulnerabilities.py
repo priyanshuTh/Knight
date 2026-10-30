@@ -251,6 +251,7 @@ def delete_vulnerability(cve_id):
     result = vulnerabilities.delete_one({"cve_id": cve_id})
     if result.deleted_count == 0:
         not_in_catalogue(cve_id)
+    db.alerts.delete_many({"cve_id": cve_id})
     return make_response("", 204)
 
 
