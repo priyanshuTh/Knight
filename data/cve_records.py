@@ -1,13 +1,13 @@
 """
 Read the details Knight uses from a saved CVE record: the CVSS score,
-the affected products and version ranges, and the reference links
+the affected products and version ranges, the CPE names and the
+reference links
 """
 import json
 import os
 from bson import ObjectId
-
-# common first, it puts the knight folder on the path for versions.py
 from common import CVE_DIR, date_parser, warn
+from cpe import cpe_name
 from versions import major_version, up_to, version_key
 
 # CVSS v3 first, so the scores already used stay the same, then v4.0,
@@ -174,6 +174,20 @@ def find_version_check(record, product):
             "majors": sorted(majors - {None})}
 
 
+def find_cpes(record):
+    """The vendor:product of every CPE name in the record, from the CNA
+    and the ADPs such as CISA, sorted and without repeats
+    """
+    names = set()
+    containers = [record["containers"]["cna"]]
+    containers += record["containers"].get("adp", [])
+    for container in containers:
+        for item in container.get("affected", []):
+            for cpe in item.get("cpes") or []:
+                names.add(cpe_name(cpe))
+    return sorted(names - {None})
+
+
 def find_references(record):
     """Reference links, each with an _id"""
     references = []
@@ -189,12 +203,12 @@ def find_references(record):
 def empty_detail():
     """CVE details for a vulnerability with no usable record"""
     return {"cvss": None, "affected": [], "references": [],
-            "date_published": None, "version_check": None}
+            "date_published": None, "version_check": None, "cpes": []}
 
 
 def add_cve_detail(document):
-    """Add CVSS, affected, references, date_published and version_check
-    from the saved CVE record. With no saved record the keys are left out,
+    """Add CVSS, affected, references, date_published, version_check and
+    cpes from the saved CVE record. With no saved record the keys are left out,
     so an import keeps the details the database already has instead of
     emptying them
     """
@@ -209,6 +223,7 @@ def add_cve_detail(document):
             "references": find_references(record),
             "date_published": date_parser(published),
             "version_check": find_version_check(record, document["product"]),
+            "cpes": find_cpes(record),
         }
     except (KeyError, TypeError, AttributeError) as e:
         warn(f"Unexpected layout in {document['cve_id']}.json ({e!r}), "

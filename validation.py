@@ -7,10 +7,10 @@ Used by all the blueprints
 import math
 import re
 from datetime import datetime
-
 import bcrypt
 from bson import ObjectId
 from flask import abort
+from cpe import parse_cpe
 
 BCRYPT_LIMIT = 72  # bcrypt only uses the first 72 bytes of a password
 SHORTEST_PASSWORD = 16
@@ -21,6 +21,7 @@ USERNAME_PATTERN = re.compile(r"[a-z0-9_]{3,30}")
 # kept for generate_users.py, so nobody can register one
 DUMMY_USERNAME = re.compile(r"dummy_user\d+")
 EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+CPE_EXAMPLE = "cpe:2.3:a:apache:log4j:2.14.1:*:*:*:*:*:*:*"
 
 
 def check_names(names, allowed, kind):
@@ -83,6 +84,14 @@ def to_text(name, text, longest):
     if "\x00" in text:  # null byte breaks $regex
         abort(400, f"{name} cannot contain a null character")
     return text
+
+
+def to_cpe(name, text):
+    """A CPE name in lower case, a full one or just vendor:product"""
+    cpe = to_text(name, text, 300).lower()
+    if parse_cpe(cpe) is None:
+        abort(400, f"{name} must look like {CPE_EXAMPLE} or apache:log4j")
+    return cpe
 
 
 def to_list(name, text):

@@ -5,11 +5,12 @@ from datetime import datetime
 from flask import Blueprint, abort, jsonify, make_response, request, url_for
 from pymongo.errors import DuplicateKeyError
 
+from cpe import cpe_name
 from decorators import admin_required, jwt_required
 from globals import db
 from validation import (check_cve_id, check_names, page_reply, read_page,
-                        to_bool, to_choice, to_cwes, to_date, to_list,
-                        to_score, to_severities, to_text)
+                        to_bool, to_choice, to_cpe, to_cwes, to_date,
+                        to_list, to_score, to_severities, to_text)
 
 vulnerabilities_bp = Blueprint("vulnerabilities_bp", __name__)
 vulnerabilities = db.vulnerabilities
@@ -17,10 +18,11 @@ vulnerabilities = db.vulnerabilities
 # version keys are only for the exposure report
 HIDDEN = {"version_check": 0}
 # big arrays are left out of the list GET one returns everything
-LEAVE_OUT = {"affected": 0, "references": 0, "notes": 0, **HIDDEN}
+LEAVE_OUT = {"affected": 0, "references": 0, "notes": 0, "cpes": 0,
+             **HIDDEN}
 PARAMETERS = ["page", "page_size", "vendor", "product", "ransomware",
               "severity", "cwe", "min_cvss", "max_cvss", "from", "to", "q",
-              "sort", "order", "forensic"]
+              "sort", "order", "forensic", "cpe"]
 SORTS = {"date_added": "date_added", "date_published": "date_published",
          "cvss": "cvss.base_score", "vendor": "vendor", "cve_id": "cve_id"}
 
@@ -66,6 +68,9 @@ def build_filter(args):
         query["cvss.severity"] = {"$in": to_severities(args["severity"])}
     if "cwe" in args:
         query["cwes"] = {"$in": to_cwes("cwe", args["cwe"])}
+    if "cpe" in args:
+        # records that list this vendor:product, whatever CISA calls it
+        query["cpes"] = cpe_name(to_cpe("cpe", args["cpe"]))
     scores = between(args, "min_cvss", "max_cvss", to_score)
     if scores:
         query["cvss.base_score"] = scores
@@ -200,6 +205,7 @@ def add_vulnerability():
         "references": [],
         "date_published": None,
         "epss": None,
+        "cpes": [],
     }
     try:
         vulnerabilities.insert_one(document)

@@ -1399,6 +1399,170 @@
           ]
         },
         {
+          "name": "Filter by CPE name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Finds it under more than one of CISA's product names\", function () {",
+                  "    const products = pm.response.json().results.map(r => r.product);",
+                  "    pm.expect(new Set(products).size).to.be.above(1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/vulnerabilities?cpe=cisco:adaptive_security_appliance_software",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "vulnerabilities"
+              ],
+              "query": [
+                {
+                  "key": "cpe",
+                  "value": "cisco:adaptive_security_appliance_software"
+                }
+              ]
+            },
+            "description": "`cpe` finds the vulnerabilities whose CVE record lists a CPE name,\ngiven in full or as just `vendor:product`. CISA names the Cisco ASA two\nways, but both records list the same CPE name.\n\n**200** · **400** not a CPE name"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/vulnerabilities?cpe=cisco:adaptive_security_appliance_software",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "vulnerabilities"
+                  ],
+                  "query": [
+                    {
+                      "key": "cpe",
+                      "value": "cisco:adaptive_security_appliance_software"
+                    }
+                  ]
+                },
+                "description": "`cpe` finds the vulnerabilities whose CVE record lists a CPE name,\ngiven in full or as just `vendor:product`. CISA names the Cisco ASA two\nways, but both records list the same CPE name.\n\n**200** · **400** not a CPE name"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"page\": 1,\n  \"page_size\": 10,\n  \"pages\": 1,\n  \"total\": 3,\n  \"results\": [\n    \"...\"\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Filter by a bad CPE name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error says: cpe must look like\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"cpe must look like cpe:2.3:a:apache:log4j:2.14.1:*:*:*:*:*:*:* or apache:log4j\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/vulnerabilities?cpe=cisco",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "vulnerabilities"
+              ],
+              "query": [
+                {
+                  "key": "cpe",
+                  "value": "cisco"
+                }
+              ]
+            },
+            "description": "`cisco` alone is not a CPE name, so it gives **400 Bad Request**."
+          },
+          "response": [
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/vulnerabilities?cpe=cisco",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "vulnerabilities"
+                  ],
+                  "query": [
+                    {
+                      "key": "cpe",
+                      "value": "cisco"
+                    }
+                  ]
+                },
+                "description": "`cisco` alone is not a CPE name, so it gives **400 Bad Request**."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"cpe must look like cpe:2.3:a:apache:log4j:2.14.1:*:*:*:*:*:*:* or apache:log4j\"\n}"
+            }
+          ]
+        },
+        {
           "name": "Search the text",
           "event": [
             {
@@ -6578,6 +6742,524 @@
               ],
               "cookie": [],
               "body": "{\n  \"error\": \"you have no asset 6ae0190555f5ce48a4c7d8d5\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Add an asset with a CPE name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201 Created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"It has known vulnerabilities\", function () {",
+                  "    pm.expect(pm.response.json().known_vulnerabilities).to.be.above(0);",
+                  "});",
+                  "// Save its ID and how many vulnerabilities it has, for the next tests",
+                  "pm.environment.set(\"cpe_asset_id\", pm.response.json().url.split(\"/\").pop());",
+                  "pm.environment.set(\"cpe_known\", pm.response.json().known_vulnerabilities);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/me/assets",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "assets"
+              ]
+            },
+            "description": "An asset can carry its CPE name, as asset inventory tools record it.\nKnight then also matches the vulnerabilities whose CVE record lists\nthat vendor:product, whatever name CISA gives the product. With no\n`version`, the version in the CPE name is used.\n\n**201** · **400** a bad value · **401** · **409** already added",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "vendor",
+                  "value": "Cisco",
+                  "type": "text"
+                },
+                {
+                  "key": "product",
+                  "value": "Adaptive Security Appliance (ASA)",
+                  "type": "text"
+                },
+                {
+                  "key": "cpe",
+                  "value": "cpe:2.3:a:cisco:adaptive_security_appliance_software:9.8.1:*:*:*:*:*:*:*",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/users/me/assets",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me",
+                    "assets"
+                  ]
+                },
+                "description": "An asset can carry its CPE name, as asset inventory tools record it.\nKnight then also matches the vulnerabilities whose CVE record lists\nthat vendor:product, whatever name CISA gives the product. With no\n`version`, the version in the CPE name is used.\n\n**201** · **400** a bad value · **401** · **409** already added",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "vendor",
+                      "value": "Cisco",
+                      "type": "text"
+                    },
+                    {
+                      "key": "product",
+                      "value": "Adaptive Security Appliance (ASA)",
+                      "type": "text"
+                    },
+                    {
+                      "key": "cpe",
+                      "value": "cpe:2.3:a:cisco:adaptive_security_appliance_software:9.8.1:*:*:*:*:*:*:*",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"url\": \"http://127.0.0.1:5001/api/v1/users/me/assets/6ae0190555f5ce48a4c7d8e1\",\n  \"vendor\": \"Cisco\",\n  \"product\": \"Adaptive Security Appliance (ASA)\",\n  \"known_vulnerabilities\": 6\n}"
+            }
+          ]
+        },
+        {
+          "name": "Its version comes from the CPE name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Version 9.8.1, from the CPE name\", function () {",
+                  "    const asset = pm.response.json();",
+                  "    pm.expect(asset.version).to.eql(\"9.8.1\");",
+                  "    pm.expect(asset.cpe).to.eql(\"cpe:2.3:a:cisco:adaptive_security_appliance_software:9.8.1:*:*:*:*:*:*:*\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/me/assets/{{cpe_asset_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "assets",
+                "{{cpe_asset_id}}"
+              ]
+            },
+            "description": "The asset keeps its CPE name, and its version is the 9.8.1 from the CPE name."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/users/me/assets/{{cpe_asset_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me",
+                    "assets",
+                    "{{cpe_asset_id}}"
+                  ]
+                },
+                "description": "The asset keeps its CPE name, and its version is the 9.8.1 from the CPE name."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"_id\": \"6ae0190555f5ce48a4c7d8e1\",\n  \"vendor\": \"Cisco\",\n  \"product\": \"Adaptive Security Appliance (ASA)\",\n  \"version\": \"9.8.1\",\n  \"cpe\": \"cpe:2.3:a:cisco:adaptive_security_appliance_software:9.8.1:*:*:*:*:*:*:*\",\n  \"importance\": 2,\n  \"internet_facing\": false,\n  \"added_on\": \"2026-11-01\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Some rows match by CPE name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"One row for each known vulnerability\", function () {",
+                  "    const known = Number(pm.environment.get(\"cpe_known\"));",
+                  "    pm.expect(pm.response.json().total).to.eql(known);",
+                  "});",
+                  "pm.test(\"Each row says how it matched, and some match by CPE name\", function () {",
+                  "    const how = pm.response.json().results.map(r => r.matched_by);",
+                  "    how.forEach(h => pm.expect([\"name\", \"cpe\"]).to.include(h));",
+                  "    pm.expect(how).to.include(\"cpe\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/me/exposure?page_size=100",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "exposure"
+              ],
+              "query": [
+                {
+                  "key": "page_size",
+                  "value": "100"
+                }
+              ]
+            },
+            "description": "`matched_by` says whether a row matched on the vendor and product\n(`name`) or on the asset's CPE name (`cpe`). The CPE rows are the ones\nCISA files under its other name for the ASA.\n\n**200** · **400** · **401**"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/users/me/exposure?page_size=100",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me",
+                    "exposure"
+                  ],
+                  "query": [
+                    {
+                      "key": "page_size",
+                      "value": "100"
+                    }
+                  ]
+                },
+                "description": "`matched_by` says whether a row matched on the vendor and product\n(`name`) or on the asset's CPE name (`cpe`). The CPE rows are the ones\nCISA files under its other name for the ASA.\n\n**200** · **400** · **401**"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"page\": 1,\n  \"page_size\": 100,\n  \"pages\": 1,\n  \"total\": 6,\n  \"results\": [\n    \"...\"\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Add an asset with a bad CPE name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error says: cpe must look like\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"cpe must look like cpe:2.3:a:apache:log4j:2.14.1:*:*:*:*:*:*:* or apache:log4j\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/me/assets",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "assets"
+              ]
+            },
+            "description": "`nonsense` is not a CPE name, so it gives **400 Bad Request**.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "vendor",
+                  "value": "Cisco",
+                  "type": "text"
+                },
+                {
+                  "key": "product",
+                  "value": "IOS",
+                  "type": "text"
+                },
+                {
+                  "key": "cpe",
+                  "value": "nonsense",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/users/me/assets",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me",
+                    "assets"
+                  ]
+                },
+                "description": "`nonsense` is not a CPE name, so it gives **400 Bad Request**.",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "vendor",
+                      "value": "Cisco",
+                      "type": "text"
+                    },
+                    {
+                      "key": "product",
+                      "value": "IOS",
+                      "type": "text"
+                    },
+                    {
+                      "key": "cpe",
+                      "value": "nonsense",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"cpe must look like cpe:2.3:a:apache:log4j:2.14.1:*:*:*:*:*:*:* or apache:log4j\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Delete the CPE asset",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 204 No Content\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});",
+                  "pm.test(\"Sends no body\", function () {",
+                  "    pm.expect(pm.response.text()).to.eql(\"\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/me/assets/{{cpe_asset_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "assets",
+                "{{cpe_asset_id}}"
+              ]
+            },
+            "description": "Takes the CPE asset off again, so the run leaves nothing behind."
+          },
+          "response": [
+            {
+              "name": "204 No Content",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/users/me/assets/{{cpe_asset_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me",
+                    "assets",
+                    "{{cpe_asset_id}}"
+                  ]
+                },
+                "description": "Takes the CPE asset off again, so the run leaves nothing behind."
+              },
+              "status": "No Content",
+              "code": 204,
+              "_postman_previewlanguage": "text",
+              "header": [],
+              "cookie": [],
+              "body": ""
             }
           ]
         }

@@ -5,10 +5,11 @@ from datetime import datetime
 from bson import ObjectId
 from flask import Blueprint, abort, g, jsonify, make_response, request, url_for
 
+from cpe import cpe_name, parse_cpe
 from decorators import jwt_required
 from globals import db
-from validation import (check_names, check_object_id, to_bool, to_importance,
-                        to_text)
+from validation import (check_names, check_object_id, to_bool, to_cpe,
+                        to_importance, to_text)
 
 assets_bp = Blueprint("assets_bp", __name__)
 users = db.users
@@ -16,7 +17,7 @@ vulnerabilities = db.vulnerabilities
 
 ALL_ASSETS = "/users/me/assets"
 ONE_ASSET = "/users/me/assets/<asset_id>"
-CHANGEABLE = ["version", "importance", "internet_facing"]
+CHANGEABLE = ["version", "importance", "internet_facing", "cpe"]
 
 
 def link_to(asset_id):
@@ -47,12 +48,26 @@ def same_software(vendor, product):
                            "product": exactly(product)}}
 
 
-def has_asset(vendor, product):
-    """True if the logged-in user runs this software, ignoring capitals
-    Used by fixed too
+def known_query(vendor, product, cpe):
+    """The vulnerabilities of some software, by vendor and product
+    ignoring capitals, or by CPE name, the way the exposure report matches
     """
-    mine = {"_id": g.user["_id"], "assets": same_software(vendor, product)}
-    return users.find_one(mine, {"_id": 1}) is not None
+    by_name = {"vendor": exactly(vendor), "product": exactly(product)}
+    name = cpe_name(cpe)
+    return {"$or": [by_name, {"cpes": name}]} if name else by_name
+
+
+def runs_software(vulnerability):
+    """True if one of my assets matches the vulnerability, by name or CPE
+    Used by fixed
+    """
+    user = users.find_one({"_id": g.user["_id"]}, {"assets": 1}) or {}
+    name = (str(vulnerability.get("vendor")).lower(),
+            str(vulnerability.get("product")).lower())
+    cpes = vulnerability.get("cpes") or []
+    return any((asset["vendor"].lower(), asset["product"].lower()) == name
+               or cpe_name(asset.get("cpe")) in cpes
+               for asset in user.get("assets", []))
 
 
 def find_asset(asset_id):
@@ -79,12 +94,17 @@ def add_asset():
     vendor, product = catalogue_spelling(
         to_text("vendor", form.get("vendor"), 200),
         to_text("product", form.get("product"), 200))
+    cpe = to_cpe("cpe", form["cpe"]) if "cpe" in form else None
+    version = (to_text("version", form["version"], 50)
+               if "version" in form else None)
+    if version is None and cpe:
+        version = parse_cpe(cpe)[1]  # e.g. 2.14.1, None if it has none
     asset = {
         "_id": ObjectId(),
         "vendor": vendor,
         "product": product,
-        "version": (to_text("version", form["version"], 50)
-                    if "version" in form else None),
+        "version": version,
+        "cpe": cpe,
         "importance": to_importance(form.get("importance", "2")),
         "internet_facing": to_bool("internet_facing",
                                    form.get("internet_facing", "false")),
@@ -98,9 +118,7 @@ def add_asset():
         {"$push": {"assets": asset}})
     if result.matched_count == 0:
         abort(409, f"you already have {vendor} {product}")
-    # ignoring capitals, the same way the exposure report matches
-    known = vulnerabilities.count_documents({"vendor": exactly(vendor),
-                                             "product": exactly(product)})
+    known = vulnerabilities.count_documents(known_query(vendor, product, cpe))
     return make_response(jsonify({
         "url": link_to(asset["_id"]),
         "vendor": vendor,
@@ -131,6 +149,8 @@ def edit_asset(asset_id):
     if "internet_facing" in form:
         changes["assets.$.internet_facing"] = to_bool(
             "internet_facing", form["internet_facing"])
+    if "cpe" in form:
+        changes["assets.$.cpe"] = to_cpe("cpe", form["cpe"])
     if not changes:
         abort(400, "send at least one field to change")
     users.update_one({"_id": g.user["_id"], "assets._id": asset_id},

@@ -1,6 +1,7 @@
 """Exposure report: which KEV entries affect my software."""
 from flask import Blueprint, g, jsonify, make_response, request
 
+from cpe import cpe_name
 from decorators import jwt_required
 from globals import db
 from validation import (check_names, page_reply, read_page, to_bool,
@@ -44,13 +45,27 @@ def build_filter(args):
 
 
 def my_assets(user_id):
-    """My assets, each with the sort key and first number of its version"""
+    """My assets, each with the sort key and first number of its version,
+    and the vendor:product of its CPE name
+    """
     user = users.find_one({"_id": user_id}, {"assets": 1}) or {}
     assets = user.get("assets", [])
     for asset in assets:
         asset["version_key"] = version_key(asset.get("version"))
         asset["version_major"] = major_version(asset["version_key"])
+        asset["cpe_name"] = cpe_name(asset.get("cpe"))
     return assets
+
+
+def same_name():
+    """True if a vulnerability has the asset's vendor and product,
+    ignoring capitals: CISA spells some products two ways (Drupal core /
+    Drupal Core)
+    """
+    return {"$and": [
+        {"$eq": [{"$toLower": "$vendor"}, "$$vendor"]},
+        {"$eq": [{"$toLower": "$product"}, "$$product"]},
+    ]}
 
 
 def in_a_range():
@@ -82,17 +97,21 @@ def exposure_pipeline(user_id, assets, conditions):
         # one doc per asset
         {"$unwind": "$assets"},
 
-        # join vulnerabilities on vendor + product, ignoring capitals:
-        # CISA spells some products two ways (Drupal core / Drupal Core)
+        # join vulnerabilities on vendor + product, or on the asset's CPE
+        # name being one the CVE record lists
         {"$lookup": {
             "from": "vulnerabilities",
             "let": {"vendor": {"$toLower": "$assets.vendor"},
-                    "product": {"$toLower": "$assets.product"}},
+                    "product": {"$toLower": "$assets.product"},
+                    "cpe": "$assets.cpe_name"},
             "pipeline": [
-                {"$match": {"$expr": {"$and": [
-                    {"$eq": [{"$toLower": "$vendor"}, "$$vendor"]},
-                    {"$eq": [{"$toLower": "$product"}, "$$product"]},
+                {"$match": {"$expr": {"$or": [
+                    same_name(),
+                    {"$in": ["$$cpe", {"$ifNull": ["$cpes", []]}]},
                 ]}}},
+                # say how it matched, the name first
+                {"$set": {"matched_by": {
+                    "$cond": [same_name(), "name", "cpe"]}}},
             ],
             "as": "match",
         }},
@@ -171,6 +190,7 @@ def exposure_pipeline(user_id, assets, conditions):
             "product": "$assets.product",
             "version": "$assets.version",
             "asset_id": "$assets._id",
+            "matched_by": "$match.matched_by",
             "version_status": "$version_status",
             "priority": "$priority",
             "fixed": "$is_fixed",

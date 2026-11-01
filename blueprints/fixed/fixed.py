@@ -3,7 +3,7 @@ from datetime import datetime
 
 from flask import Blueprint, abort, g, jsonify, make_response
 
-from blueprints.assets.assets import has_asset
+from blueprints.assets.assets import runs_software
 from blueprints.vulnerabilities.vulnerabilities import find_vulnerability
 from decorators import jwt_required
 from globals import db
@@ -17,9 +17,9 @@ ONE_FIX = "/users/me/fixed/<cve_id>"
 
 def check_affects_me(cve_id):
     """404 if unknown, 400 if it does not affect any of my assets"""
-    vulnerability = find_vulnerability(cve_id, {"vendor": 1, "product": 1})
-    if not has_asset(vulnerability.get("vendor"),
-                     vulnerability.get("product")):
+    vulnerability = find_vulnerability(cve_id, {"vendor": 1, "product": 1,
+                                                "cpes": 1})
+    if not runs_software(vulnerability):
         abort(400, f"{cve_id} does not affect any of your software")
 
 

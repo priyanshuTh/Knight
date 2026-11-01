@@ -2,38 +2,49 @@
 Alerts for the users whose software a newly imported vulnerability
 affects. Users read them with GET /users/me/alerts
 """
-import re
 from datetime import datetime
+import common  # noqa: F401
+from cpe import cpe_name
 
 
-def exactly(text):
-    """Case-insensitive exact match, the way the API matches software"""
-    return {"$regex": f"^{re.escape(text)}$", "$options": "i"}
+def same_text(first, second):
+    """Equal, ignoring capitals"""
+    return str(first).lower() == str(second).lower()
+
+
+def matches(asset, document):
+    """True if a vulnerability is about this asset, by vendor and product
+    ignoring capitals, or by CPE name, the way the exposure report matches
+    """
+    if (same_text(asset.get("vendor"), document.get("vendor"))
+            and same_text(asset.get("product"), document.get("product"))):
+        return True
+    return cpe_name(asset.get("cpe")) in (document.get("cpes") or [])
 
 
 def create_alerts(db, documents):
-    """One alert for each user who runs the software of a new
-    vulnerability, returns how many were made
+    """One alert for each asset a new vulnerability matches, returns how
+    many were made
     """
+    if not documents:
+        return 0
+    users = list(db.users.find({"assets.0": {"$exists": True}},
+                               {"assets": 1}))
     alerts = []
     for document in documents:
-        if not document.get("vendor") or not document.get("product"):
-            continue
-        same = {"vendor": exactly(document["vendor"]),
-                "product": exactly(document["product"])}
-        # a user has each product once, so assets.$ is the matching one
-        for user in db.users.find({"assets": {"$elemMatch": same}},
-                                  {"assets.$": 1}):
-            asset = user["assets"][0]
-            alerts.append({
-                "cve_id": document["cve_id"],
-                "name": document.get("name"),
-                "vendor": asset["vendor"],
-                "product": asset["product"],
-                "asset_id": asset["_id"],
-                "created_at": datetime.now(),
-                "user_id": user["_id"],
-            })
+        for user in users:
+            for asset in user["assets"]:
+                if not matches(asset, document):
+                    continue
+                alerts.append({
+                    "cve_id": document["cve_id"],
+                    "name": document.get("name"),
+                    "vendor": asset["vendor"],
+                    "product": asset["product"],
+                    "asset_id": asset["_id"],
+                    "created_at": datetime.now(),
+                    "user_id": user["_id"],
+                })
     if alerts:
         db.alerts.insert_many(alerts)
     return len(alerts)

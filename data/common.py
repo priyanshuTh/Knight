@@ -86,6 +86,7 @@ def create_indexes(db):
         vulnerabilities.create_index([("vendor", 1), ("product", 1)])
         vulnerabilities.create_index([("date_added", -1)])
         vulnerabilities.create_index([("cvss.base_score", -1)])
+        vulnerabilities.create_index("cpes")
         db.users.create_index("username", unique=True)
         db.users.create_index("email", unique=True)
         # TTL indexes delete these once expires_at has passed
