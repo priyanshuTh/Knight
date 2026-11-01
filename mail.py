@@ -26,7 +26,8 @@ def mail_settings():
     host = os.getenv("SMTP_HOST", "").strip()
     if not host:
         return None
-    security = os.getenv("SMTP_SECURITY", "starttls").strip().lower()
+    security = (os.getenv("SMTP_SECURITY", "").strip().lower()
+                or "starttls")
     if security not in SECURITY:
         raise MailFailed("SMTP_SECURITY must be one of: "
                          + ", ".join(SECURITY))
@@ -36,6 +37,11 @@ def mail_settings():
     if not port.isdecimal():
         raise MailFailed("SMTP_PORT must be a whole number")
     username = os.getenv("SMTP_USERNAME", "").strip()
+    if username and security == "none":
+        # the login would cross the network as plain text
+        raise MailFailed("SMTP_SECURITY is none, so the password would be "
+                         "sent unencrypted. Use starttls or ssl, or no "
+                         "SMTP_USERNAME for a test server such as Mailpit")
     return {
         "host": host,
         "port": int(port),

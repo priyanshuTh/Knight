@@ -1,7 +1,7 @@
 """Knight API"""
 from datetime import datetime
 from bson import ObjectId
-from flask import Flask, jsonify, make_response
+from flask import Flask, jsonify, make_response, render_template
 from flask.json.provider import DefaultJSONProvider
 from pymongo.errors import ConnectionFailure
 from werkzeug.exceptions import HTTPException
@@ -62,6 +62,21 @@ def database_unavailable(error):
 @app.route("/")
 def index():
     return "Knight is running"
+
+
+@app.route("/reset-password")
+def reset_password_page():
+    """The page a reset link opens, outside the API as a browser shows it"""
+    response = make_response(render_template("reset_password.html"))
+    # loads nothing from other sites, can not be put in a frame, and the
+    # browser never sends the address on or keeps a copy
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'none'; script-src 'unsafe-inline'; "
+        "style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; "
+        "frame-ancestors 'none'; base-uri 'none'")
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 if __name__ == "__main__":

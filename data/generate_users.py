@@ -58,7 +58,9 @@ def remove_dummy_data(db):
     db.vulnerabilities.update_many({"notes.username": DUMMY},
                                    {"$pull": {"notes": {"username": DUMMY}}})
     ids = db.users.distinct("_id", {"username": DUMMY})
-    db.alerts.delete_many({"user_id": {"$in": ids}})
+    # deleting a user through the API 
+    for name in ["alerts", "refresh_tokens", "password_resets"]:
+        db[name].delete_many({"user_id": {"$in": ids}})
     return db.users.delete_many({"username": DUMMY}).deleted_count
 
 

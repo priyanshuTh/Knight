@@ -29,3 +29,6 @@ spec:
               envFrom:
                 - configMapRef:
                     name: knight-config
+                # for SMTP_PASSWORD, as this job emails the alerts
+                - secretRef:
+                    name: knight-secret

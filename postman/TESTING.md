@@ -13,7 +13,7 @@ This guide lists every request in the Postman collection `postman/Knight.postman
 - **In Postman:** next to the Knight collection, click **⋯ → Run**, keep every request ticked, and click **Run Knight**.
 - **From the command line:** `npx newman run postman/Knight.postman_collection.json -e postman/Knight.postman_environment.json`
 
-**Expected result:** 102 requests, 445 tests passed, 0 failed. Newman reports 107 requests, because it also counts the 5 that request 16 sends from its pre-request script.
+**Expected result:** 112 requests, 495 tests passed, 0 failed. With a mail server set up (README Section 5.4) it is 492, because requests 17, 18 and 20 then get 202 instead of 503, and the error-shape check only runs on errors. Newman reports 117 requests, because it also counts the 5 that request 16 sends from its pre-request script.
 
 Run the collection **in order and as a whole**: later requests use values that earlier ones save, such as the login token. It cleans up after itself (it deletes its test vulnerability, notes, asset and user), so it can be run again and again.
 
@@ -36,6 +36,7 @@ Run the collection **in order and as a whole**: later requests use values that e
 | `known` | empty until the run | saved by a request during the run, see the tables below |
 | `cpe_asset_id` | empty until the run | saved by a request during the run, see the tables below |
 | `cpe_known` | empty until the run | saved by a request during the run, see the tables below |
+| `forgot_reply` | empty until the run | saved by a request during the run, see the tables below |
 
 Tokens expire after 30 minutes, and IDs are new on every run, so these are never typed in by hand.
 
@@ -71,117 +72,150 @@ Requests marked with a 4xx status send **wrong values on purpose**, to prove Kni
 | 14 | Use the old refresh token<br>`POST /auth/refresh` | `refresh_token` = `{{old_refresh_token}}` | **401** Unauthorized | Status is 401 Unauthorized; Error says: refresh token is not valid or has expired |
 | 15 | Refresh with no refresh token<br>`POST /auth/refresh` | nothing | **400** Bad Request | Status is 400 Bad Request; Error says: refresh_token is missing or empty |
 | 16 | Too many wrong passwords<br>`POST /auth/login` | Basic Auth `{{locked_user}}` / `wrong-pass-2026`, after 5 wrong tries made by its pre-request script | **429** Too Many Requests | Status is 429 Too Many Requests; Error says: too many failed logins; Says when to try again |
+| 17 | Ask for a reset code<br>`POST /auth/forgot-password` | `email` = `{{username}}@example.com` | **202** Accepted, or **503** with no mail server | Status is 202 Accepted, or 503 with no mail server; Says a code was sent if the email is registered<br>saves `{{forgot_reply}}` |
+| 18 | Ask for a code for an unknown email<br>`POST /auth/forgot-password` | `email` = `nobody-{{username}}@example.com` | **202** Accepted, or **503** with no mail server | Status is 202 Accepted, or 503 with no mail server; The same reply as for a registered email |
+| 19 | Ask for a code with a bad email<br>`POST /auth/forgot-password` | `email` = `not-an-email` | **400** Bad Request | Status is 400 Bad Request; Error says: email must look like name@example.com |
+| 20 | Ask for a reset link<br>`POST /auth/forgot-password` | `email` = `{{username}}@example.com`<br>`send` = `link` | **202** Accepted, or **503** with no mail server | Status is 202 Accepted, or 503 with no mail server; Says a link was sent if the email is registered |
+| 21 | Ask for a reset with a bad send<br>`POST /auth/forgot-password` | `email` = `{{username}}@example.com`<br>`send` = `sms` | **400** Bad Request | Status is 400 Bad Request; Error says: send must be one of: code, link |
+| 22 | Reset with a code that is not 6 digits<br>`POST /auth/reset-password` | `email` = `{{username}}@example.com`<br>`code` = `12ab`<br>`password` = `new-pass-2026-knight` | **400** Bad Request | Status is 400 Bad Request; Error says: code must be the 6 digits from the email |
+| 23 | Reset with a wrong code<br>`POST /auth/reset-password` | `email` = `{{username}}@example.com`<br>`code` = `000000`<br>`password` = `new-pass-2026-knight` | **400** Bad Request | Status is 400 Bad Request; Error says: that code is wrong or has expired, so ask for a new one |
+| 24 | Reset with a short password<br>`POST /auth/reset-password` | `email` = `{{username}}@example.com`<br>`code` = `123456`<br>`password` = `short` | **400** Bad Request | Status is 400 Bad Request; Error says: password must be at least 16 characters |
+| 25 | Reset with a wrong link<br>`POST /auth/reset-password` | `token` = `not-a-real-token`<br>`password` = `new-pass-2026-knight` | **400** Bad Request | Status is 400 Bad Request; Error says: that link is wrong, used or has expired, so ask for a new one |
+| 26 | Reset with both a code and a link<br>`POST /auth/reset-password` | `email` = `{{username}}@example.com`<br>`code` = `123456`<br>`token` = `not-a-real-token`<br>`password` = `new-pass-2026-knight` | **400** Bad Request | Status is 400 Bad Request; Error says: send either the token from the link, or your email and the code |
 
 ### Vulnerabilities
 
 | # | Request | Sends | Expects | Its tests check |
 |---|---|---|---|---|
-| 17 | List vulnerabilities<br>`GET /vulnerabilities` | nothing | **200** OK | Status is 200 OK; Has the paging fields; The list leaves out the long parts |
-| 18 | Filter by vendor and severity<br>`GET /vulnerabilities?vendor=Microsoft&severity=critical` | nothing | **200** OK | Status is 200 OK; Every result is a critical Microsoft one |
-| 19 | Filter by CPE name<br>`GET /vulnerabilities?cpe=cisco:adaptive_security_appliance_software` | nothing | **200** OK | Status is 200 OK; Finds it under more than one of CISA's product names |
-| 20 | Filter by a bad CPE name<br>`GET /vulnerabilities?cpe=cisco` | nothing | **400** Bad Request | Status is 400 Bad Request; Error says: cpe must look like cpe:2.3:a:apache:log4j:2.14.1:*:*:*:*:*:*:* or apache:log4j |
-| 21 | Search the text<br>`GET /vulnerabilities?q=remote code execution` | nothing | **200** OK | Status is 200 OK; Best matches come first |
-| 22 | Page 2, five at a time<br>`GET /vulnerabilities?page=2&page_size=5` | nothing | **200** OK | Status is 200 OK; Page 2 holds five |
-| 23 | Page size too big<br>`GET /vulnerabilities?page_size=5000` | nothing | **400** Bad Request | Status is 400 Bad Request; Error says: page_size must be a whole number from 1 to 100 |
-| 24 | Page number too big<br>`GET /vulnerabilities?page=99999999999999999999` | nothing | **400** Bad Request | Status is 400 Bad Request; Error says: page must be a whole number from 1 to 10000 |
-| 25 | Null character in a filter<br>`GET /vulnerabilities?product=Log%00` | nothing | **400** Bad Request | Status is 400 Bad Request; Error says: product cannot contain a null character |
-| 26 | Misspelt parameter<br>`GET /vulnerabilities?vendr=Microsoft` | nothing | **400** Bad Request | Status is 400 Bad Request; Error says: unknown parameter: vendr |
-| 27 | Show one vulnerability<br>`GET /vulnerabilities/{{cve_id}}` | nothing | **200** OK | Status is 200 OK; It is the one asked for, in full |
-| 28 | Show one that is not there<br>`GET /vulnerabilities/CVE-2099-9999` | nothing | **404** Not Found | Status is 404 Not Found; Error says: is not in the catalogue |
-| 29 | Show one with a bad ID<br>`GET /vulnerabilities/log4shell` | nothing | **400** Bad Request | Status is 400 Bad Request; Error says: a CVE ID looks like CVE-2021-44228 |
-| 30 | Show its references<br>`GET /vulnerabilities/{{cve_id}}/references` | nothing | **200** OK | Status is 200 OK; Each reference has a web address |
-| 31 | Add a vulnerability<br>`POST /vulnerabilities` | `cve_id` = `{{new_cve_id}}`<br>`vendor` = `Knight`<br>`product` = `Test App`<br>`name` = `Knight Test App Vulnerability`<br>`description` = `A made-up vulnerability for the Postman tests.`<br>`cvss_score` = `7.5`<br>header `x-access-token`: `{{admin_token}}` | **201** Created | Status is 201 Created; Sends the new address |
-| 32 | Add it again<br>`POST /vulnerabilities` | `cve_id` = `{{new_cve_id}}`<br>`vendor` = `Knight`<br>`product` = `Test App`<br>`name` = `Knight Test App Vulnerability`<br>`description` = `A made-up vulnerability for the Postman tests.`<br>`cvss_score` = `7.5`<br>header `x-access-token`: `{{admin_token}}` | **409** Conflict | Status is 409 Conflict; Error says: is already in the catalogue |
-| 33 | Add one, as a normal user<br>`POST /vulnerabilities` | `cve_id` = `{{new_cve_id}}`<br>`vendor` = `Knight`<br>`product` = `Test App`<br>`name` = `Knight Test App Vulnerability`<br>`description` = `A made-up vulnerability for the Postman tests.`<br>`cvss_score` = `7.5`<br>header `x-access-token`: `{{token}}` | **403** Forbidden | Status is 403 Forbidden; Error says: only an admin can do this |
-| 34 | Add one with missing fields<br>`POST /vulnerabilities` | `cve_id` = `CVE-2099-0002`<br>header `x-access-token`: `{{admin_token}}` | **400** Bad Request | Status is 400 Bad Request; Error says: these fields are missing: vendor, product, name, description |
-| 35 | Change it<br>`PUT /vulnerabilities/{{new_cve_id}}` | `cvss_score` = `9.8`<br>header `x-access-token`: `{{admin_token}}` | **200** OK | Status is 200 OK |
-| 36 | Check the change<br>`GET /vulnerabilities/{{new_cve_id}}` | nothing | **200** OK | Status is 200 OK; Score 9.8 makes it critical; It records cvss as edited, so an import keeps it |
-| 37 | Unmark the edited score<br>`DELETE /vulnerabilities/{{new_cve_id}}/edited/cvss` | header `x-access-token`: `{{admin_token}}` | **204** No Content | Status is 204 No Content; Sends no body |
-| 38 | Unmark it again<br>`DELETE /vulnerabilities/{{new_cve_id}}/edited/cvss` | header `x-access-token`: `{{admin_token}}` | **404** Not Found | Status is 404 Not Found; Error says: has not been edited |
-| 39 | Unmark a field that can't be edited<br>`DELETE /vulnerabilities/{{new_cve_id}}/edited/notes` | header `x-access-token`: `{{admin_token}}` | **400** Bad Request | Status is 400 Bad Request; Error says: field must be one of: vendor, product, name, description, required_action, date_added, due_date, ransomware_use, cwes, cvss |
-| 40 | Change it with a bad score<br>`PUT /vulnerabilities/{{new_cve_id}}` | `cvss_score` = `eleven`<br>header `x-access-token`: `{{admin_token}}` | **400** Bad Request | Status is 400 Bad Request; Error says: cvss_score must be a number from 0 to 10 |
-| 41 | Delete it<br>`DELETE /vulnerabilities/{{new_cve_id}}` | header `x-access-token`: `{{admin_token}}` | **204** No Content | Status is 204 No Content; Sends no body |
-| 42 | Delete it again<br>`DELETE /vulnerabilities/{{new_cve_id}}` | header `x-access-token`: `{{admin_token}}` | **404** Not Found | Status is 404 Not Found; Error says: is not in the catalogue |
+| 27 | List vulnerabilities<br>`GET /vulnerabilities` | nothing | **200** OK | Status is 200 OK; Has the paging fields; The list leaves out the long parts |
+| 28 | Filter by vendor and severity<br>`GET /vulnerabilities?vendor=Microsoft&severity=critical` | nothing | **200** OK | Status is 200 OK; Every result is a critical Microsoft one |
+| 29 | Filter by CPE name<br>`GET /vulnerabilities?cpe=cisco:adaptive_security_appliance_software` | nothing | **200** OK | Status is 200 OK; Finds it under more than one of CISA's product names |
+| 30 | Filter by a bad CPE name<br>`GET /vulnerabilities?cpe=cisco` | nothing | **400** Bad Request | Status is 400 Bad Request; Error says: cpe must look like cpe:2.3:a:apache:log4j:2.14.1:*:*:*:*:*:*:* or apache:log4j |
+| 31 | Search the text<br>`GET /vulnerabilities?q=remote code execution` | nothing | **200** OK | Status is 200 OK; Best matches come first |
+| 32 | Page 2, five at a time<br>`GET /vulnerabilities?page=2&page_size=5` | nothing | **200** OK | Status is 200 OK; Page 2 holds five |
+| 33 | Page size too big<br>`GET /vulnerabilities?page_size=5000` | nothing | **400** Bad Request | Status is 400 Bad Request; Error says: page_size must be a whole number from 1 to 100 |
+| 34 | Page number too big<br>`GET /vulnerabilities?page=99999999999999999999` | nothing | **400** Bad Request | Status is 400 Bad Request; Error says: page must be a whole number from 1 to 10000 |
+| 35 | Null character in a filter<br>`GET /vulnerabilities?product=Log%00` | nothing | **400** Bad Request | Status is 400 Bad Request; Error says: product cannot contain a null character |
+| 36 | Misspelt parameter<br>`GET /vulnerabilities?vendr=Microsoft` | nothing | **400** Bad Request | Status is 400 Bad Request; Error says: unknown parameter: vendr |
+| 37 | Show one vulnerability<br>`GET /vulnerabilities/{{cve_id}}` | nothing | **200** OK | Status is 200 OK; It is the one asked for, in full |
+| 38 | Show one that is not there<br>`GET /vulnerabilities/CVE-2099-9999` | nothing | **404** Not Found | Status is 404 Not Found; Error says: is not in the catalogue |
+| 39 | Show one with a bad ID<br>`GET /vulnerabilities/log4shell` | nothing | **400** Bad Request | Status is 400 Bad Request; Error says: a CVE ID looks like CVE-2021-44228 |
+| 40 | Show its references<br>`GET /vulnerabilities/{{cve_id}}/references` | nothing | **200** OK | Status is 200 OK; Each reference has a web address |
+| 41 | Add a vulnerability<br>`POST /vulnerabilities` | `cve_id` = `{{new_cve_id}}`<br>`vendor` = `Knight`<br>`product` = `Test App`<br>`name` = `Knight Test App Vulnerability`<br>`description` = `A made-up vulnerability for the Postman tests.`<br>`cvss_score` = `7.5`<br>header `x-access-token`: `{{admin_token}}` | **201** Created | Status is 201 Created; Sends the new address |
+| 42 | Add it again<br>`POST /vulnerabilities` | `cve_id` = `{{new_cve_id}}`<br>`vendor` = `Knight`<br>`product` = `Test App`<br>`name` = `Knight Test App Vulnerability`<br>`description` = `A made-up vulnerability for the Postman tests.`<br>`cvss_score` = `7.5`<br>header `x-access-token`: `{{admin_token}}` | **409** Conflict | Status is 409 Conflict; Error says: is already in the catalogue |
+| 43 | Add one, as a normal user<br>`POST /vulnerabilities` | `cve_id` = `{{new_cve_id}}`<br>`vendor` = `Knight`<br>`product` = `Test App`<br>`name` = `Knight Test App Vulnerability`<br>`description` = `A made-up vulnerability for the Postman tests.`<br>`cvss_score` = `7.5`<br>header `x-access-token`: `{{token}}` | **403** Forbidden | Status is 403 Forbidden; Error says: only an admin can do this |
+| 44 | Add one with missing fields<br>`POST /vulnerabilities` | `cve_id` = `CVE-2099-0002`<br>header `x-access-token`: `{{admin_token}}` | **400** Bad Request | Status is 400 Bad Request; Error says: these fields are missing: vendor, product, name, description |
+| 45 | Change it<br>`PUT /vulnerabilities/{{new_cve_id}}` | `cvss_score` = `9.8`<br>header `x-access-token`: `{{admin_token}}` | **200** OK | Status is 200 OK |
+| 46 | Check the change<br>`GET /vulnerabilities/{{new_cve_id}}` | nothing | **200** OK | Status is 200 OK; Score 9.8 makes it critical; It records cvss as edited, so an import keeps it |
+| 47 | Unmark the edited score<br>`DELETE /vulnerabilities/{{new_cve_id}}/edited/cvss` | header `x-access-token`: `{{admin_token}}` | **204** No Content | Status is 204 No Content; Sends no body |
+| 48 | Unmark it again<br>`DELETE /vulnerabilities/{{new_cve_id}}/edited/cvss` | header `x-access-token`: `{{admin_token}}` | **404** Not Found | Status is 404 Not Found; Error says: has not been edited |
+| 49 | Unmark a field that can't be edited<br>`DELETE /vulnerabilities/{{new_cve_id}}/edited/notes` | header `x-access-token`: `{{admin_token}}` | **400** Bad Request | Status is 400 Bad Request; Error says: field must be one of: vendor, product, name, description, required_action, date_added, due_date, ransomware_use, cwes, cvss |
+| 50 | Change it with a bad score<br>`PUT /vulnerabilities/{{new_cve_id}}` | `cvss_score` = `eleven`<br>header `x-access-token`: `{{admin_token}}` | **400** Bad Request | Status is 400 Bad Request; Error says: cvss_score must be a number from 0 to 10 |
+| 51 | Delete it<br>`DELETE /vulnerabilities/{{new_cve_id}}` | header `x-access-token`: `{{admin_token}}` | **204** No Content | Status is 204 No Content; Sends no body |
+| 52 | Delete it again<br>`DELETE /vulnerabilities/{{new_cve_id}}` | header `x-access-token`: `{{admin_token}}` | **404** Not Found | Status is 404 Not Found; Error says: is not in the catalogue |
 
 ### Notes
 
 | # | Request | Sends | Expects | Its tests check |
 |---|---|---|---|---|
-| 43 | Add a note<br>`POST /vulnerabilities/{{cve_id}}/notes` | `text` = `Patched our test server today.`<br>header `x-access-token`: `{{token}}` | **201** Created | Status is 201 Created; Sends the new note's address<br>saves `{{note_id}}` |
-| 44 | Add an empty note<br>`POST /vulnerabilities/{{cve_id}}/notes` | `text` = `(spaces only)`<br>header `x-access-token`: `{{token}}` | **400** Bad Request | Status is 400 Bad Request; Error says: text is missing or empty |
-| 45 | List the notes<br>`GET /vulnerabilities/{{cve_id}}/notes` | nothing | **200** OK | Status is 200 OK; The new note is in the list |
-| 46 | Show the note<br>`GET /vulnerabilities/{{cve_id}}/notes/{{note_id}}` | nothing | **200** OK | Status is 200 OK; It has the right author and text |
-| 47 | Edit the note<br>`PUT /vulnerabilities/{{cve_id}}/notes/{{note_id}}` | `text` = `Patched and checked.`<br>header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK |
-| 48 | Check the edit<br>`GET /vulnerabilities/{{cve_id}}/notes/{{note_id}}` | nothing | **200** OK | Status is 200 OK; The text has changed |
-| 49 | Admin adds a note<br>`POST /vulnerabilities/{{cve_id}}/notes` | `text` = `A note from the admin.`<br>header `x-access-token`: `{{admin_token}}` | **201** Created | Status is 201 Created<br>saves `{{admin_note_id}}` |
-| 50 | Delete someone else's note<br>`DELETE /vulnerabilities/{{cve_id}}/notes/{{admin_note_id}}` | header `x-access-token`: `{{token}}` | **403** Forbidden | Status is 403 Forbidden; Error says: only the note's author or an admin can change it |
-| 51 | Admin deletes their note<br>`DELETE /vulnerabilities/{{cve_id}}/notes/{{admin_note_id}}` | header `x-access-token`: `{{admin_token}}` | **204** No Content | Status is 204 No Content; Sends no body |
-| 52 | Delete my note<br>`DELETE /vulnerabilities/{{cve_id}}/notes/{{note_id}}` | header `x-access-token`: `{{token}}` | **204** No Content | Status is 204 No Content; Sends no body |
-| 53 | Show the deleted note<br>`GET /vulnerabilities/{{cve_id}}/notes/{{note_id}}` | nothing | **404** Not Found | Status is 404 Not Found; Error says: has no note |
+| 53 | Add a note<br>`POST /vulnerabilities/{{cve_id}}/notes` | `text` = `Patched our test server today.`<br>header `x-access-token`: `{{token}}` | **201** Created | Status is 201 Created; Sends the new note's address<br>saves `{{note_id}}` |
+| 54 | Add an empty note<br>`POST /vulnerabilities/{{cve_id}}/notes` | `text` = `(spaces only)`<br>header `x-access-token`: `{{token}}` | **400** Bad Request | Status is 400 Bad Request; Error says: text is missing or empty |
+| 55 | List the notes<br>`GET /vulnerabilities/{{cve_id}}/notes` | nothing | **200** OK | Status is 200 OK; The new note is in the list |
+| 56 | Show the note<br>`GET /vulnerabilities/{{cve_id}}/notes/{{note_id}}` | nothing | **200** OK | Status is 200 OK; It has the right author and text |
+| 57 | Edit the note<br>`PUT /vulnerabilities/{{cve_id}}/notes/{{note_id}}` | `text` = `Patched and checked.`<br>header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK |
+| 58 | Check the edit<br>`GET /vulnerabilities/{{cve_id}}/notes/{{note_id}}` | nothing | **200** OK | Status is 200 OK; The text has changed |
+| 59 | Admin adds a note<br>`POST /vulnerabilities/{{cve_id}}/notes` | `text` = `A note from the admin.`<br>header `x-access-token`: `{{admin_token}}` | **201** Created | Status is 201 Created<br>saves `{{admin_note_id}}` |
+| 60 | Delete someone else's note<br>`DELETE /vulnerabilities/{{cve_id}}/notes/{{admin_note_id}}` | header `x-access-token`: `{{token}}` | **403** Forbidden | Status is 403 Forbidden; Error says: only the note's author or an admin can change it |
+| 61 | Admin deletes their note<br>`DELETE /vulnerabilities/{{cve_id}}/notes/{{admin_note_id}}` | header `x-access-token`: `{{admin_token}}` | **204** No Content | Status is 204 No Content; Sends no body |
+| 62 | Delete my note<br>`DELETE /vulnerabilities/{{cve_id}}/notes/{{note_id}}` | header `x-access-token`: `{{token}}` | **204** No Content | Status is 204 No Content; Sends no body |
+| 63 | Show the deleted note<br>`GET /vulnerabilities/{{cve_id}}/notes/{{note_id}}` | nothing | **404** Not Found | Status is 404 Not Found; Error says: has no note |
 
 ### Assets and exposure
 
 | # | Request | Sends | Expects | Its tests check |
 |---|---|---|---|---|
-| 54 | List my assets, none yet<br>`GET /users/me/assets` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK; A new user has no assets |
-| 55 | Add an asset<br>`POST /users/me/assets` | `vendor` = `apache`<br>`product` = `log4j2`<br>`version` = `2.14.1`<br>`importance` = `3`<br>`internet_facing` = `true`<br>header `x-access-token`: `{{token}}` | **201** Created | Status is 201 Created; Uses the catalogue's spelling<br>saves `{{asset_id}}`, `{{known}}` |
-| 56 | Add the same asset again<br>`POST /users/me/assets` | `vendor` = `Apache`<br>`product` = `Log4j2`<br>header `x-access-token`: `{{token}}` | **409** Conflict | Status is 409 Conflict; Error says: you already have Apache Log4j2 |
-| 57 | Add an asset with a bad importance<br>`POST /users/me/assets` | `vendor` = `Microsoft`<br>`product` = `Windows`<br>`importance` = `5`<br>header `x-access-token`: `{{token}}` | **400** Bad Request | Status is 400 Bad Request; Error says: importance must be one of: 1, 2, 3 |
-| 58 | Am I affected at 2.14.1?<br>`GET /users/me/exposure` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK; One row for each known vulnerability; 2.14.1 is affected by both; Priority adds up, with up to 3 points for EPSS |
-| 59 | Change my asset<br>`PUT /users/me/assets/{{asset_id}}` | `version` = `2.17.1`<br>header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK |
-| 60 | Show my asset<br>`GET /users/me/assets/{{asset_id}}` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK; It has the new version, and the rest is unchanged |
-| 61 | Am I affected at 2.17.1?<br>`GET /users/me/exposure` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK; One row for each known vulnerability; Highest priority first; Nothing is overdue on the day it is added; 2.17.1 is unaffected by both |
-| 62 | Hide the unaffected rows<br>`GET /users/me/exposure?version_status=affected,unknown` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK; No rows left, 2.17.1 is unaffected by both |
-| 63 | Exposure with a bad version status<br>`GET /users/me/exposure?version_status=maybe` | header `x-access-token`: `{{token}}` | **400** Bad Request | Status is 400 Bad Request; Error says: version_status must be one of: affected, unaffected, unknown |
-| 64 | Exposure with a bad filter<br>`GET /users/me/exposure?min_priority=high` | header `x-access-token`: `{{token}}` | **400** Bad Request | Status is 400 Bad Request; Error says: min_priority must be a number from 0 to 21 |
-| 65 | Mark Log4Shell as fixed<br>`PUT /users/me/fixed/{{cve_id}}` | header `x-access-token`: `{{token}}` | **201** Created | Status is 201 Created; Says it is marked as fixed |
-| 66 | Mark it again<br>`PUT /users/me/fixed/{{cve_id}}` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK; Says it was already marked |
-| 67 | List my fixes<br>`GET /users/me/fixed` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK; Log4Shell is on the list |
-| 68 | Only the fixed ones<br>`GET /users/me/exposure?fixed=true` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK; Just Log4Shell, marked as fixed |
-| 69 | Fix something I don't run<br>`PUT /users/me/fixed/CVE-2024-3400` | header `x-access-token`: `{{token}}` | **400** Bad Request | Status is 400 Bad Request; Error says: does not affect any of your software |
-| 70 | Unmark the fix<br>`DELETE /users/me/fixed/{{cve_id}}` | header `x-access-token`: `{{token}}` | **204** No Content | Status is 204 No Content; Sends no body |
-| 71 | My alerts, none yet<br>`GET /users/me/alerts` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK; Comes in pages, with no alerts for a new user |
-| 72 | Dismiss an alert that is not there<br>`DELETE /users/me/alerts/000000000000000000000000` | header `x-access-token`: `{{token}}` | **404** Not Found | Status is 404 Not Found; Error says: you have no alert |
-| 73 | Dismiss an alert with a bad ID<br>`DELETE /users/me/alerts/not-an-id` | header `x-access-token`: `{{token}}` | **400** Bad Request | Status is 400 Bad Request; Error says: an alert ID is 24 characters long |
-| 74 | Clear my alerts<br>`DELETE /users/me/alerts` | header `x-access-token`: `{{token}}` | **204** No Content | Status is 204 No Content; Sends no body |
-| 75 | Delete my asset<br>`DELETE /users/me/assets/{{asset_id}}` | header `x-access-token`: `{{token}}` | **204** No Content | Status is 204 No Content; Sends no body |
-| 76 | Show the deleted asset<br>`GET /users/me/assets/{{asset_id}}` | header `x-access-token`: `{{token}}` | **404** Not Found | Status is 404 Not Found; Error says: you have no asset |
-| 77 | Add an asset with a CPE name<br>`POST /users/me/assets` | `vendor` = `Cisco`<br>`product` = `Adaptive Security Appliance (ASA)`<br>`cpe` = `cpe:2.3:a:cisco:adaptive_security_appliance_software:9.8.1:*:*:*:*:*:*:*`<br>header `x-access-token`: `{{token}}` | **201** Created | Status is 201 Created; It has known vulnerabilities<br>saves `{{cpe_asset_id}}`, `{{cpe_known}}` |
-| 78 | Its version comes from the CPE name<br>`GET /users/me/assets/{{cpe_asset_id}}` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK; Version 9.8.1, from the CPE name |
-| 79 | Some rows match by CPE name<br>`GET /users/me/exposure?page_size=100` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK; One row for each known vulnerability; Each row says how it matched, and some match by CPE name |
-| 80 | Add an asset with a bad CPE name<br>`POST /users/me/assets` | `vendor` = `Cisco`<br>`product` = `IOS`<br>`cpe` = `nonsense`<br>header `x-access-token`: `{{token}}` | **400** Bad Request | Status is 400 Bad Request; Error says: cpe must look like cpe:2.3:a:apache:log4j:2.14.1:*:*:*:*:*:*:* or apache:log4j |
-| 81 | Delete the CPE asset<br>`DELETE /users/me/assets/{{cpe_asset_id}}` | header `x-access-token`: `{{token}}` | **204** No Content | Status is 204 No Content; Sends no body |
+| 64 | List my assets, none yet<br>`GET /users/me/assets` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK; A new user has no assets |
+| 65 | Add an asset<br>`POST /users/me/assets` | `vendor` = `apache`<br>`product` = `log4j2`<br>`version` = `2.14.1`<br>`importance` = `3`<br>`internet_facing` = `true`<br>header `x-access-token`: `{{token}}` | **201** Created | Status is 201 Created; Uses the catalogue's spelling<br>saves `{{asset_id}}`, `{{known}}` |
+| 66 | Add the same asset again<br>`POST /users/me/assets` | `vendor` = `Apache`<br>`product` = `Log4j2`<br>header `x-access-token`: `{{token}}` | **409** Conflict | Status is 409 Conflict; Error says: you already have Apache Log4j2 |
+| 67 | Add an asset with a bad importance<br>`POST /users/me/assets` | `vendor` = `Microsoft`<br>`product` = `Windows`<br>`importance` = `5`<br>header `x-access-token`: `{{token}}` | **400** Bad Request | Status is 400 Bad Request; Error says: importance must be one of: 1, 2, 3 |
+| 68 | Am I affected at 2.14.1?<br>`GET /users/me/exposure` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK; One row for each known vulnerability; 2.14.1 is affected by both; Priority adds up, with up to 3 points for EPSS |
+| 69 | Change my asset<br>`PUT /users/me/assets/{{asset_id}}` | `version` = `2.17.1`<br>header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK |
+| 70 | Show my asset<br>`GET /users/me/assets/{{asset_id}}` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK; It has the new version, and the rest is unchanged |
+| 71 | Am I affected at 2.17.1?<br>`GET /users/me/exposure` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK; One row for each known vulnerability; Highest priority first; Nothing is overdue on the day it is added; 2.17.1 is unaffected by both |
+| 72 | Hide the unaffected rows<br>`GET /users/me/exposure?version_status=affected,unknown` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK; No rows left, 2.17.1 is unaffected by both |
+| 73 | Exposure with a bad version status<br>`GET /users/me/exposure?version_status=maybe` | header `x-access-token`: `{{token}}` | **400** Bad Request | Status is 400 Bad Request; Error says: version_status must be one of: affected, unaffected, unknown |
+| 74 | Exposure with a bad filter<br>`GET /users/me/exposure?min_priority=high` | header `x-access-token`: `{{token}}` | **400** Bad Request | Status is 400 Bad Request; Error says: min_priority must be a number from 0 to 21 |
+| 75 | Mark Log4Shell as fixed<br>`PUT /users/me/fixed/{{cve_id}}` | header `x-access-token`: `{{token}}` | **201** Created | Status is 201 Created; Says it is marked as fixed |
+| 76 | Mark it again<br>`PUT /users/me/fixed/{{cve_id}}` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK; Says it was already marked |
+| 77 | List my fixes<br>`GET /users/me/fixed` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK; Log4Shell is on the list |
+| 78 | Only the fixed ones<br>`GET /users/me/exposure?fixed=true` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK; Just Log4Shell, marked as fixed |
+| 79 | Fix something I don't run<br>`PUT /users/me/fixed/CVE-2024-3400` | header `x-access-token`: `{{token}}` | **400** Bad Request | Status is 400 Bad Request; Error says: does not affect any of your software |
+| 80 | Unmark the fix<br>`DELETE /users/me/fixed/{{cve_id}}` | header `x-access-token`: `{{token}}` | **204** No Content | Status is 204 No Content; Sends no body |
+| 81 | My alerts, none yet<br>`GET /users/me/alerts` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK; Comes in pages, with no alerts for a new user |
+| 82 | Dismiss an alert that is not there<br>`DELETE /users/me/alerts/000000000000000000000000` | header `x-access-token`: `{{token}}` | **404** Not Found | Status is 404 Not Found; Error says: you have no alert |
+| 83 | Dismiss an alert with a bad ID<br>`DELETE /users/me/alerts/not-an-id` | header `x-access-token`: `{{token}}` | **400** Bad Request | Status is 400 Bad Request; Error says: an alert ID is 24 characters long |
+| 84 | Clear my alerts<br>`DELETE /users/me/alerts` | header `x-access-token`: `{{token}}` | **204** No Content | Status is 204 No Content; Sends no body |
+| 85 | Delete my asset<br>`DELETE /users/me/assets/{{asset_id}}` | header `x-access-token`: `{{token}}` | **204** No Content | Status is 204 No Content; Sends no body |
+| 86 | Show the deleted asset<br>`GET /users/me/assets/{{asset_id}}` | header `x-access-token`: `{{token}}` | **404** Not Found | Status is 404 Not Found; Error says: you have no asset |
+| 87 | Add an asset with a CPE name<br>`POST /users/me/assets` | `vendor` = `Cisco`<br>`product` = `Adaptive Security Appliance (ASA)`<br>`cpe` = `cpe:2.3:a:cisco:adaptive_security_appliance_software:9.8.1:*:*:*:*:*:*:*`<br>header `x-access-token`: `{{token}}` | **201** Created | Status is 201 Created; It has known vulnerabilities<br>saves `{{cpe_asset_id}}`, `{{cpe_known}}` |
+| 88 | Its version comes from the CPE name<br>`GET /users/me/assets/{{cpe_asset_id}}` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK; Version 9.8.1, from the CPE name |
+| 89 | Some rows match by CPE name<br>`GET /users/me/exposure?page_size=100` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK; One row for each known vulnerability; Each row says how it matched, and some match by CPE name |
+| 90 | Add an asset with a bad CPE name<br>`POST /users/me/assets` | `vendor` = `Cisco`<br>`product` = `IOS`<br>`cpe` = `nonsense`<br>header `x-access-token`: `{{token}}` | **400** Bad Request | Status is 400 Bad Request; Error says: cpe must look like cpe:2.3:a:apache:log4j:2.14.1:*:*:*:*:*:*:* or apache:log4j |
+| 91 | Delete the CPE asset<br>`DELETE /users/me/assets/{{cpe_asset_id}}` | header `x-access-token`: `{{token}}` | **204** No Content | Status is 204 No Content; Sends no body |
 
 ### Stats
 
 | # | Request | Sends | Expects | Its tests check |
 |---|---|---|---|---|
-| 82 | Top vendors<br>`GET /stats/vendors?top=5` | nothing | **200** OK | Status is 200 OK; Five vendors, biggest first |
-| 83 | Top vendors, with a bad top<br>`GET /stats/vendors?top=0` | nothing | **400** Bad Request | Status is 400 Bad Request; Error says: top must be a whole number from 1 to 100 |
-| 84 | Top weaknesses<br>`GET /stats/cwes` | nothing | **200** OK | Status is 200 OK; Ten weaknesses, each a CWE ID |
-| 85 | Added each year<br>`GET /stats/timeline` | nothing | **200** OK | Status is 200 OK; Years in order, ransomware never more than added |
-| 86 | Severity<br>`GET /stats/severity` | nothing | **200** OK | Status is 200 OK; Only the six severity names |
-| 87 | Summary<br>`GET /stats/summary` | nothing | **200** OK | Status is 200 OK; All four answers are there |
+| 92 | Top vendors<br>`GET /stats/vendors?top=5` | nothing | **200** OK | Status is 200 OK; Five vendors, biggest first |
+| 93 | Top vendors, with a bad top<br>`GET /stats/vendors?top=0` | nothing | **400** Bad Request | Status is 400 Bad Request; Error says: top must be a whole number from 1 to 100 |
+| 94 | Top weaknesses<br>`GET /stats/cwes` | nothing | **200** OK | Status is 200 OK; Ten weaknesses, each a CWE ID |
+| 95 | Added each year<br>`GET /stats/timeline` | nothing | **200** OK | Status is 200 OK; Years in order, ransomware never more than added |
+| 96 | Severity<br>`GET /stats/severity` | nothing | **200** OK | Status is 200 OK; Only the six severity names |
+| 97 | Summary<br>`GET /stats/summary` | nothing | **200** OK | Status is 200 OK; All four answers are there |
 
 ### Admin
 
 | # | Request | Sends | Expects | Its tests check |
 |---|---|---|---|---|
-| 88 | List users, as admin<br>`GET /users` | header `x-access-token`: `{{admin_token}}` | **200** OK | Status is 200 OK; Never shows a password hash |
-| 89 | List users, as a normal user<br>`GET /users` | header `x-access-token`: `{{token}}` | **403** Forbidden | Status is 403 Forbidden; Error says: only an admin can do this |
-| 90 | Show the new user<br>`GET /users/{{user_id}}` | header `x-access-token`: `{{admin_token}}` | **200** OK | Status is 200 OK; It is the new user, with no password hash |
-| 91 | Make the new user an admin<br>`PATCH /users/{{user_id}}` | `admin` = `true`<br>header `x-access-token`: `{{admin_token}}` | **200** OK | Status is 200 OK; The new user is now an admin |
-| 92 | The new user can now list users<br>`GET /users` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK |
-| 93 | Take admin away again<br>`PATCH /users/{{user_id}}` | `admin` = `false`<br>header `x-access-token`: `{{admin_token}}` | **200** OK | Status is 200 OK; The new user is not an admin |
-| 94 | Change admin with a bad value<br>`PATCH /users/{{user_id}}` | `admin` = `yes`<br>header `x-access-token`: `{{admin_token}}` | **400** Bad Request | Status is 400 Bad Request; Error says: admin must be true or false |
-| 95 | Wrong method<br>`PUT /users/{{user_id}}` | header `x-access-token`: `{{admin_token}}` | **405** Method Not Allowed | Status is 405 Method Not Allowed |
-| 96 | Unknown address<br>`GET /nothing-here` | nothing | **404** Not Found | Status is 404 Not Found |
-| 97 | Log out the new user<br>`POST /auth/logout` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK; Message says: you are logged out |
-| 98 | Use the logged-out token<br>`GET /auth/me` | header `x-access-token`: `{{token}}` | **401** Unauthorized | Status is 401 Unauthorized; Error says: you logged out with this token |
-| 99 | Refresh after logging out<br>`POST /auth/refresh` | `refresh_token` = `{{refresh_token}}` | **401** Unauthorized | Status is 401 Unauthorized; Error says: refresh token is not valid or has expired |
-| 100 | Delete the new user<br>`DELETE /users/{{user_id}}` | header `x-access-token`: `{{admin_token}}` | **204** No Content | Status is 204 No Content; Sends no body |
-| 101 | Delete them again<br>`DELETE /users/{{user_id}}` | header `x-access-token`: `{{admin_token}}` | **404** Not Found | Status is 404 Not Found; Error says: there is no user |
-| 102 | Log out admin<br>`POST /auth/logout` | header `x-access-token`: `{{admin_token}}` | **200** OK | Status is 200 OK; Message says: you are logged out |
+| 98 | List users, as admin<br>`GET /users` | header `x-access-token`: `{{admin_token}}` | **200** OK | Status is 200 OK; Never shows a password hash |
+| 99 | List users, as a normal user<br>`GET /users` | header `x-access-token`: `{{token}}` | **403** Forbidden | Status is 403 Forbidden; Error says: only an admin can do this |
+| 100 | Show the new user<br>`GET /users/{{user_id}}` | header `x-access-token`: `{{admin_token}}` | **200** OK | Status is 200 OK; It is the new user, with no password hash |
+| 101 | Make the new user an admin<br>`PATCH /users/{{user_id}}` | `admin` = `true`<br>header `x-access-token`: `{{admin_token}}` | **200** OK | Status is 200 OK; The new user is now an admin |
+| 102 | The new user can now list users<br>`GET /users` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK |
+| 103 | Take admin away again<br>`PATCH /users/{{user_id}}` | `admin` = `false`<br>header `x-access-token`: `{{admin_token}}` | **200** OK | Status is 200 OK; The new user is not an admin |
+| 104 | Change admin with a bad value<br>`PATCH /users/{{user_id}}` | `admin` = `yes`<br>header `x-access-token`: `{{admin_token}}` | **400** Bad Request | Status is 400 Bad Request; Error says: admin must be true or false |
+| 105 | Wrong method<br>`PUT /users/{{user_id}}` | header `x-access-token`: `{{admin_token}}` | **405** Method Not Allowed | Status is 405 Method Not Allowed |
+| 106 | Unknown address<br>`GET /nothing-here` | nothing | **404** Not Found | Status is 404 Not Found |
+| 107 | Log out the new user<br>`POST /auth/logout` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK; Message says: you are logged out |
+| 108 | Use the logged-out token<br>`GET /auth/me` | header `x-access-token`: `{{token}}` | **401** Unauthorized | Status is 401 Unauthorized; Error says: you logged out with this token |
+| 109 | Refresh after logging out<br>`POST /auth/refresh` | `refresh_token` = `{{refresh_token}}` | **401** Unauthorized | Status is 401 Unauthorized; Error says: refresh token is not valid or has expired |
+| 110 | Delete the new user<br>`DELETE /users/{{user_id}}` | header `x-access-token`: `{{admin_token}}` | **204** No Content | Status is 204 No Content; Sends no body |
+| 111 | Delete them again<br>`DELETE /users/{{user_id}}` | header `x-access-token`: `{{admin_token}}` | **404** Not Found | Status is 404 Not Found; Error says: there is no user |
+| 112 | Log out admin<br>`POST /auth/logout` | header `x-access-token`: `{{admin_token}}` | **200** OK | Status is 200 OK; Message says: you are logged out |
+
+## Resetting a password by hand
+
+A real reset code or link only arrives by email, so the collection checks the replies and the errors, and the whole reset is tested by hand: steps 3 to 9 with a code, and 10 to 14 with a link. Start Mailpit and set the `SMTP_` lines in `.env` (README Section 5.4), then restart Knight. Use an address outside `example.com`, which Knight never emails; Mailpit accepts any address and sends nothing on.
+
+| # | Request | Sends | Expects | What to check |
+|---|---|---|---|---|
+| 1 | Register<br>`POST /auth/register` | `name` = `Reset Tester`<br>`username` = `resettester`<br>`email` = `resettester@knight.local`<br>`password` = `first-pass-2026-knight` | **201** Created | the account is registered |
+| 2 | Log in<br>`POST /auth/login` | Basic Auth `resettester` / `first-pass-2026-knight` | **200** OK | keep the `token` for step 7 |
+| 3 | Ask for a code<br>`POST /auth/forgot-password` | `email` = `resettester@knight.local` | **202** Accepted | `http://127.0.0.1:8025` shows an email, "Knight: your password reset code", with 6 digits that work for 10 minutes |
+| 4 | A wrong code<br>`POST /auth/reset-password` | `email` = `resettester@knight.local`<br>`code` = any other 6 digits<br>`password` = `second-pass-2026-knight` | **400** Bad Request | that code is wrong or has expired, so ask for a new one |
+| 5 | The right code<br>`POST /auth/reset-password` | the same, with the code from the email | **200** OK | your password is changed, so log in with the new one |
+| 6 | The code again<br>`POST /auth/reset-password` | the same as step 5 | **400** Bad Request | the code works only once |
+| 7 | The old token<br>`GET /auth/me` | header `x-access-token`: the token from step 2 | **401** Unauthorized | your password has been changed, so log in again |
+| 8 | The old password<br>`POST /auth/login` | Basic Auth `resettester` / `first-pass-2026-knight` | **401** Unauthorized | wrong username or password |
+| 9 | The new password<br>`POST /auth/login` | Basic Auth `resettester` / `second-pass-2026-knight` | **200** OK | a new token, which works with `GET /auth/me` |
+| 10 | Ask for a link<br>`POST /auth/forgot-password` | `email` = `resettester@knight.local`<br>`send` = `link` | **202** Accepted | Mailpit shows "Knight: reset your password", with a link to `http://127.0.0.1:5001/reset-password#token=...` that works for 15 minutes |
+| 11 | Open the link | click it in Mailpit | the reset page | a form for the new password |
+| 12 | Set a new password | `third-pass-2026-knight` in both boxes, then **Change my password** | the page says the password is changed | the token has gone from the address bar |
+| 13 | Open the link again | the same link, `third-pass-2026-knight` in both boxes | the page shows an error | that link is wrong, used or has expired, so ask for a new one |
+| 14 | The newest password<br>`POST /auth/login` | Basic Auth `resettester` / `third-pass-2026-knight` | **200** OK | the password from the page works |
+
+Asking 4 times in a row, for codes or links, sends only 3 emails, and after 5 tries with any code, even the right one is refused until the latest code or link expires. A new code or link replaces the one before, so only the newest works. To remove the account afterwards, delete it as admin with `DELETE /users/<user_id>`, or run `python data/seed_users.py`.
 
 ## Load test
 
@@ -208,7 +242,7 @@ Suggested settings: Fixed load, 5 to 10 virtual users, 1 to 2 minutes. Error % a
 | `{{base_url}}` left in the URL, or `Invalid URL` | no environment chosen | choose **Knight** in the top-right corner |
 | **405** `The method is not allowed` | wrong method, e.g. GET on `auth/register` | use the method shown in the tables |
 | **409** on Register a new user | the same username was used before | run the whole collection; it makes a new `{{username}}` each time |
-| **401** on requests after logging in | `{{token}}` is empty or expired | run the Log in request first, or the whole collection |
+| **401** on requests after logging in | `{{token}}` is empty or expired, or the account's password was reset after it was made | run the Log in request first, or the whole collection |
 | Register fails with **400** `password must be at least 16 characters` | an old copy of the collection | import the collection again |
 | Many failures in Assets and exposure | the catalogue is not loaded | `python data/import_data.py` |
-| Requests 58 and 61 fail, and `version_status` is `unknown` in every row | the catalogue was imported before version matching was added, so it has no version ranges | `python data/import_data.py` |
+| Requests 68 and 71 fail, and `version_status` is `unknown` in every row | the catalogue was imported before version matching was added, so it has no version ranges | `python data/import_data.py` |

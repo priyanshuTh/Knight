@@ -21,10 +21,12 @@ services:
       # inside Docker the database is the mongo service, not 127.0.0.1
       DATABASE_URL: mongodb://mongo:27017
       DATABASE_NAME: knight
-      # email goes to mailpit below, unless .env names a real mail server
-      SMTP_HOST: ${SMTP_HOST:-mailpit}
-      SMTP_PORT: ${SMTP_PORT:-1025}
-      SMTP_SECURITY: ${SMTP_SECURITY:-none}
+      # email goes to mailpit below, whatever .env says: 127.0.0.1 there
+      # would be this container. For a real mail server, see README 5.4
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_SECURITY: none
+      SMTP_USERNAME: ""  # mailpit needs no login
     depends_on:
       mongo:
         condition: service_healthy

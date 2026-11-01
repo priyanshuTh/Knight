@@ -29,13 +29,11 @@ def jwt_required(func):
             abort(401, "you logged out with this token, so log in again")
         user = users.find_one({"username": data["username"]},
                               {"username": 1, "admin": 1,
-                               "password_changed_at": 1})
+                               "password_version": 1})
         if user is None:
             abort(401, "this account no longer exists")
-        # tokens made before a password reset stop working
-        changed = user.get("password_changed_at")
-        if changed and data.get("iat", 0) < int(
-                changed.replace(tzinfo=timezone.utc).timestamp()):
+        # a reset adds 1 to the version, so tokens made before it stop working
+        if data.get("password_version", 0) != user.get("password_version", 0):
             abort(401, "your password has been changed, so log in again")
 
         # used by the route and by logout

@@ -10,3 +10,11 @@ data:
   DATABASE_NAME: knight
   CVE_URL: https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves
   EPSS_URL: https://api.first.org/data/v1/epss
+  # email is off until SMTP_HOST is set, README Section 5.4. SMTP_PASSWORD
+  # goes in the knight-secret Secret, not here
+  # SMTP_HOST: smtp.gmail.com
+  # SMTP_PORT: "587"
+  # SMTP_SECURITY: starttls
+  # SMTP_USERNAME: your.address@gmail.com
+  # SMTP_FROM: your.address@gmail.com
+  # RESET_URL: https://knight.example.org/reset-password

@@ -1589,6 +1589,1059 @@
               "body": "{\n  \"error\": \"too many failed logins, try again in 15 minutes\"\n}"
             }
           ]
+        },
+        {
+          "name": "Ask for a reset code",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 202 Accepted, or 503 with no mail server\", function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([202, 503]);",
+                  "});",
+                  "pm.test(\"Says a code was sent if the email is registered\", function () {",
+                  "    if (pm.response.code === 503) {",
+                  "        const error = pm.response.json().error;",
+                  "        pm.expect(error).to.include(\"no mail server is set up\");",
+                  "    } else {",
+                  "        const message = pm.response.json().message;",
+                  "        pm.expect(message).to.include(\"if that email is registered\");",
+                  "    }",
+                  "});",
+                  "// the next request expects exactly this reply for an unknown email",
+                  "pm.environment.set(\"forgot_reply\", JSON.stringify(",
+                  "    {code: pm.response.code, body: pm.response.json()}));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/forgot-password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "forgot-password"
+              ]
+            },
+            "description": "Emails a reset code or a reset link, as the user chooses with `send`:\n`code`, the default, is 6 digits that work for 10 minutes, and `link`\nopens a page for choosing a new password and works for 15 minutes.\nEach works once, and a new one replaces the old. The reply is the\nsame whether or not the email is registered, so nobody can use it to\nfind out who has an account. `example.com` addresses like this one\ncan't receive mail, so no email is sent here.\n\nForm fields: `email`, and `send` (`code` or `link`, `code` if left\nout).\n\n**202** the same reply for any email · **400** a bad or missing email,\nor a bad `send` · **503** no mail server is set up (README Section 5.4)",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "email",
+                  "value": "{{username}}@example.com",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "202 Accepted",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/auth/forgot-password",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "forgot-password"
+                  ]
+                },
+                "description": "Emails a reset code or a reset link, as the user chooses with `send`:\n`code`, the default, is 6 digits that work for 10 minutes, and `link`\nopens a page for choosing a new password and works for 15 minutes.\nEach works once, and a new one replaces the old. The reply is the\nsame whether or not the email is registered, so nobody can use it to\nfind out who has an account. `example.com` addresses like this one\ncan't receive mail, so no email is sent here.\n\nForm fields: `email`, and `send` (`code` or `link`, `code` if left\nout).\n\n**202** the same reply for any email · **400** a bad or missing email,\nor a bad `send` · **503** no mail server is set up (README Section 5.4)",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "email",
+                      "value": "{{username}}@example.com",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "status": "Accepted",
+              "code": 202,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"message\": \"if that email is registered, a reset code has been sent to it, and it works for 10 minutes\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Ask for a code for an unknown email",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 202 Accepted, or 503 with no mail server\", function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([202, 503]);",
+                  "});",
+                  "pm.test(\"The same reply as for a registered email\", function () {",
+                  "    const reply = {code: pm.response.code, body: pm.response.json()};",
+                  "    pm.expect(reply).to.eql(JSON.parse(pm.environment.get(\"forgot_reply\")));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/forgot-password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "forgot-password"
+              ]
+            },
+            "description": "An email nobody registered gets exactly the same reply as a registered\none, and no email is sent.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "email",
+                  "value": "nobody-{{username}}@example.com",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "202 Accepted",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/auth/forgot-password",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "forgot-password"
+                  ]
+                },
+                "description": "An email nobody registered gets exactly the same reply as a registered\none, and no email is sent.",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "email",
+                      "value": "nobody-{{username}}@example.com",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "status": "Accepted",
+              "code": 202,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"message\": \"if that email is registered, a reset code has been sent to it, and it works for 10 minutes\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Ask for a code with a bad email",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error says: email must look like name@example.com\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"email must look like name@example.com\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/forgot-password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "forgot-password"
+              ]
+            },
+            "description": "`email` must look like an email address.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "email",
+                  "value": "not-an-email",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/auth/forgot-password",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "forgot-password"
+                  ]
+                },
+                "description": "`email` must look like an email address.",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "email",
+                      "value": "not-an-email",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"email must look like name@example.com\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Ask for a reset link",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 202 Accepted, or 503 with no mail server\", function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([202, 503]);",
+                  "});",
+                  "pm.test(\"Says a link was sent if the email is registered\", function () {",
+                  "    if (pm.response.code === 503) {",
+                  "        const error = pm.response.json().error;",
+                  "        pm.expect(error).to.include(\"no mail server is set up\");",
+                  "    } else {",
+                  "        const message = pm.response.json().message;",
+                  "        pm.expect(message).to.include(\"a reset link has been sent\");",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/forgot-password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "forgot-password"
+              ]
+            },
+            "description": "`send` = `link` emails a link instead of a code. It opens Knight's\nreset page, works once, and works for 15 minutes.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "email",
+                  "value": "{{username}}@example.com",
+                  "type": "text"
+                },
+                {
+                  "key": "send",
+                  "value": "link",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "202 Accepted",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/auth/forgot-password",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "forgot-password"
+                  ]
+                },
+                "description": "`send` = `link` emails a link instead of a code. It opens Knight's\nreset page, works once, and works for 15 minutes.",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "email",
+                      "value": "{{username}}@example.com",
+                      "type": "text"
+                    },
+                    {
+                      "key": "send",
+                      "value": "link",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "status": "Accepted",
+              "code": 202,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"message\": \"if that email is registered, a reset link has been sent to it, and it works for 15 minutes\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Ask for a reset with a bad send",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error says: send must be one of: code, link\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"send must be one of: code, link\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/forgot-password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "forgot-password"
+              ]
+            },
+            "description": "`send` must be `code` or `link`.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "email",
+                  "value": "{{username}}@example.com",
+                  "type": "text"
+                },
+                {
+                  "key": "send",
+                  "value": "sms",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/auth/forgot-password",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "forgot-password"
+                  ]
+                },
+                "description": "`send` must be `code` or `link`.",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "email",
+                      "value": "{{username}}@example.com",
+                      "type": "text"
+                    },
+                    {
+                      "key": "send",
+                      "value": "sms",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"send must be one of: code, link\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Reset with a code that is not 6 digits",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error says: code must be the 6 digits from the email\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"code must be the 6 digits from the email\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/reset-password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "reset-password"
+              ]
+            },
+            "description": "Sets a new password, using the code or the link from the email, and\nlogs the user out everywhere: their refresh tokens are deleted, and\ntokens made before the reset are refused.\n\nForm fields: either `email` and `code` (the 6 digits from the email),\nor `token` (from the link, which Knight's reset page sends by\nitself); and `password`, the new one, with the same rules as\nregistering.\n\n**200** changed · **400** a field is missing or wrong, or the code or\nlink is wrong, used or expired\n\nA real code or link needs a mail server, so the whole reset is tested\nby hand with Mailpit (TESTING.md). This request checks the code is 6\ndigits.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "email",
+                  "value": "{{username}}@example.com",
+                  "type": "text"
+                },
+                {
+                  "key": "code",
+                  "value": "12ab",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "new-pass-2026-knight",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/auth/reset-password",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "reset-password"
+                  ]
+                },
+                "description": "Sets a new password, using the code or the link from the email, and\nlogs the user out everywhere: their refresh tokens are deleted, and\ntokens made before the reset are refused.\n\nForm fields: either `email` and `code` (the 6 digits from the email),\nor `token` (from the link, which Knight's reset page sends by\nitself); and `password`, the new one, with the same rules as\nregistering.\n\n**200** changed · **400** a field is missing or wrong, or the code or\nlink is wrong, used or expired\n\nA real code or link needs a mail server, so the whole reset is tested\nby hand with Mailpit (TESTING.md). This request checks the code is 6\ndigits.",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "email",
+                      "value": "{{username}}@example.com",
+                      "type": "text"
+                    },
+                    {
+                      "key": "code",
+                      "value": "12ab",
+                      "type": "text"
+                    },
+                    {
+                      "key": "password",
+                      "value": "new-pass-2026-knight",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"code must be the 6 digits from the email\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Reset with a wrong code",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error says: that code is wrong or has expired, so ask for a new one\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"that code is wrong or has expired, so ask for a new one\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/reset-password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "reset-password"
+              ]
+            },
+            "description": "A wrong code gives **400 Bad Request**. Every try counts, and after 5\nthe code stops working.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "email",
+                  "value": "{{username}}@example.com",
+                  "type": "text"
+                },
+                {
+                  "key": "code",
+                  "value": "000000",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "new-pass-2026-knight",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/auth/reset-password",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "reset-password"
+                  ]
+                },
+                "description": "A wrong code gives **400 Bad Request**. Every try counts, and after 5\nthe code stops working.",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "email",
+                      "value": "{{username}}@example.com",
+                      "type": "text"
+                    },
+                    {
+                      "key": "code",
+                      "value": "000000",
+                      "type": "text"
+                    },
+                    {
+                      "key": "password",
+                      "value": "new-pass-2026-knight",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"that code is wrong or has expired, so ask for a new one\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Reset with a short password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error says: password must be at least 16 characters\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"password must be at least 16 characters\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/reset-password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "reset-password"
+              ]
+            },
+            "description": "The new password has the same rules as registering: at least 16\ncharacters.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "email",
+                  "value": "{{username}}@example.com",
+                  "type": "text"
+                },
+                {
+                  "key": "code",
+                  "value": "123456",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "short",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/auth/reset-password",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "reset-password"
+                  ]
+                },
+                "description": "The new password has the same rules as registering: at least 16\ncharacters.",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "email",
+                      "value": "{{username}}@example.com",
+                      "type": "text"
+                    },
+                    {
+                      "key": "code",
+                      "value": "123456",
+                      "type": "text"
+                    },
+                    {
+                      "key": "password",
+                      "value": "short",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"password must be at least 16 characters\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Reset with a wrong link",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error says: that link is wrong, used or has expired, so ask for a new one\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"that link is wrong, used or has expired, so ask for a new one\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/reset-password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "reset-password"
+              ]
+            },
+            "description": "A token that is wrong, used or expired gives **400 Bad Request**. The\ntoken is 43 random characters, so it can't be guessed.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "token",
+                  "value": "not-a-real-token",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "new-pass-2026-knight",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/auth/reset-password",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "reset-password"
+                  ]
+                },
+                "description": "A token that is wrong, used or expired gives **400 Bad Request**. The\ntoken is 43 random characters, so it can't be guessed.",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "token",
+                      "value": "not-a-real-token",
+                      "type": "text"
+                    },
+                    {
+                      "key": "password",
+                      "value": "new-pass-2026-knight",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"that link is wrong, used or has expired, so ask for a new one\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Reset with both a code and a link",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error says: send either the token from the link, or your email and the code\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"send either the token from the link, or your email and the code\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/reset-password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "reset-password"
+              ]
+            },
+            "description": "Send the code or the link's token, not both.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "email",
+                  "value": "{{username}}@example.com",
+                  "type": "text"
+                },
+                {
+                  "key": "code",
+                  "value": "123456",
+                  "type": "text"
+                },
+                {
+                  "key": "token",
+                  "value": "not-a-real-token",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "new-pass-2026-knight",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/auth/reset-password",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "reset-password"
+                  ]
+                },
+                "description": "Send the code or the link's token, not both.",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "email",
+                      "value": "{{username}}@example.com",
+                      "type": "text"
+                    },
+                    {
+                      "key": "code",
+                      "value": "123456",
+                      "type": "text"
+                    },
+                    {
+                      "key": "token",
+                      "value": "not-a-real-token",
+                      "type": "text"
+                    },
+                    {
+                      "key": "password",
+                      "value": "new-pass-2026-knight",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"send either the token from the link, or your email and the code\"\n}"
+            }
+          ]
         }
       ]
     },
