@@ -695,7 +695,10 @@
                   "    pm.expect(pm.response.json()).to.not.have.property(\"password\");",
                   "});",
                   "// Save the new user's ID for the Admin folder",
-                  "pm.environment.set(\"user_id\", pm.response.json()._id);"
+                  "pm.environment.set(\"user_id\", pm.response.json()._id);",
+                  "pm.test(\"Alert emails are on for a new account\", function () {",
+                  "    pm.expect(pm.response.json().email_alerts).to.eql(true);",
+                  "});"
                 ]
               }
             }
@@ -759,7 +762,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"_id\": \"6ae0190355f5ce48a4c7d8ce\",\n  \"name\": \"Test User\",\n  \"username\": \"tester1793071362918\",\n  \"email\": \"tester1793071362918@example.com\",\n  \"admin\": false,\n  \"created_at\": \"2026-10-27\",\n  \"assets\": [],\n  \"fixed\": []\n}"
+              "body": "{\n  \"_id\": \"6ae0190355f5ce48a4c7d8ce\",\n  \"name\": \"Test User\",\n  \"username\": \"tester1793071362918\",\n  \"email\": \"tester1793071362918@example.com\",\n  \"admin\": false,\n  \"email_alerts\": true,\n  \"created_at\": \"2026-10-27\",\n  \"assets\": [],\n  \"fixed\": []\n}"
             }
           ]
         },
@@ -832,6 +835,372 @@
               ],
               "cookie": [],
               "body": "{\n  \"error\": \"log in first, then send your token in the x-access-token header\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Turn off alert emails",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Says alert emails are off\", function () {",
+                  "    pm.expect(pm.response.json().email_alerts).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Changes my own settings. For now there is one: `email_alerts`, which\nsays whether my alerts are emailed to me as well as listed in the API.\nIt is on for a new account.\n\n**200** · **400** a bad value, an unknown field or no field · **401**",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "email_alerts",
+                  "value": "false",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/me",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "me"
+                  ]
+                },
+                "description": "Changes my own settings. For now there is one: `email_alerts`, which\nsays whether my alerts are emailed to me as well as listed in the API.\nIt is on for a new account.\n\n**200** · **400** a bad value, an unknown field or no field · **401**",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "email_alerts",
+                      "value": "false",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"email_alerts\": false\n}"
+            }
+          ]
+        },
+        {
+          "name": "Alert emails are off",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"The account says email_alerts is false\", function () {",
+                  "    pm.expect(pm.response.json().email_alerts).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "description": "The change is saved on the account."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/me",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "me"
+                  ]
+                },
+                "description": "The change is saved on the account."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"_id\": \"6ae0190355f5ce48a4c7d8ce\",\n  \"name\": \"Test User\",\n  \"username\": \"tester1793071362918\",\n  \"email\": \"tester1793071362918@example.com\",\n  \"admin\": false,\n  \"email_alerts\": false,\n  \"created_at\": \"2026-10-27\",\n  \"assets\": [],\n  \"fixed\": []\n}"
+            }
+          ]
+        },
+        {
+          "name": "Change a setting with a bad value",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error says: email_alerts must be true or false\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"email_alerts must be true or false\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "description": "`email_alerts` must be `true` or `false`.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "email_alerts",
+                  "value": "maybe",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/me",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "me"
+                  ]
+                },
+                "description": "`email_alerts` must be `true` or `false`.",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "email_alerts",
+                      "value": "maybe",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"email_alerts must be true or false\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Change no settings",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error says: send at least one field to change\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"send at least one field to change\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "description": "A PATCH with no fields gives **400 Bad Request**."
+          },
+          "response": [
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/me",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "me"
+                  ]
+                },
+                "description": "A PATCH with no fields gives **400 Bad Request**."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"send at least one field to change\"\n}"
             }
           ]
         },

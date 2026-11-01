@@ -1,10 +1,16 @@
 """
 Alerts for the users whose software a newly imported vulnerability
-affects. Users read them with GET /users/me/alerts
+affects. Users read them with GET /users/me/alerts, and get them by
+email when an SMTP server is set up
 """
-from datetime import datetime
+from collections import defaultdict
+from datetime import datetime, timedelta
 import common  # noqa: F401
 from cpe import cpe_name
+from mail import can_receive_mail, mail_settings, send_emails
+
+# older alerts are not emailed any more, they are out of date by then
+EMAIL_WITHIN = timedelta(days=7)
 
 
 def same_text(first, second):
@@ -43,11 +49,69 @@ def create_alerts(db, documents):
                     "product": asset["product"],
                     "asset_id": asset["_id"],
                     "created_at": datetime.now(),
+                    "emailed_at": None,
                     "user_id": user["_id"],
                 })
     if alerts:
         db.alerts.insert_many(alerts)
     return len(alerts)
+
+
+def alert_email(user, alerts):
+    """(to, subject, text) of one user's summary of new alerts"""
+    count = len(alerts)
+    things = "vulnerability" if count == 1 else "vulnerabilities"
+    lines = [f"Hello {user.get('name') or user['username']},", "",
+             f"CISA has listed {count} new exploited {things} in software "
+             "you told Knight you run:", ""]
+    for alert in alerts:
+        lines.append(f"- {alert['cve_id']}: {alert['name']} "
+                     f"(your {alert['vendor']} {alert['product']})")
+    lines += ["",
+              "GET /api/v1/users/me/exposure shows how urgent each one is, "
+              "and whether your version is affected.",
+              "",
+              "To stop these emails, send PATCH /api/v1/auth/me with "
+              "email_alerts=false.",
+              "",
+              "Knight"]
+    return user["email"], f"Knight: {count} new exploited {things} in " \
+                          "your software", "\n".join(lines)
+
+
+def email_alerts(db):
+    """Email each user one summary of their alerts not emailed yet
+    Returns how many users were emailed, None if no SMTP server is set
+    MailFailed if it can't be used, then the alerts wait for the next run
+    """
+    if mail_settings() is None:
+        return None
+    since = datetime.now() - EMAIL_WITHIN
+    waiting = defaultdict(list)
+    for alert in db.alerts.find({"emailed_at": None,
+                                 "created_at": {"$gte": since}}):
+        waiting[alert["user_id"]].append(alert)
+    messages, alert_ids = [], {}
+    for user in db.users.find({"_id": {"$in": list(waiting)}},
+                              {"username": 1, "name": 1, "email": 1,
+                               "email_alerts": 1}):
+        # email_alerts is missing on accounts made before it existed
+        if (user.get("email_alerts") is False
+                or not can_receive_mail(user.get("email"))):
+            continue
+        messages.append(alert_email(user, waiting[user["_id"]]))
+        alert_ids[user["email"]] = [a["_id"] for a in waiting[user["_id"]]]
+    if not messages:
+        return 0
+    refused = send_emails(messages)
+    if refused:
+        common.warn(f"The mail server refused {', '.join(refused)}, so "
+                    "their alerts wait for the next import")
+    sent = [alert_id for email, ids in alert_ids.items()
+            if email not in refused for alert_id in ids]
+    db.alerts.update_many({"_id": {"$in": sent}},
+                          {"$set": {"emailed_at": datetime.now()}})
+    return len(messages) - len(refused)
 
 
 def remove_alerts(db, cve_ids):

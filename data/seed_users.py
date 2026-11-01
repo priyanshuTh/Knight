@@ -38,6 +38,8 @@ def user(name, username, password, admin=False, assets=None, fixed=None):
         "email": f"{username}@example.com",
         "password": hash_password(password),
         "admin": admin,
+        # example.com can't receive mail, so these get no emails anyway
+        "email_alerts": True,
         "created_at": days_ago(100),
         "assets": assets or [],
         "fixed": fixed or [],

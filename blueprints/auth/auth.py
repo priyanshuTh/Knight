@@ -13,8 +13,8 @@ from werkzeug.exceptions import TooManyRequests
 
 from decorators import jwt_required
 from globals import SECRET_KEY, db
-from validation import (BCRYPT_LIMIT, check_names, hash_password, to_email,
-                        to_password, to_text, to_username)
+from validation import (BCRYPT_LIMIT, check_names, hash_password, to_bool,
+                        to_email, to_password, to_text, to_username)
 
 auth_bp = Blueprint("auth_bp", __name__)
 users = db.users
@@ -74,6 +74,7 @@ def register():
         "email": to_email(request.form.get("email")),
         "password": hash_password(to_password(request.form.get("password"))),
         "admin": False,  # only an admin can promote someone
+        "email_alerts": True,  # PATCH auth/me turns them off
         "created_at": datetime.now(),
         "assets": [],
         "fixed": [],
@@ -162,3 +163,16 @@ def logout():
 def show_me():
     user = users.find_one({"_id": g.user["_id"]}, {"password": 0})
     return make_response(jsonify(user), 200)
+
+
+@auth_bp.route("/auth/me", methods=["PATCH"])
+@jwt_required
+def change_me():
+    """My settings: for now, whether my alerts are emailed too"""
+    check_names(request.form, ["email_alerts"], "field")
+    if "email_alerts" not in request.form:
+        abort(400, "send at least one field to change")
+    email_alerts = to_bool("email_alerts", request.form["email_alerts"])
+    users.update_one({"_id": g.user["_id"]},
+                     {"$set": {"email_alerts": email_alerts}})
+    return make_response(jsonify({"email_alerts": email_alerts}), 200)

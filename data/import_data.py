@@ -10,9 +10,10 @@ from pymongo.errors import BulkWriteError, PyMongoError
 from common import (COLLECTION, IMPORTS_COLLECTION, KEV_FILE, ImportFailed,
                     create_indexes, kev_fingerprint, load_kev_file,
                     open_database, run_script, warn)
-from alerts import create_alerts, remove_alerts
+from alerts import create_alerts, email_alerts, remove_alerts
 from cve_records import empty_detail
 from documents import build_documents, load_epss
+from mail import MailFailed
 # accounts made by generate_users.py, their notes do not keep an old CVE
 from validation import DUMMY_USERNAME
 
@@ -151,6 +152,12 @@ def main():
         save_import_info(db, version, entries, documents, kept)
         alerted = 0 if first_import else create_alerts(db, added)
         remove_alerts(db, removed)
+        try:
+            emailed = email_alerts(db)  # also any a failed run left behind
+        except MailFailed as e:
+            warn(f"{e}. The alerts are in the API, and the next import "
+                 "tries the emails again")
+            emailed = 0
 
     print(f"Saved {len(documents)} vulnerabilities ({len(added)} added, "
           f"{updated} updated, {len(removed)} removed"
@@ -158,6 +165,11 @@ def main():
     if alerted:
         print(f"Made {alerted} alert{'s' if alerted > 1 else ''} for users "
               "who run the software of a new vulnerability")
+        if emailed is None:
+            print("SMTP_HOST is not set, so the alerts were not emailed")
+    if emailed:
+        print(f"Emailed {emailed} user{'s' if emailed > 1 else ''} "
+              "their new alerts")
     scored = sum(1 for document in documents if document.get("cvss"))
     print(f"{scored} of them have a CVSS score")
     no_record = sum(1 for document in documents if "cvss" not in document)
