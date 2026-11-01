@@ -1,19 +1,17 @@
-"""Register, login, refresh, logout and the current user."""
+"""Register, login, refresh, logout and current user"""
 import hashlib
 import math
 import secrets
 from datetime import datetime, timedelta, timezone
-
 import bcrypt
 import jwt
 from bson import ObjectId
 from flask import Blueprint, abort, g, jsonify, make_response, request
 from pymongo.errors import DuplicateKeyError
 from werkzeug.exceptions import TooManyRequests
-
 from decorators import jwt_required
 from globals import SECRET_KEY, db
-from validation import (BCRYPT_LIMIT, check_names, hash_password, to_bool,
+from validation import (BCRYPT_LIMIT, check_names, hash_password, to_bool, 
                         to_email, to_password, to_text, to_username)
 
 auth_bp = Blueprint("auth_bp", __name__)
@@ -31,13 +29,13 @@ LOCKOUT = timedelta(minutes=15)
 
 def hashed(token):
     """Refresh tokens are stored hashed, like passwords. SHA-256 is enough
-    for a long random token, bcrypt is for passwords people can guess
+    for a long random token, bcrypt for passwords 
     """
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
 def access_token(user, session_id):
-    """30-minute JWT, sid ties it to the refresh token's session"""
+    """30 minute JWT, sid ties it to the refresh token session"""
     return jwt.encode({
         "username": user["username"],
         "admin": user["admin"],
@@ -54,7 +52,7 @@ def check_not_locked(username):
         {"expires_at": 1}).sort("expires_at", 1))
     if len(recent) < MOST_FAILED_LOGINS:
         return
-    # free again once enough of the oldest failures have expired
+    # free again once oldest failures have expired
     free_at = recent[len(recent) - MOST_FAILED_LOGINS]["expires_at"]
     wait = (free_at.replace(tzinfo=timezone.utc) - now).total_seconds()
     minutes = max(1, math.ceil(wait / 60))
@@ -97,12 +95,12 @@ def login():
     if auth is None or not auth.username or not auth.password:
         abort(401, "send your username and password using Basic Auth")
     username = auth.username.strip().lower()
-    check_not_locked(username)  # before the password, so it can't be tried
+    check_not_locked(username)  # before the password, so it can not be tried
     user = users.find_one({"username": username})
     password = auth.password.encode("utf-8")
     if (user is None or len(password) > BCRYPT_LIMIT
             or not bcrypt.checkpw(password, user["password"].encode())):
-        # unknown usernames count too, so a lockout doesn't say who exists
+        # unknown usernames count too, so a lockout does not say who exists
         failed_logins.insert_one({
             "username": username,
             "expires_at": datetime.now(timezone.utc) + LOCKOUT,
@@ -130,7 +128,7 @@ def refresh():
                         100)
     new_token = secrets.token_urlsafe(32)
     now = datetime.now(timezone.utc)
-    # swapped in one step, so two requests can't both use the same one
+    # swapped in one step, so two requests can not use the same one
     session = refresh_tokens.find_one_and_update(
         {"token_hash": hashed(old_token), "expires_at": {"$gt": now}},
         {"$set": {"token_hash": hashed(new_token),
@@ -152,7 +150,7 @@ def refresh():
 @jwt_required
 def logout():
     blacklist.insert_one({"token": g.token, "expires_at": g.expires_at})
-    # this session's refresh token stops working too
+    # session refresh token stops working too
     if g.session_id and ObjectId.is_valid(g.session_id):
         refresh_tokens.delete_one({"_id": ObjectId(g.session_id)})
     return make_response(jsonify({"message": "you are logged out"}), 200)
@@ -168,7 +166,7 @@ def show_me():
 @auth_bp.route("/auth/me", methods=["PATCH"])
 @jwt_required
 def change_me():
-    """My settings: for now, whether my alerts are emailed too"""
+    """set whether alerts are emailed too"""
     check_names(request.form, ["email_alerts"], "field")
     if "email_alerts" not in request.form:
         abort(400, "send at least one field to change")

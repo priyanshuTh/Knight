@@ -1,6 +1,5 @@
 """Catalogue reports, built with aggregation pipelines"""
 from flask import Blueprint, jsonify, make_response, request
-
 from globals import db
 from validation import check_names, to_whole_number
 
@@ -15,7 +14,7 @@ SEVERITY_NAMES = {0: "none", 0.1: "low", 4: "medium", 7: "high",
 
 
 def read_top(args):
-    """Read top, default 10."""
+    """Read top, default 10, maximum 100"""
     check_names(args, ["top"], "parameter")
     return to_whole_number("top", args.get("top", "10"), 1, 100)
 

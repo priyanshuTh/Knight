@@ -1,6 +1,6 @@
 """
-Alerts for the users whose software a newly imported vulnerability
-affects. Users read them with GET /users/me/alerts, and get them by
+Alerts for the users whose software are newly imported vulnerability
+affected. Users read them with GET /users/me/alerts, and get them by
 email when an SMTP server is set up
 """
 from collections import defaultdict
@@ -58,7 +58,7 @@ def create_alerts(db, documents):
 
 
 def alert_email(user, alerts):
-    """(to, subject, text) of one user's summary of new alerts"""
+    """(to, subject, text) of one user summary of new alerts"""
     count = len(alerts)
     things = "vulnerability" if count == 1 else "vulnerabilities"
     lines = [f"Hello {user.get('name') or user['username']},", "",

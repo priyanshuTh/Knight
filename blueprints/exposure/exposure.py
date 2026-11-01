@@ -1,6 +1,5 @@
-"""Exposure report: which KEV entries affect my software."""
+"""Exposure report: which KEV entries affect software"""
 from flask import Blueprint, g, jsonify, make_response, request
-
 from cpe import cpe_name
 from decorators import jwt_required
 from globals import db
@@ -13,7 +12,7 @@ users = db.users
 
 PARAMETERS = ["page", "page_size", "min_priority", "ransomware", "fixed",
               "overdue", "version_status"]
-# the same three words as the CVE records use
+# the same three words as CVE records use
 VERSION_STATUSES = ["affected", "unaffected", "unknown"]
 # Cyber Essentials: CVSS 7+ has to be fixed within 14 days
 SERIOUS_SCORE = 7
@@ -24,7 +23,7 @@ HIGHEST_PRIORITY = 21
 
 
 def build_filter(args):
-    """Filters applied to the rows after they are built."""
+    """Filters applied to the rows after they are built"""
     conditions = {}
     if "min_priority" in args:
         conditions["priority"] = {
@@ -45,7 +44,7 @@ def build_filter(args):
 
 
 def my_assets(user_id):
-    """My assets, each with the sort key and first number of its version,
+    """each with the sort key and first number of its version,
     and the vendor:product of its CPE name
     """
     user = users.find_one({"_id": user_id}, {"assets": 1}) or {}
@@ -58,7 +57,7 @@ def my_assets(user_id):
 
 
 def same_name():
-    """True if a vulnerability has the asset's vendor and product,
+    """True if a vulnerability has the asset vendor and product,
     ignoring capitals: CISA spells some products two ways (Drupal core /
     Drupal Core)
     """
@@ -69,7 +68,7 @@ def same_name():
 
 
 def in_a_range():
-    """True if the asset's version is inside one of the CVE's ranges"""
+    """True if the asset version is inside one of the CVE ranges"""
     return {"$anyElementTrue": [{"$map": {
         "input": "$match.version_check.ranges",
         "as": "range",
@@ -85,7 +84,7 @@ def in_a_range():
 
 def exposure_pipeline(user_id, assets, conditions):
     """Aggregation pipeline for the exposure report
-    assets come from my_assets(), as MongoDB can't make the version keys
+    assets come from my_assets(), as MongoDB can not make the version keys
     """
     return [
         # logged-in user
@@ -97,7 +96,7 @@ def exposure_pipeline(user_id, assets, conditions):
         # one doc per asset
         {"$unwind": "$assets"},
 
-        # join vulnerabilities on vendor + product, or on the asset's CPE
+        # join vulnerabilities on vendor + product, or on the asset CPE
         # name being one the CVE record lists
         {"$lookup": {
             "from": "vulnerabilities",
@@ -109,7 +108,7 @@ def exposure_pipeline(user_id, assets, conditions):
                     same_name(),
                     {"$in": ["$$cpe", {"$ifNull": ["$cpes", []]}]},
                 ]}}},
-                # say how it matched, the name first
+                # says how it matched, the name first
                 {"$set": {"matched_by": {
                     "$cond": [same_name(), "name", "cpe"]}}},
             ],
@@ -128,7 +127,7 @@ def exposure_pipeline(user_id, assets, conditions):
                  "then": "unknown"},
                 {"case": in_a_range(), "then": "affected"},
                 # only if the record uses the same first number, so a
-                # different numbering such as Exchange 2019 isn't misread
+                # different numbering such as Exchange 2019 is not misread
                 {"case": {"$and": [
                     "$match.version_check.complete",
                     {"$in": ["$assets.version_major",
@@ -161,8 +160,8 @@ def exposure_pipeline(user_id, assets, conditions):
             }},
         }},
 
-        # overdue = not fixed, CVSS 7+, open over 14 days and my version
-        # isn't known to be safe
+        # overdue = not fixed, CVSS 7+, open over 14 days and version
+        # is not known to be safe
         {"$addFields": {
             "is_unaffected": {"$eq": ["$version_status", "unaffected"]},
             "is_overdue": {"$and": [

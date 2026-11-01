@@ -1,4 +1,4 @@
-# Runs data/daily_update.py every day at 06:00 UTC: CISA's new catalogue
+# Runs data/daily_update.py every day at 06:00 UTC: CISA new catalogue
 # if there is one, otherwise fresh EPSS scores, then alerts for new entries
 # To run it now: kubectl create job --from=cronjob/knight-daily-update knight-update-now -n knight
 apiVersion: batch/v1

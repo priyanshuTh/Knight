@@ -1,15 +1,12 @@
 """Endpoints for the software each user runs"""
 import re
 from datetime import datetime
-
 from bson import ObjectId
 from flask import Blueprint, abort, g, jsonify, make_response, request, url_for
-
 from cpe import cpe_name, parse_cpe
 from decorators import jwt_required
 from globals import db
-from validation import (check_names, check_object_id, to_bool, to_cpe,
-                        to_importance, to_text)
+from validation import (check_names, check_object_id, to_bool, to_cpe, to_importance, to_text)
 
 assets_bp = Blueprint("assets_bp", __name__)
 users = db.users
@@ -32,7 +29,7 @@ def exactly(text):
 
 
 def catalogue_spelling(vendor, product):
-    """Use the catalogue's spelling, e.g. log4j2 -> Log4j2."""
+    """Use the catalogue spelling, e.g. log4j2 -> Log4j2"""
     match = vulnerabilities.find_one(
         {"vendor": exactly(vendor), "product": exactly(product)},
         {"vendor": 1, "product": 1})
@@ -58,7 +55,7 @@ def known_query(vendor, product, cpe):
 
 
 def runs_software(vulnerability):
-    """True if one of my assets matches the vulnerability, by name or CPE
+    """True if one of assets matches vulnerability, by name or CPE
     Used by fixed
     """
     user = users.find_one({"_id": g.user["_id"]}, {"assets": 1}) or {}
@@ -71,7 +68,7 @@ def runs_software(vulnerability):
 
 
 def find_asset(asset_id):
-    """Get one of my assets or 404."""
+    """Get one of assets or 404"""
     user = users.find_one({"_id": g.user["_id"], "assets._id": asset_id},
                           {"_id": 0, "assets.$": 1})
     if user is None:
@@ -166,6 +163,6 @@ def delete_asset(asset_id):
                               {"$pull": {"assets": {"_id": asset_id}}})
     if result.matched_count == 0:
         abort(404, f"you have no asset {asset_id}")
-    # its alerts are about software I no longer run
+    # it alerts are about software it no longer run
     db.alerts.delete_many({"user_id": g.user["_id"], "asset_id": asset_id})
     return make_response("", 204)

@@ -8,7 +8,6 @@ import os
 import smtplib
 import ssl
 from email.message import EmailMessage
-
 import config  # noqa: F401, loads .env
 
 SECURITY = ["starttls", "ssl", "none"]
@@ -70,14 +69,14 @@ def connect(settings):
         if settings["username"]:
             server.login(settings["username"], settings["password"])
     except BaseException:
-        server.close()  # don't leave it open if TLS or the login fails
+        server.close()  # do not leave it open if TLS or the login fails
         raise
     return server
 
 
 def send_emails(messages):
     """Send (to, subject, text) emails over one connection
-    Returns the addresses the server refused, MailFailed if it can't be used
+    Returns the addresses the server refused, MailFailed if it can not be used
     """
     settings = mail_settings()
     if settings is None:

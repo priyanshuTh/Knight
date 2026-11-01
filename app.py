@@ -17,7 +17,7 @@ from blueprints.vulnerabilities.vulnerabilities import vulnerabilities_bp
 
 
 class KnightJSONProvider(DefaultJSONProvider):
-    """JSON for ObjectIds and dates."""
+    """JSON for ObjectIds and dates"""
     sort_keys = False  # keep fields in the order they were saved
     ensure_ascii = False  # allow accents and dashes
 
@@ -53,7 +53,7 @@ def http_error(error):
 
 @app.errorhandler(ConnectionFailure)
 def database_unavailable(error):
-    """MongoDB is down or can't be reached."""
+    """MongoDB is down or can not be reached"""
     app.logger.error("MongoDB connection failed: %s", error)
     return make_response(jsonify(
         {"error": "the database is not available, try again later"}), 503)

@@ -6,7 +6,6 @@ Running it again replaces the dummy users from the last run
 """
 import random
 import sys
-
 from bson import ObjectId
 from pymongo import UpdateOne
 

@@ -93,7 +93,7 @@ def range_start(text):
 def entry_ranges(entry):
     """Affected ranges in one versions entry of a CVE record, as
     {"from", "before"} version keys, where None is an open end
-    None if the entry can't be read
+    None if the entry can not be read
     """
     if entry.get("versionType") == "git":  # commit hashes
         return None

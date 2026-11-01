@@ -134,7 +134,7 @@ def kev_fingerprint(entries):
 
 
 def write_file_safely(path, content):
-    """Write to a .part file then rename, so no half-written files"""
+    """Write to a .part file then rename, so no half written files are left behind"""
     part_path = path + ".part"
     try:
         with open(part_path, "wb") as f:

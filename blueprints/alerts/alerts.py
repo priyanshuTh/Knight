@@ -1,6 +1,5 @@
-"""Alerts: new vulnerabilities in my software, made by the import"""
+"""Alerts: new vulnerabilities in software, made by the import"""
 from flask import Blueprint, abort, g, jsonify, make_response, request
-
 from decorators import jwt_required
 from globals import db
 from validation import check_names, check_object_id, page_reply, read_page

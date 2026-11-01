@@ -4,7 +4,6 @@ CVE record and EPSS score
 """
 import json
 import os
-
 from common import EPSS_FILE, date_parser, get_cve_id, warn
 from cve_records import add_cve_detail
 

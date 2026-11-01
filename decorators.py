@@ -1,10 +1,8 @@
 """Route decorators for login and admin checks"""
 from datetime import datetime, timezone
 from functools import wraps
-
 import jwt
 from flask import abort, g, request
-
 from globals import SECRET_KEY, db
 
 users = db.users
@@ -30,9 +28,15 @@ def jwt_required(func):
         if blacklist.find_one({"token": token}):
             abort(401, "you logged out with this token, so log in again")
         user = users.find_one({"username": data["username"]},
-                              {"username": 1, "admin": 1})
+                              {"username": 1, "admin": 1,
+                               "password_changed_at": 1})
         if user is None:
             abort(401, "this account no longer exists")
+        # tokens made before a password reset stop working
+        changed = user.get("password_changed_at")
+        if changed and data.get("iat", 0) < int(
+                changed.replace(tzinfo=timezone.utc).timestamp()):
+            abort(401, "your password has been changed, so log in again")
 
         # used by the route and by logout
         g.user = user

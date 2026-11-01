@@ -9,11 +9,11 @@ load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
 
 class SettingsError(Exception):
-    """A setting is missing or invalid."""
+    """A setting is missing or invalid"""
 
 
 def get_setting(name, default=None):
-    """Get a setting from .env, or the default."""
+    """Get a setting from .env, or the default"""
     value = os.getenv(name, "").strip() or default
     if not value:
         raise SettingsError(f"{name} is missing from the .env file")

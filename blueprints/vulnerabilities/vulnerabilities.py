@@ -1,10 +1,8 @@
 """Vulnerability endpoints: list, search, filters and CRUD"""
 import re
 from datetime import datetime
-
 from flask import Blueprint, abort, jsonify, make_response, request, url_for
 from pymongo.errors import DuplicateKeyError
-
 from cpe import cpe_name
 from decorators import admin_required, jwt_required
 from globals import db
@@ -28,7 +26,7 @@ SORTS = {"date_added": "date_added", "date_published": "date_published",
 
 
 def not_in_catalogue(cve_id):
-    """The 404 for a CVE ID Knight doesn't have, used by notes and fixed"""
+    """The 404 for a CVE ID Knight does not have, used by notes and fixed"""
     abort(404, f"{cve_id} is not in the catalogue")
 
 
@@ -41,7 +39,7 @@ def find_vulnerability(cve_id, fields=None):
 
 
 def between(args, low_name, high_name, convert):
-    """Build a $gte/$lte range from two parameters."""
+    """Build a $gte/$lte range from two parameters"""
     limits = {}
     if low_name in args:
         limits["$gte"] = convert(low_name, args[low_name])
@@ -53,7 +51,7 @@ def between(args, low_name, high_name, convert):
 
 
 def build_filter(args):
-    """Build the MongoDB query from the query string."""
+    """Build the MongoDB query from the query string"""
     query = {}
     if "vendor" in args:
         query["vendor"] = {"$in": to_list("vendor", args["vendor"])}
@@ -83,7 +81,7 @@ def build_filter(args):
 
 
 def read_sort(args):
-    """Sort order. A text search sorts by relevance by default."""
+    """Sort order and a text search sorts by relevance by default"""
     order = to_choice("order", args.get("order", "desc"), ["asc", "desc"])
     if "q" in args and "sort" not in args:
         return [("score", {"$meta": "textScore"}), ("cve_id", 1)]
@@ -142,7 +140,7 @@ def severity_of(score):
 
 
 def read_form(form, creating):
-    """Validate the form and return the fields to save."""
+    """Validate the form and return the fields to save"""
     check_names(form, REQUIRED + OPTIONAL, "field")
     if creating:
         missing = [name for name in REQUIRED if name not in form]
@@ -222,7 +220,7 @@ def edit_vulnerability(cve_id):
     fields = read_form(request.form, creating=False)
     if not fields:
         abort(400, "send at least one field to change")
-    # edited_fields tells an import to keep the admin's values
+    # edited_fields tells an import to keep the admin values
     result = vulnerabilities.update_one({"cve_id": cve_id}, {
         "$set": fields,
         "$addToSet": {"edited_fields": {"$each": list(fields)}},
@@ -237,7 +235,7 @@ def edit_vulnerability(cve_id):
 @jwt_required
 @admin_required
 def forget_edit(cve_id, field):
-    """Unmark an edited field, so the next import puts CISA's value back"""
+    """Unmark an edited field, so the next import puts CISA value back"""
     cve_id = check_cve_id(cve_id)
     to_choice("field", field, EDITABLE)
     result = vulnerabilities.update_one(

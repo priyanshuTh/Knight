@@ -1,4 +1,4 @@
-"""Download the latest KEV catalogue and import it if it has changed"""
+"""Download the latest KEV catalogue and import it, if it has changed"""
 import os
 import sys
 import requests

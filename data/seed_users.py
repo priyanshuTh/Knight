@@ -4,7 +4,6 @@ Drops and recreates the users collection, and empties the blacklist,
 refresh tokens, failed logins and alerts
 """
 from datetime import datetime, timedelta
-
 from bson import ObjectId
 
 # common first, it puts the knight folder on the path for validation
@@ -19,7 +18,7 @@ def days_ago(days):
 
 
 def asset(vendor, product, version, importance, internet_facing, added):
-    """One asset sub-document."""
+    """One asset sub-document"""
     return {
         "_id": ObjectId(),
         "vendor": vendor,
@@ -38,7 +37,7 @@ def user(name, username, password, admin=False, assets=None, fixed=None):
         "email": f"{username}@example.com",
         "password": hash_password(password),
         "admin": admin,
-        # example.com can't receive mail, so these get no emails anyway
+        # example.com can not receive mail, so these get no emails anyway
         "email_alerts": True,
         "created_at": days_ago(100),
         "assets": assets or [],

@@ -1,8 +1,6 @@
 """user list of fixed vulnerabilities"""
 from datetime import datetime
-
 from flask import Blueprint, abort, g, jsonify, make_response
-
 from blueprints.assets.assets import runs_software
 from blueprints.vulnerabilities.vulnerabilities import find_vulnerability
 from decorators import jwt_required

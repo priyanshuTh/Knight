@@ -1,5 +1,5 @@
 """
-The job to run once a day: load CISA new catalogue if there is one,
+runs once a day: load CISA new catalogue if there is one,
 otherwise just refresh the EPSS scores. Either way the import makes
 alerts for new vulnerabilities, README Section 5.3 shows how to schedule it
 """

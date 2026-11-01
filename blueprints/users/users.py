@@ -1,6 +1,5 @@
 """User management, admin only"""
 from flask import Blueprint, abort, g, jsonify, make_response, request, url_for
-
 from decorators import admin_required, jwt_required
 from globals import db
 from validation import (check_names, check_object_id, page_reply, read_page,
@@ -16,7 +15,7 @@ LIST_FIELDS = {"username": 1, "name": 1, "email": 1, "admin": 1,
 
 
 def link_to(user_id):
-    """Full URL of a user."""
+    """Full URL of a user"""
     return url_for("users_bp.show_one_user", user_id=user_id, _external=True)
 
 
@@ -70,6 +69,6 @@ def delete_user(user_id):
     result = users.delete_one({"_id": user_id})
     if result.deleted_count == 0:
         abort(404, f"there is no user {user_id}")
-    db.refresh_tokens.delete_many({"user_id": user_id})  # they can't refresh
+    db.refresh_tokens.delete_many({"user_id": user_id})  # they can not refresh
     db.alerts.delete_many({"user_id": user_id})
     return make_response("", 204)

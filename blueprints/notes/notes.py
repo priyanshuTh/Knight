@@ -1,9 +1,7 @@
 """Notes on a vulnerability, stored inside its document"""
 from datetime import datetime
-
 from bson import ObjectId
 from flask import Blueprint, abort, g, jsonify, make_response, request, url_for
-
 from blueprints.vulnerabilities.vulnerabilities import (find_vulnerability,
                                                         not_in_catalogue)
 from decorators import jwt_required
@@ -18,13 +16,13 @@ ONE_NOTE = "/vulnerabilities/<cve_id>/notes/<note_id>"
 
 
 def link_to(cve_id, note_id):
-    """Full URL of a note."""
+    """Full URL of a note"""
     return url_for("notes_bp.show_one_note", cve_id=cve_id,
                    note_id=note_id, _external=True)
 
 
 def find_note(cve_id, note_id):
-    """Get one note or 404."""
+    """Get one note or 404"""
     vulnerability = vulnerabilities.find_one(
         {"cve_id": cve_id, "notes._id": note_id}, {"_id": 0, "notes.$": 1})
     if vulnerability is None:
@@ -33,7 +31,7 @@ def find_note(cve_id, note_id):
 
 
 def check_author(note):
-    """Only the author or an admin can edit or delete."""
+    """Only the author or an admin can edit or delete"""
     if note["username"] != g.user["username"] and not g.user["admin"]:
         abort(403, "only the note's author or an admin can change it")
 
