@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 from functools import wraps
 import jwt
+from bson import ObjectId
 from flask import abort, g, request
 from globals import SECRET_KEY, db
 
@@ -27,7 +28,12 @@ def jwt_required(func):
             abort(401, "your token is not valid")
         if blacklist.find_one({"token": token}):
             abort(401, "you logged out with this token, so log in again")
-        user = users.find_one({"username": data["username"]},
+        # by ID, not username: once an admin deletes an account, someone
+        # else can register its username, and the old token must not open it
+        user_id = data.get("user_id")
+        if not ObjectId.is_valid(user_id):  # made before tokens had it
+            abort(401, "your token is not valid")
+        user = users.find_one({"_id": ObjectId(user_id)},
                               {"username": 1, "admin": 1,
                                "password_version": 1})
         if user is None:

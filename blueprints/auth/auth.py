@@ -60,6 +60,8 @@ def access_token(user, session_id):
     """30 minute JWT, sid ties it to the refresh token session"""
     return jwt.encode({
         "username": user["username"],
+        # jwt_required finds the account by this, see there
+        "user_id": str(user["_id"]),
         "admin": user["admin"],
         "sid": str(session_id),
         # a reset changes it, see jwt_required

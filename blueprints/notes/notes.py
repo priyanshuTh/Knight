@@ -31,8 +31,12 @@ def find_note(cve_id, note_id):
 
 
 def check_author(note):
-    """Only the author or an admin can edit or delete"""
-    if note["username"] != g.user["username"] and not g.user["admin"]:
+    """Only the author or an admin can edit or delete. A deleted user's
+    username can be registered again, so only an admin can change their notes
+    """
+    mine = (note["username"] == g.user["username"]
+            and not note.get("author_deleted"))
+    if not mine and not g.user["admin"]:
         abort(403, "only the note's author or an admin can change it")
 
 

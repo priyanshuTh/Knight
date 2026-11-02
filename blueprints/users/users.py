@@ -66,9 +66,15 @@ def delete_user(user_id):
     user_id = check_object_id("a user ID", user_id)
     if user_id == g.user["_id"]:
         abort(403, "you cannot delete your own account")
-    result = users.delete_one({"_id": user_id})
-    if result.deleted_count == 0:
+    user = users.find_one_and_delete({"_id": user_id}, {"username": 1})
+    if user is None:
         abort(404, f"there is no user {user_id}")
+    # their notes stay, but someone who registers the username later
+    # can not change them
+    db.vulnerabilities.update_many(
+        {"notes.username": user["username"]},
+        {"$set": {"notes.$[note].author_deleted": True}},
+        array_filters=[{"note.username": user["username"]}])
     db.refresh_tokens.delete_many({"user_id": user_id})  # they can not refresh
     db.alerts.delete_many({"user_id": user_id})
     db.password_resets.delete_many({"user_id": user_id})
