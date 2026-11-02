@@ -11,9 +11,11 @@ from blueprints.auth.auth import auth_bp
 from blueprints.exposure.exposure import exposure_bp
 from blueprints.fixed.fixed import fixed_bp
 from blueprints.notes.notes import notes_bp
+from blueprints.oauth.oauth import oauth_bp, register_providers
 from blueprints.stats.stats import stats_bp
 from blueprints.users.users import users_bp
 from blueprints.vulnerabilities.vulnerabilities import vulnerabilities_bp
+from globals import SECRET_KEY
 
 
 class KnightJSONProvider(DefaultJSONProvider):
@@ -31,6 +33,12 @@ class KnightJSONProvider(DefaultJSONProvider):
 
 app = Flask(__name__)
 app.json = KnightJSONProvider(app)
+# signs the session cookie, which only holds a Google or Microsoft sign in
+# while it is happening. Lax still sends it when the provider sends the
+# browser back
+app.secret_key = SECRET_KEY
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+register_providers(app)
 app.register_blueprint(vulnerabilities_bp, url_prefix="/api/v1")
 app.register_blueprint(notes_bp, url_prefix="/api/v1")
 app.register_blueprint(auth_bp, url_prefix="/api/v1")
@@ -40,6 +48,7 @@ app.register_blueprint(fixed_bp, url_prefix="/api/v1")
 app.register_blueprint(stats_bp, url_prefix="/api/v1")
 app.register_blueprint(users_bp, url_prefix="/api/v1")
 app.register_blueprint(alerts_bp, url_prefix="/api/v1")
+app.register_blueprint(oauth_bp, url_prefix="/api/v1")
 
 
 @app.errorhandler(HTTPException)

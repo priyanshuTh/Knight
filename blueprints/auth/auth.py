@@ -68,6 +68,20 @@ def access_token(user, session_id):
     }, SECRET_KEY, algorithm="HS256")
 
 
+def start_session(user):
+    """A token and a refresh token for a new login session, used by login
+    and by sign in with Google or Microsoft
+    """
+    refresh_token = secrets.token_urlsafe(32)
+    session = refresh_tokens.insert_one({
+        "user_id": user["_id"],
+        "token_hash": hashed(refresh_token),
+        "expires_at": datetime.now(timezone.utc) + REFRESH_LIFETIME,
+    })
+    return {"token": access_token(user, session.inserted_id),
+            "refresh_token": refresh_token}
+
+
 def check_not_locked(username):
     """429 while the username has too many recent failed logins"""
     now = datetime.now(timezone.utc)
@@ -217,8 +231,10 @@ def login():
     check_not_locked(username)  # before the password, so it can not be tried
     user = users.find_one({"username": username})
     password = auth.password.encode("utf-8")
-    if (user is None or len(password) > BCRYPT_LIMIT
-            or not bcrypt.checkpw(password, user["password"].encode())):
+    # an account made with Google or Microsoft has no password
+    stored = (user or {}).get("password")
+    if (not stored or len(password) > BCRYPT_LIMIT
+            or not bcrypt.checkpw(password, stored.encode())):
         # unknown usernames count too, so a lockout does not say who exists
         failed_logins.insert_one({
             "username": username,
@@ -226,17 +242,7 @@ def login():
         })
         abort(401, "wrong username or password")
     failed_logins.delete_many({"username": username})
-
-    refresh_token = secrets.token_urlsafe(32)
-    session = refresh_tokens.insert_one({
-        "user_id": user["_id"],
-        "token_hash": hashed(refresh_token),
-        "expires_at": datetime.now(timezone.utc) + REFRESH_LIFETIME,
-    })
-    return make_response(jsonify({
-        "token": access_token(user, session.inserted_id),
-        "refresh_token": refresh_token,
-    }), 200)
+    return make_response(jsonify(start_session(user)), 200)
 
 
 @auth_bp.route("/auth/refresh", methods=["POST"])

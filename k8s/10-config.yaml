@@ -18,3 +18,7 @@ data:
   # SMTP_USERNAME: your.address@gmail.com
   # SMTP_FROM: your.address@gmail.com
   # RESET_URL: https://knight.example.org/reset-password
+  # sign-in with Google or Microsoft, README Section 5.5. The client
+  # secrets go in knight-secret too
+  # GOOGLE_CLIENT_ID: 1234567890-abc.apps.googleusercontent.com
+  # MICROSOFT_CLIENT_ID: 00000000-0000-0000-0000-000000000000

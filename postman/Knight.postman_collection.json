@@ -2666,6 +2666,236 @@
               "body": "{\n  \"error\": \"send either the token from the link, or your email and the code\"\n}"
             }
           ]
+        },
+        {
+          "name": "List the sign-in providers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Lists each provider with its sign-in address\", function () {",
+                  "    const providers = pm.response.json().providers;",
+                  "    pm.expect(providers).to.be.an(\"array\");",
+                  "    providers.forEach(function (provider) {",
+                  "        pm.expect(provider.name).to.be.oneOf([\"google\", \"microsoft\"]);",
+                  "        pm.expect(provider.url).to.include(\"/auth/oauth/\" + provider.name);",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/oauth",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "oauth"
+              ]
+            },
+            "description": "Lists the providers this server can sign in with, each with the\naddress that starts its sign-in, so a front end knows which buttons\nto show. A provider is listed once `.env` has its client ID and\nsecret (README Section 5.5), so the list is empty until then.\n\nSigning in itself needs a browser: open `url` from the list, sign in\nat Google or Microsoft, and the callback replies with a Knight\n`token`, `refresh_token` and `username`, as logging in does.\nTESTING.md shows how to try it by hand.\n\n**200**"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/auth/oauth",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "oauth"
+                  ]
+                },
+                "description": "Lists the providers this server can sign in with, each with the\naddress that starts its sign-in, so a front end knows which buttons\nto show. A provider is listed once `.env` has its client ID and\nsecret (README Section 5.5), so the list is empty until then.\n\nSigning in itself needs a browser: open `url` from the list, sign in\nat Google or Microsoft, and the callback replies with a Knight\n`token`, `refresh_token` and `username`, as logging in does.\nTESTING.md shows how to try it by hand.\n\n**200**"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"providers\": [\n    {\n      \"name\": \"google\",\n      \"title\": \"Google\",\n      \"url\": \"http://127.0.0.1:5001/api/v1/auth/oauth/google\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Sign in with an unknown provider",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404 Not Found\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test(\"Error says: unknown sign-in provider\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"unknown sign-in provider\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/oauth/myspace",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "oauth",
+                "myspace"
+              ]
+            },
+            "description": "Knight only signs in with `google` or `microsoft`; any other name gives\n**404 Not Found**."
+          },
+          "response": [
+            {
+              "name": "404 Not Found",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/auth/oauth/myspace",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "oauth",
+                    "myspace"
+                  ]
+                },
+                "description": "Knight only signs in with `google` or `microsoft`; any other name gives\n**404 Not Found**."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"unknown sign-in provider. Use: google, microsoft\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "A sign-in callback that was never started",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400, or 503 when Google sign-in is not set up\", function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 503]);",
+                  "});",
+                  "pm.test(\"Says to start again, or that it is not set up\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    if (pm.response.code === 400) {",
+                  "        pm.expect(error).to.include(\"start again\");",
+                  "    } else {",
+                  "        pm.expect(error).to.include(\"is not set up\");",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/oauth/google/callback",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "oauth",
+                "google",
+                "callback"
+              ]
+            },
+            "description": "Google sends the browser back here after a sign-in. Without the state that\nstarting the sign-in saved, it is refused with **400**, which stops\nanother site from logging someone in as its own user (CSRF). With no\nGoogle settings in `.env` it is **503** instead."
+          },
+          "response": [
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/auth/oauth/google/callback",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "oauth",
+                    "google",
+                    "callback"
+                  ]
+                },
+                "description": "Google sends the browser back here after a sign-in. Without the state that\nstarting the sign-in saved, it is refused with **400**, which stops\nanother site from logging someone in as its own user (CSRF). With no\nGoogle settings in `.env` it is **503** instead."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"this sign-in has expired or was not started here, so start again at /api/v1/auth/oauth/google\"\n}"
+            }
+          ]
         }
       ]
     },

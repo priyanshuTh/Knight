@@ -89,6 +89,11 @@ def create_indexes(db):
         vulnerabilities.create_index("cpes")
         db.users.create_index("username", unique=True)
         db.users.create_index("email", unique=True)
+        # the providers in blueprints/oauth/oauth.py; sparse, as only an
+        # account made with one has its ID
+        for provider in ["google", "microsoft"]:
+            db.users.create_index(f"oauth.{provider}", unique=True,
+                                  sparse=True)
         # TTL indexes delete these once expires_at has passed
         db.blacklist.create_index("expires_at", expireAfterSeconds=0)
         db.blacklist.create_index("token")
