@@ -61,7 +61,7 @@ def database_unavailable(error):
 
 @app.route("/")
 def index():
-    return "Knight is running"
+    return "Knight is ready for a WAR!"
 
 
 @app.route("/reset-password")
