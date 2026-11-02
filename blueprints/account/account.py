@@ -17,8 +17,8 @@ from blueprints.auth.auth import (MOST_CODE_TRIES, MOST_RESET_EMAILS,
                                   RESET_CODE, RESET_LIFETIMES,
                                   check_mail_set_up, check_not_locked,
                                   code_hash, count_failed_login, failed_logins,
-                                  refresh_tokens, send_in_background,
-                                  start_session)
+                                  password_resets, refresh_tokens,
+                                  send_in_background, start_session)
 from decorators import jwt_required
 from globals import db
 from mail import can_receive_mail
@@ -205,6 +205,8 @@ def confirm_email():
     except DuplicateKeyError:
         abort(409, "that email has been registered by someone else since "
                    "the code was sent")
+    # a reset code or link sent to the old address stops working
+    password_resets.delete_many({"user_id": user_id})
     if old and can_receive_mail(old["email"]):
         send_in_background(changed_email(old), current_app.logger)
     return make_response(jsonify({
