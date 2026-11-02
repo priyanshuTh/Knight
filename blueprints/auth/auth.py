@@ -100,24 +100,32 @@ def check_not_locked(username):
         retry_after=max(1, math.ceil(wait)))
 
 
-def code_hash(user_id, code):
+def count_failed_login(username):
+    """One more wrong password towards the lockout"""
+    failed_logins.insert_one({
+        "username": username,
+        "expires_at": datetime.now(timezone.utc) + LOCKOUT,
+    })
+
+
+def code_hash(user_id, code, purpose="reset"):
     """A plain hash of a 6-digit code is quick to reverse, so HMAC it with
-    the secret key
+    the secret key. purpose keeps a reset code and an email code apart
     """
-    return hmac.new(SECRET_KEY.encode("utf-8"), f"{user_id}:{code}".encode(),
+    message = f"{purpose}:{user_id}:{code}".encode()
+    return hmac.new(SECRET_KEY.encode("utf-8"), message,
                     hashlib.sha256).hexdigest()
 
 
-def check_mail_set_up():
-    """503 if Knight has no mail server to send resets through"""
+def check_mail_set_up(reason="password reset works by email"):
+    """503 if Knight has no mail server to send codes through"""
     try:
         settings = mail_settings()
     except MailFailed as e:  # e.g. a bad SMTP_SECURITY
         current_app.logger.error("Email settings: %s", e)
         settings = None
     if settings is None:
-        abort(503, "password reset works by email, and no mail server is "
-                   "set up")
+        abort(503, f"{reason}, and no mail server is set up")
 
 
 def lifetime_minutes(send):
@@ -188,10 +196,10 @@ def send_in_background(message, logger):
     def send():
         try:
             if send_emails([message]):
-                logger.warning("The mail server refused the reset email "
-                               "for %s", message[0])
+                logger.warning("The mail server refused the email to %s: "
+                               "%s", message[0], message[1])
         except MailFailed as e:
-            logger.error("Could not send a reset email: %s", e)
+            logger.error("Could not send \"%s\": %s", message[1], e)
     threading.Thread(target=send, daemon=True).start()
 
 
@@ -236,10 +244,7 @@ def login():
     if (not stored or len(password) > BCRYPT_LIMIT
             or not bcrypt.checkpw(password, stored.encode())):
         # unknown usernames count too, so a lockout does not say who exists
-        failed_logins.insert_one({
-            "username": username,
-            "expires_at": datetime.now(timezone.utc) + LOCKOUT,
-        })
+        count_failed_login(username)
         abort(401, "wrong username or password")
     failed_logins.delete_many({"username": username})
     return make_response(jsonify(start_session(user)), 200)

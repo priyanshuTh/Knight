@@ -72,4 +72,5 @@ def delete_user(user_id):
     db.refresh_tokens.delete_many({"user_id": user_id})  # they can not refresh
     db.alerts.delete_many({"user_id": user_id})
     db.password_resets.delete_many({"user_id": user_id})
+    db.email_changes.delete_many({"user_id": user_id})
     return make_response("", 204)

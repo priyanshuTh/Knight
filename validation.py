@@ -151,12 +151,12 @@ def to_email(text):
     return email
 
 
-def to_password(text):
+def to_password(text, name="password"):
     """Not stripped, spaces are part of the password"""
     if text is None or len(text) < SHORTEST_PASSWORD:
-        abort(400, f"password must be at least {SHORTEST_PASSWORD} characters")
+        abort(400, f"{name} must be at least {SHORTEST_PASSWORD} characters")
     if len(text.encode("utf-8")) > BCRYPT_LIMIT:
-        abort(400, f"password is too long: {BCRYPT_LIMIT} bytes at most")
+        abort(400, f"{name} is too long: {BCRYPT_LIMIT} bytes at most")
     return text
 
 

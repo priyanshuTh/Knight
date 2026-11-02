@@ -2896,6 +2896,881 @@
               "body": "{\n  \"error\": \"this sign-in has expired or was not started here, so start again at /api/v1/auth/oauth/google\"\n}"
             }
           ]
+        },
+        {
+          "name": "Change my password with a wrong current password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403 Forbidden\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test(\"Error says: your current password is wrong\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"your current password is wrong\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/me/password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "me",
+                "password"
+              ]
+            },
+            "description": "Changes my password. The current password is needed as well as the\ntoken, so a stolen token is not enough, and a wrong one counts towards\nthe 5-try lockout, as at login. Every other session is logged out,\nand this one carries on with the new `token` and `refresh_token` in\nthe reply. An account made with Google or Microsoft has no password,\nso it sets one with forgot-password first.\n\nForm fields: `current_password`, `new_password` (the same rules as\nregistering).\n\n**200** · **400** a field is missing or wrong, the same password, or\nno password yet · **401** · **403** a wrong current password · **429**\ntoo many wrong passwords",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "current_password",
+                  "value": "wrong-pass-2026-knight",
+                  "type": "text"
+                },
+                {
+                  "key": "new_password",
+                  "value": "changed-pass-2026-knight",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "403 Forbidden",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/me/password",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "me",
+                    "password"
+                  ]
+                },
+                "description": "Changes my password. The current password is needed as well as the\ntoken, so a stolen token is not enough, and a wrong one counts towards\nthe 5-try lockout, as at login. Every other session is logged out,\nand this one carries on with the new `token` and `refresh_token` in\nthe reply. An account made with Google or Microsoft has no password,\nso it sets one with forgot-password first.\n\nForm fields: `current_password`, `new_password` (the same rules as\nregistering).\n\n**200** · **400** a field is missing or wrong, the same password, or\nno password yet · **401** · **403** a wrong current password · **429**\ntoo many wrong passwords",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "current_password",
+                      "value": "wrong-pass-2026-knight",
+                      "type": "text"
+                    },
+                    {
+                      "key": "new_password",
+                      "value": "changed-pass-2026-knight",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"your current password is wrong\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Change my password to a short one",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error says: new_password must be at least 16 characters\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"new_password must be at least 16 characters\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/me/password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "me",
+                "password"
+              ]
+            },
+            "description": "`new_password` has the same rules as registering: at least 16\ncharacters.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "current_password",
+                  "value": "test-pass-2026-knight",
+                  "type": "text"
+                },
+                {
+                  "key": "new_password",
+                  "value": "short",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/me/password",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "me",
+                    "password"
+                  ]
+                },
+                "description": "`new_password` has the same rules as registering: at least 16\ncharacters.",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "current_password",
+                      "value": "test-pass-2026-knight",
+                      "type": "text"
+                    },
+                    {
+                      "key": "new_password",
+                      "value": "short",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"new_password must be at least 16 characters\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Change my password",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// kept, to show it stops working",
+                  "pm.environment.set(\"old_token\", pm.environment.get(\"token\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Sends a new token and a new refresh token\", function () {",
+                  "    const reply = pm.response.json();",
+                  "    pm.expect(reply.token).to.be.a(\"string\");",
+                  "    pm.expect(reply.token).to.not.eql(pm.environment.get(\"old_token\"));",
+                  "    pm.expect(reply.refresh_token).to.be.a(\"string\");",
+                  "});",
+                  "pm.test(\"Says the other sessions are logged out\", function () {",
+                  "    pm.expect(pm.response.json().message).to.include(\"other sessions are logged out\");",
+                  "});",
+                  "// the old token stops working, so later requests use the new one",
+                  "pm.environment.set(\"token\", pm.response.json().token);",
+                  "pm.environment.set(\"refresh_token\", pm.response.json().refresh_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/me/password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "me",
+                "password"
+              ]
+            },
+            "description": "The right current password changes it. The reply has a new\ntoken, which the test script saves as `{{token}}`; the one\nused for this request stops working, and is kept as\n`{{old_token}}` for the next request.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "current_password",
+                  "value": "test-pass-2026-knight",
+                  "type": "text"
+                },
+                {
+                  "key": "new_password",
+                  "value": "changed-pass-2026-knight",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/me/password",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "me",
+                    "password"
+                  ]
+                },
+                "description": "The right current password changes it. The reply has a new\ntoken, which the test script saves as `{{token}}`; the one\nused for this request stops working, and is kept as\n`{{old_token}}` for the next request.",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "current_password",
+                      "value": "test-pass-2026-knight",
+                      "type": "text"
+                    },
+                    {
+                      "key": "new_password",
+                      "value": "changed-pass-2026-knight",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\",\n  \"refresh_token\": \"8PLgmCwinXTw1UDwT7np-Q_ON_9FvdNSA3DtNyRIjh8\",\n  \"message\": \"your password is changed, and your other sessions are logged out\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "The token from before the change",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401 Unauthorized\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"Error says: your password has been changed\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"your password has been changed\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{old_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "description": "A token made before the password changed is refused, as are the tokens of\nthe other sessions."
+          },
+          "response": [
+            {
+              "name": "401 Unauthorized",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{old_token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/me",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "me"
+                  ]
+                },
+                "description": "A token made before the password changed is refused, as are the tokens of\nthe other sessions."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"your password has been changed\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Log in with the new password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Sends a token and a refresh token\", function () {",
+                  "    pm.expect(pm.response.json().token).to.be.a(\"string\");",
+                  "    pm.expect(pm.response.json().refresh_token).to.be.a(\"string\");",
+                  "});",
+                  "// Save both, so later requests can send them",
+                  "pm.environment.set(\"token\", pm.response.json().token);",
+                  "pm.environment.set(\"refresh_token\", pm.response.json().refresh_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{username}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "changed-pass-2026-knight",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "The new password works for logging in, and the old one no longer does."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "auth": {
+                  "type": "basic",
+                  "basic": [
+                    {
+                      "key": "username",
+                      "value": "{{username}}",
+                      "type": "string"
+                    },
+                    {
+                      "key": "password",
+                      "value": "changed-pass-2026-knight",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/auth/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "The new password works for logging in, and the old one no longer does."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VybmFtZSI6InRlc3RlcjE3OTMwNzEzNjI5MTgiLCJhZG1pbiI6ZmFsc2UsImV4cCI6MTc5MzA3MzE2M30.x2LjaO_NV8L1liD64XPAbDfoTkkUyO0AZ6d6QoIkYvo\",\n  \"refresh_token\": \"Xq3Jt0yX4oO0rL9b5n2tqk8yL0c3pV7gW1sZ6aE9fHk\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Change my email to an address that can not get mail",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error says: Knight can not send email to that address\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"Knight can not send email to that address\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/me/email",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "me",
+                "email"
+              ]
+            },
+            "description": "Step 1 of changing my email address: Knight emails a 6-digit code to\nthe new address, which works for 10 minutes. Nothing changes until\nstep 2 sends the code back, so an address can only be added by\nsomeone who can read its email. The current password is needed too.\n\nForm fields: `email` (the new one), `password` (the current one).\n\n**202** the code is sent · **400** a field is wrong, the same address,\nor one Knight can not email · **401** · **403** a wrong password ·\n**409** the address is registered · **429** too many codes · **503** no\nmail server is set up\n\nA real code needs a mail server, so the whole change is tested by hand\nwith Mailpit (TESTING.md). This request checks an address that can't\nget email is refused.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "email",
+                  "value": "{{username}}@example.org",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "changed-pass-2026-knight",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/me/email",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "me",
+                    "email"
+                  ]
+                },
+                "description": "Step 1 of changing my email address: Knight emails a 6-digit code to\nthe new address, which works for 10 minutes. Nothing changes until\nstep 2 sends the code back, so an address can only be added by\nsomeone who can read its email. The current password is needed too.\n\nForm fields: `email` (the new one), `password` (the current one).\n\n**202** the code is sent · **400** a field is wrong, the same address,\nor one Knight can not email · **401** · **403** a wrong password ·\n**409** the address is registered · **429** too many codes · **503** no\nmail server is set up\n\nA real code needs a mail server, so the whole change is tested by hand\nwith Mailpit (TESTING.md). This request checks an address that can't\nget email is refused.",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "email",
+                      "value": "{{username}}@example.org",
+                      "type": "text"
+                    },
+                    {
+                      "key": "password",
+                      "value": "changed-pass-2026-knight",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"Knight can not send email to that address\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Change my email to the one I have",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error says: that is already your email address\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"that is already your email address\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/me/email",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "me",
+                "email"
+              ]
+            },
+            "description": "The address must be a new one.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "email",
+                  "value": "{{username}}@example.com",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "changed-pass-2026-knight",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/me/email",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "me",
+                    "email"
+                  ]
+                },
+                "description": "The address must be a new one.",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "email",
+                      "value": "{{username}}@example.com",
+                      "type": "text"
+                    },
+                    {
+                      "key": "password",
+                      "value": "changed-pass-2026-knight",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"that is already your email address\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Confirm an email change with a wrong code",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error says: that code is wrong or has expired\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"that code is wrong or has expired\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/me/email/confirm",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "me",
+                "email",
+                "confirm"
+              ]
+            },
+            "description": "Step 2: the code from the email makes the new address the account's, and the\nold address is told. A wrong, used or expired code gives **400**; every try\ncounts, and after 5 the code stops working.\n\nForm field: `code`.\n\n**200** changed · **400** · **401** · **409** the address was registered since",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "code",
+                  "value": "000000",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/me/email/confirm",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "me",
+                    "email",
+                    "confirm"
+                  ]
+                },
+                "description": "Step 2: the code from the email makes the new address the account's, and the\nold address is told. A wrong, used or expired code gives **400**; every try\ncounts, and after 5 the code stops working.\n\nForm field: `code`.\n\n**200** changed · **400** · **401** · **409** the address was registered since",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "code",
+                      "value": "000000",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"that code is wrong or has expired\"\n}"
+            }
+          ]
         }
       ]
     },
@@ -10696,9 +11571,12 @@
       "script": {
         "type": "text/javascript",
         "exec": [
-          "// Runs after every request in the collection",
-          "pm.test(\"Answers in under a second\", function () {",
-          "    pm.expect(pm.response.responseTime).to.be.below(1000);",
+          "// Runs after every request in the collection. Changing a password",
+          "// checks the old one and hashes the new one, and bcrypt is slow on",
+          "// purpose, so that request gets two seconds",
+          "const slow = pm.info.requestName === \"Change my password\";",
+          "pm.test(slow ? \"Answers in under two seconds\" : \"Answers in under a second\", function () {",
+          "    pm.expect(pm.response.responseTime).to.be.below(slow ? 2000 : 1000);",
           "});",
           "if (pm.response.code !== 204) {",
           "    pm.test(\"Sends JSON\", function () {",

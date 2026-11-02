@@ -1,7 +1,7 @@
 """
 Seed test users
 Drops and recreates the users collection, and empties the blacklist,
-refresh tokens, failed logins, alerts and password resets
+refresh tokens, failed logins, alerts, password resets and email changes
 """
 from datetime import datetime, timedelta
 from bson import ObjectId
@@ -79,7 +79,7 @@ def main():
         db.users.insert_many(users)
         # tokens, lockouts, alerts and reset codes belonged to the old accounts
         for name in ["blacklist", "refresh_tokens", "failed_logins",
-                     "alerts", "password_resets"]:
+                     "alerts", "password_resets", "email_changes"]:
             db[name].drop()
         create_indexes(db)
         count = db.users.count_documents({})

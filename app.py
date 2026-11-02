@@ -5,6 +5,7 @@ from flask import Flask, jsonify, make_response, render_template
 from flask.json.provider import DefaultJSONProvider
 from pymongo.errors import ConnectionFailure
 from werkzeug.exceptions import HTTPException
+from blueprints.account.account import account_bp
 from blueprints.alerts.alerts import alerts_bp
 from blueprints.assets.assets import assets_bp
 from blueprints.auth.auth import auth_bp
@@ -49,6 +50,7 @@ app.register_blueprint(stats_bp, url_prefix="/api/v1")
 app.register_blueprint(users_bp, url_prefix="/api/v1")
 app.register_blueprint(alerts_bp, url_prefix="/api/v1")
 app.register_blueprint(oauth_bp, url_prefix="/api/v1")
+app.register_blueprint(account_bp, url_prefix="/api/v1")
 
 
 @app.errorhandler(HTTPException)

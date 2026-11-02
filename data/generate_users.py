@@ -59,7 +59,8 @@ def remove_dummy_data(db):
                                    {"$pull": {"notes": {"username": DUMMY}}})
     ids = db.users.distinct("_id", {"username": DUMMY})
     # deleting a user through the API 
-    for name in ["alerts", "refresh_tokens", "password_resets"]:
+    for name in ["alerts", "refresh_tokens", "password_resets",
+                 "email_changes"]:
         db[name].delete_many({"user_id": {"$in": ids}})
     return db.users.delete_many({"username": DUMMY}).deleted_count
 
