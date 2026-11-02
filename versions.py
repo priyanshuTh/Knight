@@ -8,7 +8,9 @@ Used by import_data.py, the exposure report and the alerts
 import re
 
 # a number first, then parts joined by . - _ or +, e.g. 2.0-beta9, 10.2.9-h1
-VERSION = re.compile(r"v?(\d+(?:[._+-]?[a-z0-9]+)*)")
+# every part starts with its separator, so the text splits only one way. An
+# optional separator let 50 digits and a ! take years to refuse
+VERSION = re.compile(r"v?(\d[a-z0-9]*(?:[._+-][a-z0-9]+)*)")
 PART = re.compile(r"\d+|[a-z]+")
 # words for a test release, which comes before the real one: 2.0-beta9 < 2.0
 PRE_RELEASE = {"alpha", "beta", "rc", "pre", "preview", "dev", "snapshot",
