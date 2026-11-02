@@ -7,7 +7,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 import common  # noqa: F401
 from cpe import cpe_name
-from mail import can_receive_mail, mail_settings, send_emails
+from mail import MailFailed, can_receive_mail, mail_settings, send_emails
 from versions import version_status
 
 # older alerts are not emailed, they are out of date by then
@@ -117,15 +117,26 @@ def email_alerts(db):
         alert_ids[user["email"]] = [a["_id"] for a in waiting[user["_id"]]]
     if not messages:
         return 0
-    refused = send_emails(messages)
+    try:
+        refused = send_emails(messages)
+    except MailFailed as e:
+        # the ones that went before the failure are not sent twice
+        mark_emailed(db, alert_ids, e.sent)
+        raise
     if refused:
         common.warn(f"The mail server refused {', '.join(refused)}, so "
                     "their alerts wait for the next import")
-    sent = [alert_id for email, ids in alert_ids.items()
-            if email not in refused for alert_id in ids]
-    db.alerts.update_many({"_id": {"$in": sent}},
-                          {"$set": {"emailed_at": datetime.now()}})
+    mark_emailed(db, alert_ids,
+                 [email for email in alert_ids if email not in refused])
     return len(messages) - len(refused)
+
+
+def mark_emailed(db, alert_ids, emails):
+    """Set emailed_at on the alerts sent to these addresses"""
+    sent = [alert_id for email in emails for alert_id in alert_ids[email]]
+    if sent:
+        db.alerts.update_many({"_id": {"$in": sent}},
+                              {"$set": {"emailed_at": datetime.now()}})
 
 
 def remove_alerts(db, cve_ids):

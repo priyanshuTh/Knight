@@ -18,7 +18,13 @@ NO_MAIL_ENDINGS = (".example", ".invalid", ".localhost", ".test")
 
 
 class MailFailed(Exception):
-    """The mail server could not be used"""
+    """The mail server could not be used. sent are the addresses whose
+    email went before it failed
+    """
+
+    def __init__(self, message, sent=()):
+        super().__init__(message)
+        self.sent = list(sent)
 
 
 def mail_settings():
@@ -82,12 +88,13 @@ def connect(settings):
 
 def send_emails(messages):
     """Send (to, subject, text) emails over one connection
-    Returns the addresses the server refused, MailFailed if it can not be used
+    Returns the addresses the server refused, MailFailed if it can not be
+    used, which says which emails went before that
     """
     settings = mail_settings()
     if settings is None:
         raise MailFailed("SMTP_HOST is not set, so no email can be sent")
-    refused = []
+    refused, sent = [], []
     try:
         with connect(settings) as server:
             for to, subject, text in messages:
@@ -98,9 +105,15 @@ def send_emails(messages):
                 message.set_content(text)
                 try:
                     server.send_message(message)
-                except smtplib.SMTPRecipientsRefused:
+                # the server said no to this email only, e.g. a size limit
+                # or an accented address it can not take, so the rest go on
+                except (smtplib.SMTPRecipientsRefused,
+                        smtplib.SMTPResponseException,
+                        smtplib.SMTPNotSupportedError):
                     refused.append(to)
+                else:
+                    sent.append(to)
     except (OSError, smtplib.SMTPException) as e:
         raise MailFailed(f"Could not send email through {settings['host']}:"
-                         f"{settings['port']}: {e}") from e
+                         f"{settings['port']}: {e}", sent) from e
     return refused

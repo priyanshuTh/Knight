@@ -157,8 +157,8 @@ def main():
             emailed = email_alerts(db)  # also any a failed run left behind
         except MailFailed as e:
             warn(f"{e}. The alerts are in the API, and the next import "
-                 "tries the emails again")
-            emailed = 0
+                 "tries the emails that were not sent")
+            emailed = len(e.sent)
 
     print(f"Saved {len(documents)} vulnerabilities ({len(added)} added, "
           f"{updated} updated, {len(removed)} removed"
