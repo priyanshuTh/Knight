@@ -118,7 +118,8 @@ def exposure_pipeline(user_id, assets, conditions):
         # one doc per asset/vulnerability pair
         {"$unwind": "$match"},
 
-        # does the CVE record say my version is affected?
+        # does the CVE record say my version is affected? The alerts use
+        # the same rule in Python, versions.version_status()
         {"$addFields": {"version_status": {"$switch": {
             "branches": [
                 # no version, or no ranges that could be read

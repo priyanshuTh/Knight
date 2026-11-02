@@ -3,7 +3,7 @@ Version numbers as text that sorts in version order
 MongoDB compares text one character at a time, so 2.9 would come after
 2.15. Here each number is padded to ten digits, so the exposure report
 can compare versions with $gte and $lt
-Used by import_data.py and the exposure report
+Used by import_data.py, the exposure report and the alerts
 """
 import re
 
@@ -68,3 +68,22 @@ def major_version(key):
     if not key or not key.startswith(NUMBER):
         return None
     return int(key[1:1 + DIGITS])
+
+
+def version_status(version, version_check):
+    """affected, unaffected or unknown: the rule of the exposure report's
+    $switch, in Python for the alerts. Change both together
+    """
+    key = version_key(version)
+    if not key or not version_check:
+        return "unknown"  # no version, or no ranges that could be read
+    for found in version_check.get("ranges") or []:
+        if ((not found.get("from") or found["from"] <= key)
+                and (not found.get("before") or key < found["before"])):
+            return "affected"
+    # only if the record uses the same first number, so a different
+    # numbering such as Exchange 2019 is not misread
+    if (version_check.get("complete")
+            and major_version(key) in (version_check.get("majors") or [])):
+        return "unaffected"
+    return "unknown"

@@ -150,7 +150,8 @@ def main():
         first_import = db[IMPORTS_COLLECTION].find_one({"_id": "kev"}) is None
         added, updated, removed, kept = save_documents(db, documents)
         save_import_info(db, version, entries, documents, kept)
-        alerted = 0 if first_import else create_alerts(db, added)
+        alerted, unaffected = ((0, 0) if first_import
+                               else create_alerts(db, added))
         remove_alerts(db, removed)
         try:
             emailed = email_alerts(db)  # also any a failed run left behind
@@ -167,6 +168,10 @@ def main():
               "who run the software of a new vulnerability")
         if emailed is None:
             print("SMTP_HOST is not set, so the alerts were not emailed")
+    if unaffected:
+        print(f"Made no alert for {unaffected} asset"
+              f"{'s' if unaffected > 1 else ''} whose version the CVE record "
+              "shows is not affected")
     if emailed:
         print(f"Emailed {emailed} user{'s' if emailed > 1 else ''} "
               "their new alerts")

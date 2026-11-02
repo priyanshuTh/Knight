@@ -8,8 +8,9 @@ from datetime import datetime, timedelta
 import common  # noqa: F401
 from cpe import cpe_name
 from mail import can_receive_mail, mail_settings, send_emails
+from versions import version_status
 
-# older alerts are not emailed any more, they are out of date by then
+# older alerts are not emailed, they are out of date by then
 EMAIL_WITHIN = timedelta(days=7)
 
 
@@ -29,24 +30,33 @@ def matches(asset, document):
 
 
 def create_alerts(db, documents):
-    """One alert for each asset a new vulnerability matches, returns how
-    many were made
+    """One alert for each asset a new vulnerability matches, unless the
+    CVE record shows its version is not affected
+    Returns how many were made, and how many were left out for that
     """
     if not documents:
-        return 0
+        return 0, 0
     users = list(db.users.find({"assets.0": {"$exists": True}},
                                {"assets": 1}))
-    alerts = []
+    alerts, unaffected = [], 0
     for document in documents:
         for user in users:
             for asset in user["assets"]:
                 if not matches(asset, document):
+                    continue
+                # unknown still alerts, missing a real one is worse
+                status = version_status(asset.get("version"),
+                                        document.get("version_check"))
+                if status == "unaffected":
+                    unaffected += 1
                     continue
                 alerts.append({
                     "cve_id": document["cve_id"],
                     "name": document.get("name"),
                     "vendor": asset["vendor"],
                     "product": asset["product"],
+                    "version": asset.get("version"),
+                    "version_status": status,  # affected or unknown
                     "asset_id": asset["_id"],
                     "created_at": datetime.now(),
                     "emailed_at": None,
@@ -54,7 +64,7 @@ def create_alerts(db, documents):
                 })
     if alerts:
         db.alerts.insert_many(alerts)
-    return len(alerts)
+    return len(alerts), unaffected
 
 
 def alert_email(user, alerts):
@@ -65,8 +75,12 @@ def alert_email(user, alerts):
              f"CISA has listed {count} new exploited {things} in software "
              "you told Knight you run:", ""]
     for alert in alerts:
-        lines.append(f"- {alert['cve_id']}: {alert['name']} "
-                     f"(your {alert['vendor']} {alert['product']})")
+        yours = f"your {alert['vendor']} {alert['product']}"
+        if alert.get("version_status") == "affected":
+            yours += f" {alert['version']} is affected"
+        else:  # no version given, or the record does not say
+            yours += ": check whether your version is affected"
+        lines.append(f"- {alert['cve_id']}: {alert['name']} ({yours})")
     lines += ["",
               "GET /api/v1/users/me/exposure shows how urgent each one is, "
               "and whether your version is affected.",
