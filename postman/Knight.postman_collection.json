@@ -1612,7 +1612,15 @@
                   "});",
                   "// the next request expects exactly this reply for an unknown email",
                   "pm.environment.set(\"forgot_reply\", JSON.stringify(",
-                  "    {code: pm.response.code, body: pm.response.json()}));"
+                  "    {code: pm.response.code, body: pm.response.json()}));",
+                  "// a 503 gets the error check from the collection script instead,",
+                  "// so the run has the same number of tests either way",
+                  "if (pm.response.code === 202) {",
+                  "    pm.test(\"Says the code works for 10 minutes\", function () {",
+                  "        const message = pm.response.json().message;",
+                  "        pm.expect(message).to.include(\"works for 10 minutes\");",
+                  "    });",
+                  "}"
                 ]
               }
             }
@@ -1704,7 +1712,15 @@
                   "pm.test(\"The same reply as for a registered email\", function () {",
                   "    const reply = {code: pm.response.code, body: pm.response.json()};",
                   "    pm.expect(reply).to.eql(JSON.parse(pm.environment.get(\"forgot_reply\")));",
-                  "});"
+                  "});",
+                  "// a 503 gets the error check from the collection script instead,",
+                  "// so the run has the same number of tests either way",
+                  "if (pm.response.code === 202) {",
+                  "    pm.test(\"Says the code works for 10 minutes\", function () {",
+                  "        const message = pm.response.json().message;",
+                  "        pm.expect(message).to.include(\"works for 10 minutes\");",
+                  "    });",
+                  "}"
                 ]
               }
             }
@@ -1893,7 +1909,15 @@
                   "        const message = pm.response.json().message;",
                   "        pm.expect(message).to.include(\"a reset link has been sent\");",
                   "    }",
-                  "});"
+                  "});",
+                  "// a 503 gets the error check from the collection script instead,",
+                  "// so the run has the same number of tests either way",
+                  "if (pm.response.code === 202) {",
+                  "    pm.test(\"Says the link works for 15 minutes\", function () {",
+                  "        const message = pm.response.json().message;",
+                  "        pm.expect(message).to.include(\"works for 15 minutes\");",
+                  "    });",
+                  "}"
                 ]
               }
             }
