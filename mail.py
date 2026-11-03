@@ -32,6 +32,10 @@ def mail_settings():
     host = os.getenv("SMTP_HOST", "").strip()
     if not host:
         return None
+    try:
+        host.encode("idna")  # as connecting does, fails here
+    except UnicodeError:
+        raise MailFailed(f"SMTP_HOST {host!r} is not a host name") from None
     security = (os.getenv("SMTP_SECURITY", "").strip().lower()
                 or "starttls")
     if security not in SECURITY:
@@ -40,8 +44,9 @@ def mail_settings():
     port = os.getenv("SMTP_PORT", "").strip()
     if not port:
         port = "465" if security == "ssl" else "587"
-    if not port.isdecimal():
-        raise MailFailed("SMTP_PORT must be a whole number")
+    if (not port.isdecimal() or len(port) > 5
+            or not 1 <= int(port) <= 65535):
+        raise MailFailed("SMTP_PORT must be a whole number from 1 to 65535")
     username = os.getenv("SMTP_USERNAME", "").strip()
     if username and security == "none":
         # the login would cross the network as plain text
