@@ -15,7 +15,7 @@ from joserfc.errors import JoseError
 from pymongo.errors import DuplicateKeyError
 from blueprints.auth.auth import start_session
 from globals import db
-from validation import DUMMY_USERNAME, EMAIL_PATTERN, check_names
+from validation import CONTROL, DUMMY_USERNAME, EMAIL_PATTERN, check_names
 
 oauth_bp = Blueprint("oauth_bp", __name__)
 oauth = OAuth()  # register_providers() sets it up, from app.py
@@ -102,7 +102,8 @@ def new_account(provider, subject, info):
         abort(409, "an account with this email already exists, so log in "
                    f"with its password. Sign-in with {title} only opens "
                    f"accounts made with {title}")
-    name = str(info.get("name") or "").replace("\x00", "").strip()[:100]
+    # on one line, as a typed name must be
+    name = CONTROL.sub(" ", str(info.get("name") or "")).strip()[:100]
     for _ in range(TRIES):
         username = free_username(email)
         user = {

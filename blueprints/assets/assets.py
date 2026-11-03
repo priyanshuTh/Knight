@@ -6,7 +6,7 @@ from flask import Blueprint, abort, g, jsonify, make_response, request, url_for
 from cpe import cpe_name, parse_cpe
 from decorators import jwt_required
 from globals import db
-from validation import (check_names, check_object_id, to_bool, to_cpe, to_importance, to_text)
+from validation import (check_names, check_object_id, to_bool, to_cpe, to_importance, to_line)
 
 assets_bp = Blueprint("assets_bp", __name__)
 users = db.users
@@ -89,10 +89,10 @@ def add_asset():
     form = request.form
     check_names(form, ["vendor", "product"] + CHANGEABLE, "field")
     vendor, product = catalogue_spelling(
-        to_text("vendor", form.get("vendor"), 200),
-        to_text("product", form.get("product"), 200))
+        to_line("vendor", form.get("vendor"), 200),
+        to_line("product", form.get("product"), 200))
     cpe = to_cpe("cpe", form["cpe"]) if "cpe" in form else None
-    version = (to_text("version", form["version"], 50)
+    version = (to_line("version", form["version"], 50)
                if "version" in form else None)
     if version is None and cpe:
         version = parse_cpe(cpe)[1]  # e.g. 2.14.1, None if it has none
@@ -140,7 +140,7 @@ def edit_asset(asset_id):
     check_names(form, CHANGEABLE, "field")
     changes = {}
     if "version" in form:
-        changes["assets.$.version"] = to_text("version", form["version"], 50)
+        changes["assets.$.version"] = to_line("version", form["version"], 50)
     if "importance" in form:
         changes["assets.$.importance"] = to_importance(form["importance"])
     if "internet_facing" in form:

@@ -22,6 +22,9 @@ USERNAME_PATTERN = re.compile(r"[a-z0-9_]{3,30}")
 DUMMY_USERNAME = re.compile(r"dummy_user\d+")
 EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 CPE_EXAMPLE = "cpe:2.3:a:apache:log4j:2.14.1:*:*:*:*:*:*:*"
+# control characters such as a line break, which would let a name or a
+# piece of software start new lines of its own in an email
+CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
 
 
 def check_names(names, allowed, kind):
@@ -63,7 +66,10 @@ def page_reply(page, page_size, total, results):
 
 
 def to_whole_number(name, text, lowest, highest):
-    if not text.isdecimal() or not lowest <= int(text) <= highest:
+    # more digits than highest is too big anyway, and int() refuses over
+    # 4,300 of them, which was a 500
+    if (not text.isdecimal() or len(text.lstrip("0")) > len(str(highest))
+            or not lowest <= int(text) <= highest):
         abort(400, f"{name} must be a whole number from {lowest} to "
                    f"{highest}")
     return int(text)
@@ -86,9 +92,18 @@ def to_text(name, text, longest):
     return text
 
 
+def to_line(name, text, longest):
+    """to_text on one line, for names and software, which go into emails"""
+    text = to_text(name, text, longest)
+    if CONTROL.search(text):
+        abort(400, f"{name} cannot contain a line break or other control "
+                   "character")
+    return text
+
+
 def to_cpe(name, text):
     """A CPE name in lower case, a full one or just vendor:product"""
-    cpe = to_text(name, text, 300).lower()
+    cpe = to_line(name, text, 300).lower()
     if parse_cpe(cpe) is None:
         abort(400, f"{name} must look like {CPE_EXAMPLE} or apache:log4j")
     return cpe

@@ -18,7 +18,7 @@ from decorators import jwt_required
 from globals import SECRET_KEY, db
 from mail import MailFailed, can_receive_mail, mail_settings, send_emails
 from validation import (BCRYPT_LIMIT, check_names, hash_password, to_bool,
-                        to_choice, to_email, to_password, to_text,
+                        to_choice, to_email, to_line, to_password, to_text,
                         to_username)
 
 auth_bp = Blueprint("auth_bp", __name__)
@@ -210,7 +210,7 @@ def register():
     check_names(request.form, ["name", "username", "email", "password"],
                 "field")
     user = {
-        "name": to_text("name", request.form.get("name"), 100),
+        "name": to_line("name", request.form.get("name"), 100),
         "username": to_username(request.form.get("username")),
         "email": to_email(request.form.get("email")),
         "password": hash_password(to_password(request.form.get("password"))),
