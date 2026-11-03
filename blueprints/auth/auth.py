@@ -84,14 +84,21 @@ def start_session(user):
             "refresh_token": refresh_token}
 
 
-def check_not_locked(username):
-    """429 while the username has too many recent failed logins"""
+def count_try(username):
+    """Count a password try before the password is checked, so many tries
+    sent at once still get only 5 guesses. A right password then clears
+    them, a wrong one stays counted. 429 while the username is locked
+    """
     now = datetime.now(timezone.utc)
+    this_try = failed_logins.insert_one(
+        {"username": username, "expires_at": now + LOCKOUT}).inserted_id
     recent = list(failed_logins.find(
-        {"username": username, "expires_at": {"$gt": now}},
+        {"username": username, "expires_at": {"$gt": now},
+         "_id": {"$ne": this_try}},
         {"expires_at": 1}).sort("expires_at", 1))
     if len(recent) < MOST_FAILED_LOGINS:
         return
+    failed_logins.delete_one({"_id": this_try})  # refused, so not a guess
     # free again once oldest failures have expired
     free_at = recent[len(recent) - MOST_FAILED_LOGINS]["expires_at"]
     wait = (free_at.replace(tzinfo=timezone.utc) - now).total_seconds()
@@ -100,14 +107,6 @@ def check_not_locked(username):
         "too many failed logins, try again in "
         + ("1 minute" if minutes == 1 else f"{minutes} minutes"),
         retry_after=max(1, math.ceil(wait)))
-
-
-def count_failed_login(username):
-    """One more wrong password towards the lockout"""
-    failed_logins.insert_one({
-        "username": username,
-        "expires_at": datetime.now(timezone.utc) + LOCKOUT,
-    })
 
 
 def code_hash(user_id, code, purpose="reset"):
@@ -238,15 +237,15 @@ def login():
     if auth is None or not auth.username or not auth.password:
         abort(401, "send your username and password using Basic Auth")
     username = auth.username.strip().lower()
-    check_not_locked(username)  # before the password, so it can not be tried
+    count_try(username)  # before the password, so it can not be tried
     user = users.find_one({"username": username})
     password = auth.password.encode("utf-8")
     # an account made with Google or Microsoft has no password
     stored = (user or {}).get("password")
     if (not stored or len(password) > BCRYPT_LIMIT
             or not bcrypt.checkpw(password, stored.encode())):
-        # unknown usernames count too, so a lockout does not say who exists
-        count_failed_login(username)
+        # the try stays counted. Unknown usernames count too, so a lockout
+        # does not say who exists
         abort(401, "wrong username or password")
     failed_logins.delete_many({"username": username})
     return make_response(jsonify(start_session(user)), 200)

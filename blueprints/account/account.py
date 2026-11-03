@@ -15,10 +15,10 @@ from pymongo.errors import DuplicateKeyError
 from werkzeug.exceptions import TooManyRequests
 from blueprints.auth.auth import (MOST_CODE_TRIES, MOST_RESET_EMAILS,
                                   RESET_CODE, RESET_LIFETIMES,
-                                  check_mail_set_up, check_not_locked,
-                                  code_hash, count_failed_login, failed_logins,
-                                  password_resets, refresh_tokens,
-                                  send_in_background, start_session)
+                                  check_mail_set_up, code_hash, count_try,
+                                  failed_logins, password_resets,
+                                  refresh_tokens, send_in_background,
+                                  start_session)
 from decorators import jwt_required
 from globals import db
 from mail import can_receive_mail
@@ -48,17 +48,16 @@ def check_password(user, password):
     """Go on only if password is the account. A wrong one counts towards
     the lockout, as it does at login
     """
-    check_not_locked(user["username"])
     stored = user.get("password")
-    if not stored:
+    if not stored:  # nothing to guess, so not counted
         abort(400, "this account signs in with Google or Microsoft and has "
                    "no password, so set one first with POST "
                    "/api/v1/auth/forgot-password")
+    count_try(user["username"])
     encoded = password.encode("utf-8")
     if (len(encoded) > BCRYPT_LIMIT
             or not bcrypt.checkpw(encoded, stored.encode())):
-        count_failed_login(user["username"])
-        abort(403, "your current password is wrong")
+        abort(403, "your current password is wrong")  # the try stays counted
     failed_logins.delete_many({"username": user["username"]})
 
 
