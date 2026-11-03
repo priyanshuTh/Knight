@@ -215,7 +215,7 @@ venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-On macOS or Linux:
+On macOS or Linux (on Ubuntu or Debian, run `sudo apt install python3-venv` first, as `python3 -m venv` does not work without it):
 
 ```
 python3 -m venv venv
@@ -245,7 +245,7 @@ pip install -r requirements.txt
 | `MICROSOFT_CLIENT_ID`     | no               | the same for Microsoft                                                                                                                          |
 | `MICROSOFT_CLIENT_SECRET` | no               | its secret                                                                                                                                      |
 
-If a required setting is missing or empty, every data script stops with a one-line message that names it, such as `ERROR: DATABASE_URL is missing from the .env file`, and `app.py` will not start, with an error that names the missing setting.
+If a required setting is missing or empty, every data script stops with a one-line message that names it, such as `ERROR: DATABASE_URL is missing from the .env file`, and `app.py` will not start, with an error that names the missing setting. `.env` must be saved as UTF-8. Copying `.env.example` keeps it that way, but `>` in Windows PowerShell 5.1 saves UTF-16, and then Knight stops with `.env is not saved as UTF-8`.
 
 **Step 3: load the data**, in one of two ways.
 
@@ -295,7 +295,7 @@ python data/generate_users.py remove   # delete them and their notes
 python app.py
 ```
 
-The API then answers at `http://127.0.0.1:5001/api/v1`, and `http://127.0.0.1:5001/` returns "Knight is running". Knight uses port 5001 instead of Flask's usual 5000, because Windows had reserved port 5000 on the machine it was developed on. Debug mode is off, so a crash returns a JSON error rather than Flask's debugger page.
+The API then answers at `http://127.0.0.1:5001/api/v1`, and `http://127.0.0.1:5001/` returns "Knight is ready for a WAR!". Knight uses port 5001 instead of Flask's usual 5000, because Windows had reserved port 5000 on the machine it was developed on. Debug mode is off, so a crash returns a JSON error rather than Flask's debugger page.
 
 ### 5.1 Running with Docker
 
@@ -334,6 +334,8 @@ kubectl apply -f k8s/
 kubectl wait --for=condition=complete job/knight-setup -n knight --timeout=180s
 kubectl get service knight -n knight
 ```
+
+The `$(venv\Scripts\python.exe ...)` part works in PowerShell. On macOS or Linux, use `$(venv/bin/python ...)` instead.
 
 The setup Job usually restarts once or twice while MongoDB is still starting, then shows `Completed`. The `knight` Service is a LoadBalancer, which Docker Desktop publishes on the computer itself: once `kubectl get service` shows `localhost` as its external IP, the cluster's Knight answers at `http://127.0.0.1:5001` with nothing more to run. Port 5001 then stays taken for as long as Knight runs in the cluster, so before running Knight with `python app.py` or Docker Compose, stop the cluster's copies with `kubectl scale deployment/knight --replicas=0 -n knight` (and `--replicas=2` to bring them back). On a cluster without LoadBalancer support, `kubectl port-forward service/knight 5001:5001 -n knight` does the same job for as long as it runs, but it is a debugging tunnel and is not suitable for load tests. Each copy of Knight has two health checks: Kubernetes restarts a copy that stops answering at `/`, and only sends requests to copies whose `vulnerabilities` endpoint works, which needs MongoDB. A copy being replaced, for example in an update, keeps answering for 5 seconds while requests move to the new copies, so a rolling update loses no requests: in a test, 0 of 8,163 requests failed during a restart, against 71 of 4,452 without the pause. Because Knight keeps no state of its own (logins are tokens, and logouts are stored in MongoDB), either copy can answer any request. `kubectl get pods -n knight` shows what is running, and `kubectl delete namespace knight` removes all of it.
 
