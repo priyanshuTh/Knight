@@ -66,33 +66,36 @@ def new_email_code(user_id, email):
     codes or 5 tries, until the latest code expires
     """
     now = datetime.now(timezone.utc)
-    change = email_changes.find_one({"user_id": user_id,
-                                     "expires_at": {"$gt": now}})
-    if change and (change["emails_sent"] >= MOST_RESET_EMAILS
-                   or change["tries"] >= MOST_CODE_TRIES):
-        wait = (change["expires_at"].replace(tzinfo=timezone.utc)
-                - now).total_seconds()
-        minutes = max(1, math.ceil(wait / 60))
-        raise TooManyRequests(
-            "too many codes, so ask again in "
-            + ("1 minute" if minutes == 1 else f"{minutes} minutes"),
-            retry_after=max(1, math.ceil(wait)))
     code = f"{secrets.randbelow(10 ** 6):06d}"
     fields = {"new_email": email,
               "code_hash": code_hash(user_id, code, "email"),
               "expires_at": now + CODE_LIFETIME}
-    if change is None:
-        try:
-            email_changes.replace_one(
-                {"user_id": user_id},
-                {"user_id": user_id, **fields, "emails_sent": 1, "tries": 0},
-                upsert=True)
-        except DuplicateKeyError:  # another request made one at that moment
-            abort(409, "a code is already being sent, so try again")
-    else:
-        email_changes.update_one({"_id": change["_id"]},
-                                 {"$set": fields, "$inc": {"emails_sent": 1}})
-    return code
+    # each step checks and writes at once, as for a reset code in auth.py
+    working = {"user_id": user_id, "expires_at": {"$gt": now},
+               "emails_sent": {"$lt": MOST_RESET_EMAILS},
+               "tries": {"$lt": MOST_CODE_TRIES}}
+    renew = {"$set": fields, "$inc": {"emails_sent": 1}}
+    if email_changes.update_one(working, renew).matched_count:
+        return code
+    try:
+        email_changes.replace_one(
+            {"user_id": user_id, "expires_at": {"$lte": now}},
+            {"user_id": user_id, **fields, "emails_sent": 1, "tries": 0},
+            upsert=True)
+        return code
+    except DuplicateKeyError:  # used up, or another request made one just now
+        if email_changes.update_one(working, renew).matched_count:
+            return code
+    # used up until the latest code expires
+    change = email_changes.find_one({"user_id": user_id}) or {}
+    expires_at = (change.get("expires_at") or now).replace(
+        tzinfo=timezone.utc)
+    wait = (expires_at - now).total_seconds()
+    minutes = max(1, math.ceil(wait / 60))
+    raise TooManyRequests(
+        "too many codes, so ask again in "
+        + ("1 minute" if minutes == 1 else f"{minutes} minutes"),
+        retry_after=max(1, math.ceil(wait)))
 
 
 def code_email(user, email, code):

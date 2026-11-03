@@ -139,8 +139,6 @@ def new_reset(user_id, send):
     for too often
     """
     now = datetime.now(timezone.utc)
-    reset = password_resets.find_one({"user_id": user_id,
-                                      "expires_at": {"$gt": now}})
     if send == "code":
         secret = f"{secrets.randbelow(10 ** 6):06d}"
         change, other = {"code_hash": code_hash(user_id, secret)}, "token_hash"
@@ -149,21 +147,26 @@ def new_reset(user_id, send):
         secret = secrets.token_urlsafe(32)
         change, other = {"token_hash": hashed(secret)}, "code_hash"
     change.update(send=send, expires_at=now + RESET_LIFETIMES[send])
-    if reset is None:
-        try:
-            password_resets.replace_one(
-                {"user_id": user_id},
-                {"user_id": user_id, **change, "emails_sent": 1, "tries": 0},
-                upsert=True)
-        except DuplicateKeyError:  # another request made one at that moment
+    # each step checks and writes at once, so many requests at the same
+    # moment can not get past the limits
+    working = {"user_id": user_id, "expires_at": {"$gt": now},
+               "emails_sent": {"$lt": MOST_RESET_EMAILS},
+               "tries": {"$lt": MOST_CODE_TRIES}}
+    renew = {"$set": change, "$unset": {other: ""},
+             "$inc": {"emails_sent": 1}}
+    if password_resets.update_one(working, renew).matched_count:
+        return secret
+    try:
+        # none still working, so start again where it has expired. One
+        # still there is used up, and the unique user_id index refuses this
+        password_resets.replace_one(
+            {"user_id": user_id, "expires_at": {"$lte": now}},
+            {"user_id": user_id, **change, "emails_sent": 1, "tries": 0},
+            upsert=True)
+    except DuplicateKeyError:
+        # or another request made one just now, which may still have room
+        if not password_resets.update_one(working, renew).matched_count:
             return None
-    elif (reset["emails_sent"] >= MOST_RESET_EMAILS
-          or reset["tries"] >= MOST_CODE_TRIES):
-        return None
-    else:
-        password_resets.update_one({"_id": reset["_id"]}, {
-            "$set": change, "$unset": {other: ""},
-            "$inc": {"emails_sent": 1}})
     return secret
 
 
