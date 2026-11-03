@@ -156,8 +156,10 @@ def edit_asset(asset_id):
             changes["assets.$.version"] = cpe_version
     if not changes:
         abort(400, "send at least one field to change")
-    users.update_one({"_id": g.user["_id"], "assets._id": asset_id},
-                     {"$set": changes})
+    result = users.update_one({"_id": g.user["_id"], "assets._id": asset_id},
+                              {"$set": changes})
+    if result.matched_count == 0:  # deleted by another request
+        abort(404, f"you have no asset {asset_id}")
     return make_response(jsonify({"url": link_to(asset_id)}), 200)
 
 
