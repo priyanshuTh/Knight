@@ -147,7 +147,13 @@ def edit_asset(asset_id):
         changes["assets.$.internet_facing"] = to_bool(
             "internet_facing", form["internet_facing"])
     if "cpe" in form:
-        changes["assets.$.cpe"] = to_cpe("cpe", form["cpe"])
+        cpe = to_cpe("cpe", form["cpe"])
+        changes["assets.$.cpe"] = cpe
+        # as when adding: the CPE's version is used if no version is sent,
+        # and the stored one stays if the CPE has none
+        cpe_version = parse_cpe(cpe)[1]
+        if "version" not in form and cpe_version:
+            changes["assets.$.version"] = cpe_version
     if not changes:
         abort(400, "send at least one field to change")
     users.update_one({"_id": g.user["_id"], "assets._id": asset_id},
