@@ -79,8 +79,10 @@ def edit_note(cve_id, note_id):
     check_names(request.form, ["text"], "field")
     text = to_text("text", request.form.get("text"), 1000)
     changes = {"notes.$.text": text, "notes.$.edited_at": datetime.now()}
-    vulnerabilities.update_one({"cve_id": cve_id, "notes._id": note_id},
-                               {"$set": changes})
+    result = vulnerabilities.update_one(
+        {"cve_id": cve_id, "notes._id": note_id}, {"$set": changes})
+    if result.matched_count == 0:  # deleted by another request
+        abort(404, f"{cve_id} has no note {note_id}")
     return make_response(jsonify({"url": link_to(cve_id, note_id)}), 200)
 
 
@@ -90,6 +92,9 @@ def delete_note(cve_id, note_id):
     cve_id = check_cve_id(cve_id)
     note_id = check_note_id(note_id)
     check_author(find_note(cve_id, note_id))
-    vulnerabilities.update_one({"cve_id": cve_id},
-                               {"$pull": {"notes": {"_id": note_id}}})
+    result = vulnerabilities.update_one(
+        {"cve_id": cve_id, "notes._id": note_id},
+        {"$pull": {"notes": {"_id": note_id}}})
+    if result.matched_count == 0:  # deleted by another request
+        abort(404, f"{cve_id} has no note {note_id}")
     return make_response("", 204)
