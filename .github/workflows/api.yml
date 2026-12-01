@@ -1,0 +1,98 @@
+# Tests the Flask API in api/: starts MongoDB and Mailpit, loads Knight's
+# data, starts Knight and the test sign-in provider, then runs all the
+# Postman tests with Newman, Postman's command-line runner
+name: api
+
+on:
+  push:
+    branches: [main]
+    paths: ["api/**", ".github/workflows/api.yml"]
+  pull_request:
+    paths: ["api/**", ".github/workflows/api.yml"]
+  workflow_dispatch: # adds a "Run workflow" button on the Actions tab
+
+jobs:
+  postman-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: api
+
+    # Containers that run next to the job, as Docker runs them for you
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+      mailpit:
+        image: axllent/mailpit:v1.33.0
+        ports: ["1025:1025", "8025:8025"]
+
+    # What .env holds on your computer. There is no .env here (Git never
+    # saves it), and python-dotenv reads these instead
+    env:
+      DATABASE_URL: mongodb://127.0.0.1:27017
+      DATABASE_NAME: knight
+      MAIL_SERVER: 127.0.0.1
+      MAIL_PORT: "1025"
+      MAIL_TLS: "false"
+      TEST_PROVIDER_URL: http://127.0.0.1:9400
+      TEST_CLIENT_ID: knight-test
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: api/requirements.txt
+
+      - name: Install the libraries
+        run: pip install -r requirements.txt
+
+      - name: Make up new secrets for this run
+        run: |
+          echo "SECRET_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "TEST_CLIENT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+
+      # The 1,750 CVE records take minutes to download, so keep them
+      # between runs, until the KEV file changes
+      - name: Reuse the CVE records from an earlier run
+        id: cve
+        uses: actions/cache/restore@v4
+        with:
+          path: api/data/cve
+          key: cve-${{ hashFiles('api/data/known_exploited_vulnerabilities.json') }}
+
+      - name: Download the CVE records that are missing
+        run: python data/fetch_cve.py
+
+      - name: Keep the CVE records for the next run
+        if: steps.cve.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: api/data/cve
+          key: cve-${{ hashFiles('api/data/known_exploited_vulnerabilities.json') }}
+
+      - name: Load the data
+        run: |
+          python data/fetch_epss.py
+          python data/import_data.py
+          python data/seed_users.py
+
+      - name: Start the test provider and Knight
+        run: |
+          python dev/test_provider.py > provider.log 2>&1 &
+          python app.py > knight.log 2>&1 &
+          curl --retry 30 --retry-connrefused --retry-delay 1 -sf http://127.0.0.1:9400/.well-known/openid-configuration > /dev/null
+          curl --retry 30 --retry-connrefused --retry-delay 1 -sf http://127.0.0.1:5000/ > /dev/null
+
+      - name: Run the Postman tests
+        run: npx --yes newman@6 run postman/Knight.postman_collection.json -e postman/Knight.postman_environment.json
+
+      - name: Show Knight's logs if something failed
+        if: failure()
+        run: cat knight.log provider.log
