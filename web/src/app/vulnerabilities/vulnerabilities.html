@@ -1,0 +1,34 @@
+<h2>Known exploited vulnerabilities</h2>
+
+@if (error()){
+<p class="error">{{ error() }}</p>
+}
+
+@if (data(); as d){
+<p>{{ d.total }} vulnerabilites</p>
+<table>
+    <tr>
+        <th>CVE ID</th>
+        <th>Vendor</th>
+        <th>Product</th>
+        <th>Name</th>
+        <th>Added</th>
+        <th>Ransomware</th>
+    </tr>
+    @for (v of d.results; track v.cve_id){
+    <tr>
+        <td>{{ v.cve_id }}</td>
+        <td>{{ v.vendor }}</td>
+        <td>{{ v.product }}</td>
+        <td>{{ v.name }}</td>
+        <td>{{ v.date_added }}</td>
+        <td>{{ v.ransomware_use ? 'Yes' : 'No' }}</td>
+    </tr>
+    }
+</table>
+<p>
+    <button (click)="load(d.page - 1)" [disabled]="d.page === 1">Previous</button>
+    Page {{ d.page }} of {{ d.pages }}
+    <button (click)="load(d.page + 1)" [disabled]="d.page === d.pages">Next</button>
+</p>
+}

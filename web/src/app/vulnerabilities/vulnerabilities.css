@@ -1,0 +1,25 @@
+table {
+    border-collapse: collapse;
+    width: 100%;
+}
+
+th,
+td {
+    border-bottom: 1px solid #ddd;
+    padding: 6px;
+    text-align: left;
+}
+
+th {
+    background: #1f3a5f;
+    color: white;
+}
+
+.error {
+    color: #b00020;
+}
+
+td:first-child,
+td:nth-child(5) {
+    white-space: nowrap;
+}
