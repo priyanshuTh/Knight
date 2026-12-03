@@ -1,0 +1,11 @@
+@if (errorMessage.text(); as text) {
+  <div class="alert alert-danger alert-dismissible" role="alert">
+    {{ text }}
+    <button
+      type="button"
+      class="btn-close"
+      aria-label="Dismiss"
+      (click)="errorMessage.clear()"
+    ></button>
+  </div>
+}
