@@ -1,6 +1,16 @@
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { catchError, finalize, Observable, of, switchMap, tap } from 'rxjs';
+import {
+  catchError,
+  finalize,
+  map,
+  Observable,
+  of,
+  shareReplay,
+  switchMap,
+  tap,
+  throwError,
+} from 'rxjs';
 
 const API = '/api/v1';
 const REFRESH_KEY = 'knight.refresh_token';
@@ -35,6 +45,7 @@ export class Auth {
   private http = inject(HttpClient);
   private accessToken = signal<string | null>(null);
   private currentUser = signal<User | null>(null);
+  private refreshing: Observable<string> | null = null;
 
   readonly token = this.accessToken.asReadonly();
   readonly user = this.currentUser.asReadonly();
@@ -66,15 +77,32 @@ export class Auth {
       .pipe(switchMap(() => this.login(username, password)));
   }
 
-  // the access token is lost on a reload, so swap the saved refresh token for a new pair
-  restore(): Observable<User | null> {
+  // shared, since a refresh token works once: a second call at the same time would fail
+  refresh(): Observable<string> {
     const refreshToken = sessionStorage.getItem(REFRESH_KEY);
     if (!refreshToken) {
-      return of(null);
+      return throwError(() => new Error('no saved session'));
     }
     const body = new HttpParams().set('refresh_token', refreshToken);
-    return this.http.post<Tokens>(`${API}/auth/refresh`, body).pipe(
+    this.refreshing ??= this.http.post<Tokens>(`${API}/auth/refresh`, body).pipe(
       tap((tokens) => this.keep(tokens)),
+      map((tokens) => tokens.token),
+      catchError((err) => {
+        this.forget();
+        return throwError(() => err);
+      }),
+      finalize(() => (this.refreshing = null)),
+      shareReplay(1),
+    );
+    return this.refreshing;
+  }
+
+  // the access token is lost on a reload, so swap the saved refresh token for a new pair
+  restore(): Observable<User | null> {
+    if (!sessionStorage.getItem(REFRESH_KEY)) {
+      return of(null);
+    }
+    return this.refresh().pipe(
       switchMap(() => this.loadUser()),
       catchError(() => {
         this.forget();

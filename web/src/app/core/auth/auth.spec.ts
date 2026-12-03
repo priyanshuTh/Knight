@@ -99,4 +99,16 @@ describe('Auth', () => {
 
     expect(auth.user()?.username).toBe('aoife');
   });
+
+  it('should share one refresh between callers', () => {
+    sessionStorage.setItem('knight.refresh_token', 'old-refresh');
+    const tokens: string[] = [];
+    auth.refresh().subscribe((token) => tokens.push(token));
+    auth.refresh().subscribe((token) => tokens.push(token));
+
+    const refresh = http.expectOne('/api/v1/auth/refresh');
+    refresh.flush({ token: 'access', refresh_token: 'new-refresh' });
+
+    expect(tokens).toEqual(['access', 'access']);
+  });
 });
