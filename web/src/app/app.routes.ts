@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { AdminLayout } from './admin/admin-layout/admin-layout';
 import { Dashboard } from './admin/dashboard/dashboard';
+import { Login } from './features/auth/login/login';
 import { Home } from './home/home';
 import { SiteLayout } from './site-layout/site-layout';
 import { Vulnerabilities } from './vulnerabilities/vulnerabilities';
@@ -12,6 +13,7 @@ export const routes: Routes = [
     children: [
       { path: '', component: Home, title: 'Knight' },
       { path: 'vulnerabilities', component: Vulnerabilities, title: 'Vulnerabilities · Knight' },
+      { path: 'login', component: Login, title: 'Log in · Knight' },
     ],
   },
   {

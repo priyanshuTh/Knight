@@ -48,6 +48,12 @@ h3,
   box-shadow: 0 0 0 0.25rem rgba(95, 212, 232, 0.4);
 }
 
+/* same for inputs */
+.form-control:focus {
+  border-color: var(--knight-cyan);
+  box-shadow: 0 0 0 0.25rem rgba(95, 212, 232, 0.25);
+}
+
 .status-dot {
   display: inline-block;
   width: 8px;
