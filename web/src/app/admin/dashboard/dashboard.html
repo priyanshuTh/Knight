@@ -1,0 +1,35 @@
+<h1 class="mb-4">Dashboard</h1>
+
+@if (summary(); as s) {
+  <div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-4">
+      <div class="knight-panel p-3">
+        <p class="small text-body-secondary mb-1">Vulnerabilities</p>
+        <p class="knight-title fs-2 mb-0">{{ s.total | number }}</p>
+      </div>
+    </div>
+    <div class="col-sm-6 col-xl-4">
+      <div class="knight-panel p-3">
+        <p class="small text-body-secondary mb-1">Used in ransomware</p>
+        <p class="knight-title fs-2 mb-0">{{ s.ransomware | number }}</p>
+      </div>
+    </div>
+  </div>
+}
+
+<section class="knight-panel p-4">
+  <h2 class="fs-4 mb-3">Severity of the catalogue</h2>
+  @for (row of severity(); track row.severity) {
+    <div class="d-flex align-items-center gap-3 mb-2">
+      <span class="severity-label text-capitalize">{{ row.severity }}</span>
+      <div class="progress flex-grow-1" aria-hidden="true">
+        <div
+          class="progress-bar"
+          [style.width.%]="(row.count / most()) * 100"
+          [style.background-color]="colours[row.severity]"
+        ></div>
+      </div>
+      <span class="severity-count">{{ row.count | number }}</span>
+    </div>
+  }
+</section>

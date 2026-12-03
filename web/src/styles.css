@@ -110,3 +110,19 @@ h3,
   --bs-nav-pills-link-active-bg: var(--knight-silver);
   --bs-nav-pills-link-active-color: #0a0a0c;
 }
+
+/* severity bars on the admin dashboard */
+.progress {
+  --bs-progress-bg: #1b1b21;
+  --bs-progress-height: 0.875rem;
+}
+
+.severity-label {
+  width: 90px;
+}
+
+.severity-count {
+  width: 60px;
+  text-align: right;
+  font-family: 'JetBrains Mono', monospace;
+}
