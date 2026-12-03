@@ -5,6 +5,7 @@ import { Login } from './features/auth/login/login';
 import { Home } from './home/home';
 import { SiteLayout } from './site-layout/site-layout';
 import { Vulnerabilities } from './vulnerabilities/vulnerabilities';
+import { Register } from './features/auth/register/register';
 
 export const routes: Routes = [
   {
@@ -14,6 +15,7 @@ export const routes: Routes = [
       { path: '', component: Home, title: 'Knight' },
       { path: 'vulnerabilities', component: Vulnerabilities, title: 'Vulnerabilities · Knight' },
       { path: 'login', component: Login, title: 'Log in · Knight' },
+      { path: 'register', component: Register, title: 'Create an account · Knight' },
     ],
   },
   {
