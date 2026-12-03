@@ -27,7 +27,9 @@ export const routes: Routes = [
       {
         path: 'vulnerabilities',
         loadComponent: () =>
-          import('./vulnerabilities/vulnerabilities').then((m) => m.Vulnerabilities),
+          import('./features/vulnerabilities/vulnerability-list/vulnerability-list').then(
+            (m) => m.VulnerabilityList,
+          ),
         title: 'Vulnerabilities · Knight',
       },
       {
