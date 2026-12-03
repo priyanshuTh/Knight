@@ -23,7 +23,6 @@ interface Page {
 @Component({
   imports: [],
   selector: 'app-vulnerabilities',
-  styleUrl: './vulnerabilities.css',
   templateUrl: './vulnerabilities.html',
 })
 export class Vulnerabilities {
