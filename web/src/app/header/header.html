@@ -1,7 +1,7 @@
 <nav class="navbar navbar-expand-md border-bottom bg-black">
   <div class="container">
     <a class="navbar-brand knight-title fw-bold" routerLink="/">KNIGHT</a>
-    <div class="navbar-nav">
+    <div class="navbar-nav flex-row flex-wrap align-items-center gap-3">
       <a
         class="nav-link"
         routerLink="/vulnerabilities"
@@ -9,6 +9,23 @@
         ariaCurrentWhenActive="page"
         >Vulnerabilities</a
       >
+      @if (auth.isAdmin()) {
+        <a class="nav-link" routerLink="/admin">Admin</a>
+      }
+      @if (auth.user(); as user) {
+        <span class="navbar-text">{{ user.username }}</span>
+        <button type="button" class="btn btn-outline-light btn-sm" (click)="logout()">
+          Log out
+        </button>
+      } @else {
+        <a
+          class="nav-link"
+          routerLink="/login"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          >Log in</a
+        >
+      }
     </div>
   </div>
 </nav>

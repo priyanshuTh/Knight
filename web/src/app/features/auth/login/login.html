@@ -1,0 +1,38 @@
+<div class="row justify-content-center">
+  <div class="col-sm-10 col-md-7 col-lg-5">
+    <h1 class="h2 mb-4">Log in</h1>
+
+    @if (error()) {
+      <div class="alert alert-danger" role="alert">{{ error() }}</div>
+    }
+
+    <form class="knight-panel p-4" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <div class="mb-3">
+        <label class="form-label" for="username">Username</label>
+        <input
+          id="username"
+          class="form-control"
+          formControlName="username"
+          autocomplete="username"
+          [class.is-invalid]="invalid('username')"
+        />
+        <div class="invalid-feedback">Enter your username</div>
+      </div>
+      <div class="mb-4">
+        <label class="form-label" for="password">Password</label>
+        <input
+          id="password"
+          type="password"
+          class="form-control"
+          formControlName="password"
+          autocomplete="current-password"
+          [class.is-invalid]="invalid('password')"
+        />
+        <div class="invalid-feedback">Enter your password</div>
+      </div>
+      <button type="submit" class="btn btn-silver w-100" [disabled]="sending() || locked()">
+        {{ sending() ? 'Logging in…' : 'Log in' }}
+      </button>
+    </form>
+  </div>
+</div>
