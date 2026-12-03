@@ -85,4 +85,18 @@ describe('Auth', () => {
     expect(error).not.toHaveBeenCalled();
     expect(sessionStorage.getItem('knight.refresh_token')).toBeNull();
   });
+
+  it('should register, then log the new user in', () => {
+    const account = { ...aoife, password: 'a-long-enough-password' };
+    auth.register(account).subscribe();
+
+    const registration = http.expectOne('/api/v1/auth/register');
+    expect(registration.request.body.keys()).toEqual(['name', 'username', 'email', 'password']);
+    expect(registration.request.body.get('email')).toBe('aoife@example.com');
+    registration.flush({ message: 'registered' }, { status: 201, statusText: 'Created' });
+    http.expectOne('/api/v1/auth/login').flush({ token: 'access', refresh_token: 'refresh' });
+    http.expectOne('/api/v1/auth/me').flush(aoife);
+
+    expect(auth.user()?.username).toBe('aoife');
+  });
 });

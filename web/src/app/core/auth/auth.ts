@@ -17,6 +17,13 @@ export interface User {
   admin: boolean;
 }
 
+export interface NewAccount {
+  name: string;
+  username: string;
+  email: string;
+  password: string;
+}
+
 // btoa only takes Latin-1, so encode as UTF-8 first (the API decodes UTF-8)
 function basicAuth(username: string, password: string): string {
   const bytes = new TextEncoder().encode(`${username}:${password}`);
@@ -47,6 +54,16 @@ export class Auth {
       .post(`${API}/auth/logout`, null)
       .pipe(finalize(() => this.forget()))
       .subscribe({ error: () => undefined });
+  }
+
+  // the API returns no tokens here, so log the new user straight in
+  register(account: NewAccount): Observable<User> {
+    // only these four, since the API rejects any other field
+    const { name, username, email, password } = account;
+    const body = new HttpParams({ fromObject: { name, username, email, password } });
+    return this.http
+      .post(`${API}/auth/register`, body)
+      .pipe(switchMap(() => this.login(username, password)));
   }
 
   // the access token is lost on a reload, so swap the saved refresh token for a new pair

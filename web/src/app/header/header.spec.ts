@@ -28,9 +28,10 @@ describe('Header', () => {
     page = fixture.nativeElement;
   });
 
-  it('should offer Log in to guests', async () => {
+  it('should offer Log in and Register to guests', async () => {
     await fixture.whenStable();
     expect(labels()).toContain('Log in');
+    expect(labels()).toContain('Register');
     expect(labels()).not.toContain('Admin');
   });
 
@@ -39,6 +40,7 @@ describe('Header', () => {
     await fixture.whenStable();
     expect(page.textContent).toContain('aoife');
     expect(labels()).toContain('Log out');
+    expect(labels()).not.toContain('Register');
     expect(labels()).not.toContain('Admin');
   });
 
