@@ -51,4 +51,38 @@ describe('Auth', () => {
     expect(auth.user()).toBeNull();
     expect(sessionStorage.getItem('knight.refresh_token')).toBeNull();
   });
+
+  it('should restore the session from the saved refresh token', () => {
+    sessionStorage.setItem('knight.refresh_token', 'old-refresh');
+    auth.restore().subscribe();
+
+    const refresh = http.expectOne('/api/v1/auth/refresh');
+    expect(refresh.request.body.get('refresh_token')).toBe('old-refresh');
+    refresh.flush({ token: 'access', refresh_token: 'new-refresh' });
+    http.expectOne('/api/v1/auth/me').flush(aoife);
+
+    expect(auth.token()).toBe('access');
+    expect(sessionStorage.getItem('knight.refresh_token')).toBe('new-refresh');
+    expect(auth.user()?.username).toBe('aoife');
+  });
+
+  it('should not call the API when no session is saved', () => {
+    auth.restore().subscribe();
+    http.expectNone('/api/v1/auth/refresh');
+    expect(auth.user()).toBeNull();
+  });
+
+  it('should forget a refresh token the API rejects', () => {
+    sessionStorage.setItem('knight.refresh_token', 'used');
+    const next = vi.fn();
+    const error = vi.fn();
+    auth.restore().subscribe({ next, error });
+
+    const refresh = http.expectOne('/api/v1/auth/refresh');
+    refresh.flush({ error: 'expired' }, { status: 401, statusText: 'Unauthorized' });
+
+    expect(next).toHaveBeenCalledWith(null);
+    expect(error).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem('knight.refresh_token')).toBeNull();
+  });
 });

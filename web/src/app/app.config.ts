@@ -1,7 +1,13 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
+import {
+  ApplicationConfig,
+  inject,
+  provideAppInitializer,
+  provideBrowserGlobalErrorListeners,
+} from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { routes } from './app.routes';
+import { Auth } from './core/auth/auth';
 import { tokenInterceptor } from './core/auth/token-interceptor';
 
 export const appConfig: ApplicationConfig = {
@@ -9,5 +15,7 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes),
     provideHttpClient(withInterceptors([tokenInterceptor])),
+    // restore a saved session before the first route loads
+    provideAppInitializer(() => inject(Auth).restore()),
   ],
 };

@@ -1,6 +1,6 @@
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { finalize, Observable, switchMap, tap } from 'rxjs';
+import { catchError, finalize, Observable, of, switchMap, tap } from 'rxjs';
 
 const API = '/api/v1';
 const REFRESH_KEY = 'knight.refresh_token';
@@ -47,6 +47,23 @@ export class Auth {
       .post(`${API}/auth/logout`, null)
       .pipe(finalize(() => this.forget()))
       .subscribe({ error: () => undefined });
+  }
+
+  // the access token is lost on a reload, so swap the saved refresh token for a new pair
+  restore(): Observable<User | null> {
+    const refreshToken = sessionStorage.getItem(REFRESH_KEY);
+    if (!refreshToken) {
+      return of(null);
+    }
+    const body = new HttpParams().set('refresh_token', refreshToken);
+    return this.http.post<Tokens>(`${API}/auth/refresh`, body).pipe(
+      tap((tokens) => this.keep(tokens)),
+      switchMap(() => this.loadUser()),
+      catchError(() => {
+        this.forget();
+        return of(null);
+      }),
+    );
   }
 
   private loadUser(): Observable<User> {
