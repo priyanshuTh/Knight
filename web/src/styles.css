@@ -90,3 +90,23 @@ h3,
   object-fit: cover;
   background: var(--knight-panel);
 }
+
+/* admin sidebar: a top bar on phones, a 240px column from md up */
+.admin-sidebar {
+  background: var(--knight-panel);
+  border-bottom: 1px solid var(--bs-border-color);
+}
+
+@media (min-width: 768px) {
+  .admin-sidebar {
+    width: 240px;
+    flex-shrink: 0;
+    border-bottom: 0;
+    border-right: 1px solid var(--bs-border-color);
+  }
+}
+
+.nav-pills {
+  --bs-nav-pills-link-active-bg: var(--knight-silver);
+  --bs-nav-pills-link-active-color: #0a0a0c;
+}
