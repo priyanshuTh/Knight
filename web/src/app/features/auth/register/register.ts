@@ -3,6 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Auth } from '../../../core/auth/auth';
+import { formError } from '../../../core/errors/error-interceptor';
 
 // bcrypt ignores anything past 72 bytes, so the API counts bytes, not characters
 function maxBytes(limit: number): ValidatorFn {
@@ -44,7 +45,7 @@ export class Register {
       next: () => this.router.navigateByUrl('/'),
       error: (err: HttpErrorResponse) => {
         this.sending.set(false);
-        this.error.set(err.error?.error ?? 'Knight did not answer, so try again in a moment');
+        this.error.set(formError(err));
       },
     });
   }
