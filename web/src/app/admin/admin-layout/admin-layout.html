@@ -1,0 +1,23 @@
+<div class="d-flex flex-column flex-md-row min-vh-100">
+  <aside class="admin-sidebar p-3">
+    <a class="d-block text-decoration-none mb-4" routerLink="/admin">
+      <span class="knight-title fs-4 fw-bold d-block">KNIGHT</span>
+      <span class="small text-uppercase text-body-secondary">Admin</span>
+    </a>
+    <nav class="nav nav-pills flex-column gap-1" aria-label="Admin">
+      <a
+        class="nav-link"
+        routerLink="/admin"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: true }"
+        ariaCurrentWhenActive="page"
+        >Dashboard</a
+      >
+    </nav>
+    <hr />
+    <a class="small" routerLink="/">Back to the user site</a>
+  </aside>
+  <main class="flex-grow-1 p-4">
+    <router-outlet />
+  </main>
+</div>
