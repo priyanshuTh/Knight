@@ -1,9 +1,5 @@
 <h1 class="h2 mb-3">Known exploited vulnerabilities</h1>
 
-@if (error()) {
-  <div class="alert alert-danger">{{ error() }}</div>
-}
-
 @if (data(); as d) {
   <p class="text-body-secondary">{{ d.total }} vulnerabilities</p>
   <div class="table-responsive knight-panel">

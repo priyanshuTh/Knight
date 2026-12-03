@@ -3,6 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Auth } from '../../../core/auth/auth';
+import { formError } from '../../../core/errors/error-interceptor';
 
 @Component({
   imports: [ReactiveFormsModule, RouterLink],
@@ -42,7 +43,7 @@ export class Login {
       },
       error: (err: HttpErrorResponse) => {
         this.sending.set(false);
-        this.error.set(err.error?.error ?? 'Knight did not answer, so try again in a moment');
+        this.error.set(formError(err));
         if (err.status === 429) {
           this.lockFor(Number(err.headers.get('Retry-After')) || 60);
         }

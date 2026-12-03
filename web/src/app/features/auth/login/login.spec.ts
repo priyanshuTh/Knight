@@ -62,4 +62,20 @@ describe('Login', () => {
     expect(page.querySelector('[role="alert"]')?.textContent).toContain('try again in 15 minutes');
     expect(page.querySelector('button')?.disabled).toBe(true);
   });
+
+  it('should leave a server fault to the error banner', async () => {
+    auth.login.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 503,
+            error: { error: 'the database is not available, try again later' },
+          }),
+      ),
+    );
+    await logIn('aoife', 'not-the-password');
+
+    expect(page.querySelector('[role="alert"]')).toBeNull();
+    expect(page.querySelector('button')?.disabled).toBe(false);
+  });
 });
