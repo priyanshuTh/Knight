@@ -1,0 +1,44 @@
+<section class="row align-items-center g-5 py-4">
+  <div class="col-lg-6">
+    <p class="eyebrow mb-2">Cyber security vulnerability tracker</p>
+    <h1 class="display-5 fw-bold">Stand guard over your software.</h1>
+    <p class="lead text-body-secondary">
+      Knight checks the software you run against every flaw attackers are using right now, ranks
+      what matters most, and tells you what is overdue.
+    </p>
+    <a class="btn btn-silver btn-lg" routerLink="/vulnerabilities">Browse vulnerabilities</a>
+    <p class="eyebrow small text-body-secondary mt-3 mb-0">
+      <span class="status-dot me-2"></span>Catalogue checked daily against CISA
+    </p>
+  </div>
+  <div class="col-lg-6">
+    <div class="knight-panel overflow-hidden">
+      <video class="hero-video" autoplay muted loop playsinline poster="media/knight-hero.jpg">
+        <source src="media/knight-hero.mp4" type="video/mp4" />
+      </video>
+    </div>
+  </div>
+</section>
+
+@if (summary(); as s) {
+  <section class="row g-3 py-4">
+    <div class="col-md-4">
+      <div class="knight-panel p-3">
+        <p class="small text-body-secondary mb-1">Known exploited</p>
+        <p class="knight-title fs-2 mb-0">{{ s.total }}</p>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="knight-panel p-3">
+        <p class="small text-body-secondary mb-1">Used in ransomware</p>
+        <p class="knight-title fs-2 mb-0">{{ s.ransomware }}</p>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="knight-panel p-3">
+        <p class="small text-body-secondary mb-1">Average CVSS score</p>
+        <p class="knight-title fs-2 mb-0">{{ s.average_cvss ?? 'n/a' }}</p>
+      </div>
+    </div>
+  </section>
+}
