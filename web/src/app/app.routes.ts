@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { AdminLayout } from './admin/admin-layout/admin-layout';
+import { adminGuard } from './core/auth/admin-guard';
 import { Dashboard } from './admin/dashboard/dashboard';
 import { Login } from './features/auth/login/login';
 import { Register } from './features/auth/register/register';
@@ -14,6 +15,7 @@ export const routes: Routes = [
   {
     path: 'admin',
     component: AdminLayout,
+    canActivate: [adminGuard],
     children: [{ path: '', component: Dashboard, title: 'Dashboard · Admin · Knight' }],
   },
   {
