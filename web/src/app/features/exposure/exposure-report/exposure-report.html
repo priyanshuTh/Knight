@@ -1,4 +1,4 @@
-<h1 class="h2 mb-3">Am I affected?</h1>
+<h1 id="exposure-heading" class="h2 mb-3" tabindex="-1">Am I affected?</h1>
 <p class="text-body-secondary">
   Each known exploited vulnerability that matches your software, most urgent first. Priority adds
   the CVSS score, 3 for ransomware, up to 3 for EPSS, 2 if the software faces the internet and its
@@ -56,15 +56,20 @@
 @let data = shown();
 
 <p class="text-body-secondary" role="status">
-  @if (report.isLoading()) {
+  @if (report.status() === 'loading') {
     Loading…
   } @else if (data) {
     {{ data.total | number }} {{ data.total === 1 ? 'match' : 'matches' }}
   }
 </p>
 
+<p class="text-body-secondary" role="status">{{ message() }}</p>
+
 @if (problem()) {
   <div class="alert alert-danger" role="alert">{{ problem() }}</div>
+}
+@if (changeProblem()) {
+  <div class="alert alert-danger" role="alert">{{ changeProblem() }}</div>
 }
 
 @if (data?.total === 0) {
@@ -89,6 +94,7 @@
           <th>Your version</th>
           <th>Days open</th>
           <th>Status</th>
+          <th><span class="visually-hidden">Actions</span></th>
         </tr>
       </thead>
       <tbody>
@@ -136,6 +142,20 @@
                   </li>
                 }
               </ul>
+            </td>
+            <td>
+              <button
+                class="btn btn-outline-light btn-sm text-nowrap"
+                type="button"
+                [disabled]="changing() === row.cve_id"
+                (click)="setFixed(row, !row.fixed)"
+              >
+                @if (row.fixed) {
+                  Unmark<span class="visually-hidden"> {{ row.cve_id }} as fixed</span>
+                } @else {
+                  Mark as fixed<span class="visually-hidden"> {{ row.cve_id }}</span>
+                }
+              </button>
             </td>
           </tr>
         }

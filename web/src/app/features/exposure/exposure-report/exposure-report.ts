@@ -1,9 +1,18 @@
-import { DecimalPipe, PercentPipe } from '@angular/common';
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, inject, linkedSignal } from '@angular/core';
+import { DecimalPipe, DOCUMENT, PercentPipe } from '@angular/common';
+import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  inject,
+  Injector,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { form, FormField, FormRoot } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { formError } from '../../../core/errors/error-interceptor';
 import { ExposureRow, VersionStatus } from '../../../shared/models/exposure';
 import { Page } from '../../../shared/models/page';
@@ -60,6 +69,9 @@ const VERSION_WORDS: Record<VersionStatus, string> = {
 export class ExposureReport {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private http = inject(HttpClient);
+  private injector = inject(Injector);
+  private document = inject(DOCUMENT);
 
   protected severityOf = severityOf;
   protected severityWords = SEVERITY_WORDS;
@@ -109,6 +121,34 @@ export class ExposureReport {
     const err = this.report.error();
     return err instanceof HttpErrorResponse ? formError(err) : '';
   });
+
+  protected message = signal('');
+  protected changeProblem = signal('');
+  protected changing = signal<string | null>(null);
+
+  // the API keeps fixed per CVE, so this changes every row with that CVE
+  protected async setFixed(row: ExposureRow, fixed: boolean): Promise<void> {
+    this.changing.set(row.cve_id);
+    this.changeProblem.set('');
+    this.message.set('');
+    const url = `${API}/users/me/fixed/${encodeURIComponent(row.cve_id)}`;
+    try {
+      await firstValueFrom(fixed ? this.http.put(url, null) : this.http.delete(url));
+    } catch (err) {
+      this.changeProblem.set(formError(err as HttpErrorResponse));
+      return;
+    } finally {
+      this.changing.set(null);
+    }
+    this.message.set(
+      fixed ? `Marked ${row.cve_id} as fixed.` : `${row.cve_id} is no longer marked as fixed.`,
+    );
+    this.report.reload();
+    // the row moves down or off the page, so its button can't keep focus
+    afterNextRender(() => this.document.getElementById('exposure-heading')?.focus(), {
+      injector: this.injector,
+    });
+  }
 
   protected clear(): void {
     this.model.set(NO_FILTERS);

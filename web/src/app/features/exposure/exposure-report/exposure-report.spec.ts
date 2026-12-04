@@ -248,4 +248,67 @@ describe('ExposureReport', () => {
       false,
     );
   });
+
+  // no waiting after the press: test requests don't hold the page busy, so it would
+  // settle before the reply; answer the request, then wait
+  function press(label: string): void {
+    const buttons = [...harness.routeNativeElement!.querySelectorAll('button')];
+    buttons.find((button) => button.textContent?.trim().startsWith(label))!.click();
+  }
+
+  async function reloadWith(page: Page<ExposureRow>): Promise<void> {
+    const reload = await vi.waitFor(() =>
+      http.expectOne((req) => req.url === '/api/v1/users/me/exposure'),
+    );
+    harness.detectChanges();
+    expect(harness.routeNativeElement!.querySelector('[role="status"]')?.textContent).not.toContain(
+      'Loading',
+    );
+    reload.flush(page);
+    await harness.fixture.whenStable();
+  }
+
+  it('should mark a match as fixed and fetch the report again', async () => {
+    const page = await show(reply([log4shell]));
+
+    press('Mark as fixed');
+    const request = http.expectOne('/api/v1/users/me/fixed/CVE-2021-44228');
+    expect(request.request.method).toBe('PUT');
+    request.flush(
+      { message: 'CVE-2021-44228 is marked as fixed' },
+      { status: 201, statusText: 'Created' },
+    );
+    await reloadWith(reply([{ ...log4shell, fixed: true, overdue: false }]));
+
+    expect(page.textContent).toContain('Marked CVE-2021-44228 as fixed.');
+    expect(page.querySelector('tbody button')?.textContent).toContain('Unmark');
+    expect(document.activeElement?.id).toBe('exposure-heading');
+  });
+
+  it('should unmark a fixed match', async () => {
+    const page = await show(reply([{ ...log4shell, fixed: true, overdue: false }]));
+
+    press('Unmark');
+    const request = http.expectOne('/api/v1/users/me/fixed/CVE-2021-44228');
+    expect(request.request.method).toBe('DELETE');
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    await reloadWith(reply([log4shell]));
+
+    expect(page.textContent).toContain('CVE-2021-44228 is no longer marked as fixed.');
+    expect(page.querySelector('tbody button')?.textContent).toContain('Mark as fixed');
+  });
+
+  it('should show why the API would not mark it as fixed', async () => {
+    const page = await show(reply([log4shell]));
+
+    press('Mark as fixed');
+    const message = 'CVE-2021-44228 does not affect any of your software';
+    http
+      .expectOne('/api/v1/users/me/fixed/CVE-2021-44228')
+      .flush({ error: message }, { status: 400, statusText: 'Bad Request' });
+    await harness.fixture.whenStable();
+
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain(message);
+    expect(page.querySelector<HTMLButtonElement>('tbody button')!.disabled).toBe(false);
+  });
 });
