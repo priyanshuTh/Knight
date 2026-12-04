@@ -49,6 +49,13 @@ describe('routes', () => {
     expect(TestBed.inject(Router).url).toBe('/denied');
   });
 
+  it("should send a member from a user's details to access denied", async () => {
+    user.set({ username: 'aoife', name: 'Aoife', email: 'aoife@example.com', admin: false });
+    await harness.navigateByUrl('/admin/users/6ae0e5fce82f7e034228eb11');
+
+    expect(TestBed.inject(Router).url).toBe('/denied');
+  });
+
   it('should open My software for a member', async () => {
     user.set({ username: 'aoife', name: 'Aoife', email: 'aoife@example.com', admin: false });
     await harness.navigateByUrl('/my/software');

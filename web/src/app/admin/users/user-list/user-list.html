@@ -36,9 +36,9 @@
         @for (user of data.results; track user._id) {
           <tr>
             <td>
-              {{ user.username }}
+              <a [routerLink]="['/admin/users', user._id]">{{ user.username }}</a>
               @if (user.username === me()) {
-                <span class="text-body-secondary">(you)</span>
+                <span class="text-body-secondary"> (you)</span>
               }
             </td>
             <td>{{ user.name }}</td>

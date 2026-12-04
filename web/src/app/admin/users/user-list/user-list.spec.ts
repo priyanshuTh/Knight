@@ -110,6 +110,8 @@ describe('UserList', () => {
       ['admin (you)', 'Knight Admin', 'admin@example.com', '2026-08-26', 'Admin'],
       ['aoife', 'Aoife Murphy', 'aoife@example.com', '2026-08-26', 'Member'],
     ]);
+    const link = page.querySelector<HTMLAnchorElement>(`tbody a`)!;
+    expect(link.getAttribute('href')).toBe(`/admin/users/${admin._id}`);
   });
 
   it('should go to the next page through the address', async () => {

@@ -23,6 +23,12 @@ export const routes: Routes = [
         loadComponent: () => import('./admin/users/user-list/user-list').then((m) => m.UserList),
         title: 'Users · Admin · Knight',
       },
+      {
+        path: 'users/:userId',
+        loadComponent: () =>
+          import('./admin/users/user-detail/user-detail').then((m) => m.UserDetail),
+        title: 'User · Admin · Knight',
+      },
     ],
   },
   {

@@ -10,7 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Auth } from '../../../core/auth/auth';
 import { formError } from '../../../core/errors/error-interceptor';
@@ -20,7 +20,7 @@ import { UserSummary } from '../../../shared/models/user';
 const API = '/api/v1';
 
 @Component({
-  imports: [DecimalPipe],
+  imports: [DecimalPipe, RouterLink],
   selector: 'app-user-list',
   templateUrl: './user-list.html',
 })
