@@ -1,0 +1,4 @@
+# installed and built inside the image
+node_modules/
+dist/
+.angular/
