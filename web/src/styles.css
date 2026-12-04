@@ -160,3 +160,8 @@ h3,
     margin: 0;
   }
 }
+
+/* keep the line breaks people type */
+.note-text {
+  white-space: pre-line;
+}
