@@ -6,6 +6,53 @@
   version isn't affected.
 </p>
 
+<form class="knight-panel p-3 mb-3" role="search" [formRoot]="filterForm">
+  <div class="row g-3 align-items-end">
+    <div class="col-6 col-md-3">
+      <label class="form-label" for="min-priority">Priority</label>
+      <select id="min-priority" class="form-select" [formField]="filterForm.min_priority">
+        <option value="">Any</option>
+        <option value="7">7 or more</option>
+        <option value="10">10 or more</option>
+        <option value="14">14 or more</option>
+        <option value="17">17 or more</option>
+      </select>
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label" for="fixed">Fixed</label>
+      <select id="fixed" class="form-select" [formField]="filterForm.fixed">
+        <option value="">Show all</option>
+        <option value="false">Not fixed</option>
+        <option value="true">Fixed only</option>
+      </select>
+    </div>
+    <div class="col-md-6">
+      <div class="form-check">
+        <input
+          id="overdue"
+          class="form-check-input"
+          type="checkbox"
+          [formField]="filterForm.overdue"
+        />
+        <label class="form-check-label" for="overdue">Overdue only</label>
+      </div>
+      <div class="form-check mb-2">
+        <input
+          id="ransomware"
+          class="form-check-input"
+          type="checkbox"
+          [formField]="filterForm.ransomware"
+        />
+        <label class="form-check-label" for="ransomware">Used in ransomware</label>
+      </div>
+    </div>
+    <div class="col-12 d-flex gap-2">
+      <button class="btn btn-silver" type="submit">Filter</button>
+      <button class="btn btn-outline-light" type="button" (click)="clear()">Clear</button>
+    </div>
+  </div>
+</form>
+
 @let data = shown();
 
 <p class="text-body-secondary" role="status">
@@ -21,10 +68,14 @@
 }
 
 @if (data?.total === 0) {
-  <p>
-    None of your software matches a known exploited vulnerability.
-    <a routerLink="/my/software">Check My software</a>
-  </p>
+  @if (filtered()) {
+    <p>Nothing matches these filters. Try fewer of them.</p>
+  } @else {
+    <p>
+      None of your software matches a known exploited vulnerability.
+      <a routerLink="/my/software">Check My software</a>
+    </p>
+  }
 } @else if (data) {
   <div class="table-responsive knight-panel">
     <table class="table align-middle mb-0">
