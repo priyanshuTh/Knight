@@ -37,6 +37,14 @@ export const routes: Routes = [
           ),
         title: 'Add a vulnerability · Admin · Knight',
       },
+      {
+        path: 'vulnerabilities/:cveId/edit',
+        loadComponent: () =>
+          import('./admin/vulnerabilities/vulnerability-form/vulnerability-form').then(
+            (m) => m.VulnerabilityForm,
+          ),
+        title: (route) => `Edit ${route.paramMap.get('cveId')?.toUpperCase()} · Admin · Knight`,
+      },
     ],
   },
   {

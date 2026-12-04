@@ -63,6 +63,13 @@ describe('routes', () => {
     expect(TestBed.inject(Router).url).toBe('/denied');
   });
 
+  it('should send a member from editing a vulnerability to access denied', async () => {
+    user.set({ username: 'aoife', name: 'Aoife', email: 'aoife@example.com', admin: false });
+    await harness.navigateByUrl('/admin/vulnerabilities/CVE-2021-44228/edit');
+
+    expect(TestBed.inject(Router).url).toBe('/denied');
+  });
+
   it('should open My software for a member', async () => {
     user.set({ username: 'aoife', name: 'Aoife', email: 'aoife@example.com', admin: false });
     await harness.navigateByUrl('/my/software');
