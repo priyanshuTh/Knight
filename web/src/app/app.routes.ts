@@ -29,6 +29,28 @@ export const routes: Routes = [
           import('./admin/users/user-detail/user-detail').then((m) => m.UserDetail),
         title: 'User · Admin · Knight',
       },
+      {
+        path: 'vulnerabilities/new',
+        loadComponent: () =>
+          import('./admin/vulnerabilities/vulnerability-form/vulnerability-form').then(
+            (m) => m.VulnerabilityForm,
+          ),
+        title: 'Add a vulnerability · Admin · Knight',
+      },
+      {
+        path: 'vulnerabilities/:cveId/edit',
+        loadComponent: () =>
+          import('./admin/vulnerabilities/vulnerability-form/vulnerability-form').then(
+            (m) => m.VulnerabilityForm,
+          ),
+        title: (route) => `Edit ${route.paramMap.get('cveId')?.toUpperCase()} · Admin · Knight`,
+      },
+      {
+        path: 'cpe-names',
+        loadComponent: () =>
+          import('./admin/cpe-names/cpe-name-list/cpe-name-list').then((m) => m.CpeNameList),
+        title: 'CPE names · Admin · Knight',
+      },
     ],
   },
   {
