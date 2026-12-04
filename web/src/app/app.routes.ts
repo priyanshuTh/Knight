@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { adminGuard } from './core/auth/admin-guard';
+import { authGuard } from './core/auth/auth-guard';
 import { AccessDenied } from './features/errors/access-denied/access-denied';
 import { NotFound } from './features/errors/not-found/not-found';
 import { Home } from './home/home';
@@ -39,6 +40,13 @@ export const routes: Routes = [
             (m) => m.VulnerabilityDetail,
           ),
         title: (route) => `${route.paramMap.get('cveId')?.toUpperCase()} · Knight`,
+      },
+      {
+        path: 'my/software',
+        loadComponent: () =>
+          import('./features/my-software/software-list/software-list').then((m) => m.SoftwareList),
+        canActivate: [authGuard],
+        title: 'My software · Knight',
       },
       {
         path: 'login',
