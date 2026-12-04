@@ -17,6 +17,13 @@
           ariaCurrentWhenActive="page"
           >My software</a
         >
+        <a
+          class="nav-link"
+          routerLink="/my/exposure"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          >Am I affected?</a
+        >
       }
       @if (auth.isAdmin()) {
         <a class="nav-link" routerLink="/admin">Admin</a>
