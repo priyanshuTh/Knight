@@ -19,6 +19,14 @@ describe('Dashboard', () => {
 
   afterEach(() => http.verify());
 
+  // the number under a tile's label
+  function tile(page: HTMLElement, label: string): string | undefined {
+    const labels = [...page.querySelectorAll('.knight-panel p:first-child')];
+    return (
+      labels.find((p) => p.textContent === label)?.nextElementSibling?.textContent ?? undefined
+    );
+  }
+
   it('should show the totals and the severities strongest first', async () => {
     http
       .expectOne('/api/v1/stats/summary')
@@ -28,10 +36,14 @@ describe('Dashboard', () => {
       { severity: 'critical', count: 623 },
       { severity: 'no score', count: 5 },
     ]);
+    const users = http.expectOne((req) => req.url === '/api/v1/users');
+    expect(users.request.params.get('page_size')).toBe('1');
+    users.flush({ page: 1, page_size: 1, pages: 1042, total: 1042, results: [] });
     await fixture.whenStable();
 
     const page = fixture.nativeElement as HTMLElement;
-    expect(page.textContent).toContain('1,767');
+    expect(tile(page, 'Vulnerabilities')).toBe('1,767');
+    expect(tile(page, 'Users')).toBe('1,042');
     const labels = Array.from(page.querySelectorAll('.severity-label'), (el) =>
       el.textContent?.trim(),
     );

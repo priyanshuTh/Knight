@@ -1,0 +1,76 @@
+<p class="mb-3"><a routerLink="/admin/users">All users</a></p>
+
+@let u = user.hasValue() ? user.value() : undefined;
+
+<h1 class="mb-3">{{ u?.username ?? 'User' }}</h1>
+
+<p class="text-body-secondary" role="status">
+  @if (user.isLoading()) {
+    Loading…
+  }
+</p>
+
+@if (problem()) {
+  <div class="alert alert-danger" role="alert">{{ problem() }}</div>
+}
+
+@if (u) {
+  <dl class="facts knight-panel p-3 mb-4">
+    <dt>Name</dt>
+    <dd>{{ u.name }}</dd>
+    <dt>Email</dt>
+    <dd class="text-break">{{ u.email }}</dd>
+    <dt>Joined</dt>
+    <dd>{{ u.created_at }}</dd>
+    <dt>Role</dt>
+    <dd>{{ u.admin ? 'Admin' : 'Member' }}</dd>
+    <dt>Alert emails</dt>
+    <dd>{{ u.email_alerts ? 'On' : 'Off' }}</dd>
+  </dl>
+
+  <h2 class="fs-4">Software</h2>
+  @if (u.assets.length) {
+    <div class="table-responsive knight-panel mb-4">
+      <table class="table align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Vendor</th>
+            <th>Product</th>
+            <th>Version</th>
+            <th>Importance</th>
+            <th>Internet facing</th>
+            <th>Added</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (asset of u.assets; track asset._id) {
+            <tr>
+              <td>{{ asset.vendor }}</td>
+              <td>{{ asset.product }}</td>
+              <td>{{ asset.version ?? 'Not given' }}</td>
+              <td>{{ importanceWords[asset.importance] }}</td>
+              <td>{{ asset.internet_facing ? 'Yes' : 'No' }}</td>
+              <td>{{ asset.added_on }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p class="mb-4">No software yet.</p>
+  }
+
+  <h2 class="fs-4">Marked as fixed</h2>
+  @if (u.fixed.length) {
+    <ul class="knight-panel p-3 list-unstyled">
+      @for (fix of u.fixed; track fix.cve_id) {
+        <li>
+          <a class="cve" [routerLink]="['/vulnerabilities', fix.cve_id]">{{ fix.cve_id }}</a>
+          on {{ fix.fixed_on }}
+        </li>
+      }
+    </ul>
+  } @else {
+    <p>Nothing marked as fixed.</p>
+  }
+}

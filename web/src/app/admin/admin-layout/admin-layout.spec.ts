@@ -20,4 +20,10 @@ describe('AdminLayout', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('should link to the dashboard and the users', () => {
+    const page = fixture.nativeElement as HTMLElement;
+    const links = [...page.querySelectorAll('nav a')].map((a) => a.getAttribute('href'));
+    expect(links).toEqual(['/admin', '/admin/users']);
+  });
 });

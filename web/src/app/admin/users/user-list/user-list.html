@@ -1,0 +1,126 @@
+<h1 id="users-heading" class="mb-4" tabindex="-1">Users</h1>
+
+@let data = shown();
+
+<p class="text-body-secondary" role="status">
+  @if (users.status() === 'loading') {
+    Loading…
+  } @else if (data) {
+    {{ data.total | number }} {{ data.total === 1 ? 'user' : 'users' }}
+  }
+</p>
+
+<p class="text-body-secondary" role="status">{{ message() }}</p>
+
+@if (problem()) {
+  <div class="alert alert-danger" role="alert">{{ problem() }}</div>
+}
+@if (changeProblem()) {
+  <div class="alert alert-danger" role="alert">{{ changeProblem() }}</div>
+}
+
+@if (data) {
+  <div class="table-responsive knight-panel">
+    <table class="table align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Username</th>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Joined</th>
+          <th>Role</th>
+          <th><span class="visually-hidden">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (user of data.results; track user._id) {
+          <tr>
+            <td>
+              <a [routerLink]="['/admin/users', user._id]">{{ user.username }}</a>
+              @if (user.username === me()) {
+                <span class="text-body-secondary"> (you)</span>
+              }
+            </td>
+            <td>{{ user.name }}</td>
+            <td class="text-break">{{ user.email }}</td>
+            <td class="text-nowrap">{{ user.created_at }}</td>
+            <td>
+              @if (user.admin) {
+                <span class="badge text-bg-warning">Admin</span>
+              } @else {
+                Member
+              }
+            </td>
+            <td>
+              @if (confirming()?._id === user._id) {
+                <div
+                  class="d-flex flex-wrap align-items-center gap-2"
+                  role="group"
+                  aria-labelledby="confirm-question"
+                >
+                  <span id="confirm-question"
+                    >Delete {{ user.username }}? Their notes stay, marked as from a deleted
+                    account.</span
+                  >
+                  <button
+                    id="confirm-delete"
+                    class="btn btn-danger btn-sm"
+                    type="button"
+                    [disabled]="deleting()"
+                    (click)="remove(user)"
+                  >
+                    {{ deleting() ? 'Deleting…' : 'Delete' }}
+                  </button>
+                  <button class="btn btn-outline-light btn-sm" type="button" (click)="keep(user)">
+                    Keep
+                  </button>
+                </div>
+              } @else {
+                <div class="d-flex gap-2">
+                  <button
+                    id="role-{{ user._id }}"
+                    class="btn btn-outline-light btn-sm text-nowrap"
+                    type="button"
+                    [disabled]="changing() === user._id"
+                    (click)="setAdmin(user, !user.admin)"
+                  >
+                    @if (user.admin) {
+                      Remove admin<span class="visually-hidden"> {{ user.username }}</span>
+                    } @else {
+                      Make admin<span class="visually-hidden"> {{ user.username }}</span>
+                    }
+                  </button>
+                  <button
+                    id="delete-{{ user._id }}"
+                    class="btn btn-outline-light btn-sm"
+                    type="button"
+                    (click)="askToDelete(user)"
+                  >
+                    Delete<span class="visually-hidden"> {{ user.username }}</span>
+                  </button>
+                </div>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <div class="d-flex justify-content-center align-items-center gap-3 mt-3">
+    <button
+      class="btn btn-outline-light"
+      (click)="goTo(data.page - 1)"
+      [disabled]="data.page === 1"
+    >
+      Previous
+    </button>
+    <span>Page {{ data.page }} of {{ data.pages }}</span>
+    <button
+      class="btn btn-outline-light"
+      (click)="goTo(data.page + 1)"
+      [disabled]="data.page >= data.pages"
+    >
+      Next
+    </button>
+  </div>
+}
