@@ -1,5 +1,9 @@
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpParams, provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Asset } from '../../../shared/models/asset';
 import { SoftwareList } from './software-list';
@@ -38,6 +42,23 @@ describe('SoftwareList', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  async function fill(page: HTMLElement, id: string, value: string): Promise<void> {
+    const box = page.querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`)!;
+    box.value = value;
+    box.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  }
+
+  // no waiting here: test requests don't hold the page busy, so it would settle
+  // before the reply; answer the request, then wait
+  function add(page: HTMLElement): void {
+    page.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+  }
+
+  function sent(request: TestRequest, name: string): string | null {
+    return (request.request.body as HttpParams).get(name);
+  }
+
   it('should say it is loading until the software arrives', async () => {
     TestBed.tick();
     // whenStable would wait for the reply, so render the loading page now
@@ -69,5 +90,96 @@ describe('SoftwareList', () => {
 
     expect(page.querySelector('table')).toBeNull();
     expect(page.textContent).toContain("You haven't added any software yet.");
+  });
+
+  it('should add software and say how many vulnerabilities it matches', async () => {
+    const page = await load([]);
+
+    await fill(page, 'vendor', 'apache');
+    await fill(page, 'product', 'log4j2');
+    await fill(page, 'version', '2.14.1');
+    await fill(page, 'importance', '3');
+    page.querySelector<HTMLInputElement>('#internet-facing')!.click();
+    await fixture.whenStable();
+    add(page);
+
+    const request = http.expectOne('/api/v1/users/me/assets');
+    expect(request.request.method).toBe('POST');
+    expect(sent(request, 'vendor')).toBe('apache');
+    expect(sent(request, 'product')).toBe('log4j2');
+    expect(sent(request, 'version')).toBe('2.14.1');
+    expect(sent(request, 'importance')).toBe('3');
+    expect(sent(request, 'internet_facing')).toBe('true');
+    request.flush(
+      { url: 'u', vendor: 'Apache', product: 'Log4j2', known_vulnerabilities: 2 },
+      { status: 201, statusText: 'Created' },
+    );
+
+    const reload = await vi.waitFor(() => http.expectOne('/api/v1/users/me/assets'));
+    fixture.detectChanges();
+    expect(page.querySelector('[role="status"]')?.textContent).not.toContain('Loading');
+    reload.flush([log4j]);
+    await fixture.whenStable();
+
+    expect(page.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(page.querySelector('form [role="status"]')?.textContent).toContain(
+      'Added Apache Log4j2. It matches 2 known exploited vulnerabilities.',
+    );
+    expect(page.querySelector<HTMLInputElement>('#vendor')!.value).toBe('');
+    expect(page.querySelector<HTMLSelectElement>('#importance')!.value).toBe('2');
+    expect(page.querySelector<HTMLInputElement>('#internet-facing')!.checked).toBe(false);
+    expect(page.querySelector('.is-invalid')).toBeNull();
+  });
+
+  it('should leave out a version that was not given', async () => {
+    const page = await load([]);
+
+    await fill(page, 'vendor', 'Roundcube');
+    await fill(page, 'product', 'Webmail');
+    add(page);
+
+    const request = http.expectOne('/api/v1/users/me/assets');
+    expect((request.request.body as HttpParams).has('version')).toBe(false);
+    expect(sent(request, 'importance')).toBe('2');
+    expect(sent(request, 'internet_facing')).toBe('false');
+    request.flush(
+      { url: 'u', vendor: 'Roundcube', product: 'Webmail', known_vulnerabilities: 1 },
+      { status: 201, statusText: 'Created' },
+    );
+    (await vi.waitFor(() => http.expectOne('/api/v1/users/me/assets'))).flush([]);
+    await fixture.whenStable();
+
+    expect(page.querySelector('form [role="status"]')?.textContent).toContain(
+      'It matches 1 known exploited vulnerability.',
+    );
+  });
+
+  it('should not send software without a vendor and product', async () => {
+    const page = await load([]);
+
+    await fill(page, 'vendor', '   ');
+    add(page);
+    await fixture.whenStable();
+
+    http.expectNone('/api/v1/users/me/assets');
+    expect(page.querySelector('#vendor')?.getAttribute('aria-invalid')).toBe('true');
+    expect(page.querySelector('#vendor-error')?.textContent).toContain('Enter the vendor');
+    expect(page.querySelector('#product-error')?.textContent).toContain('Enter the product');
+  });
+
+  it('should show why the API refused the software', async () => {
+    const page = await load([log4j]);
+
+    await fill(page, 'vendor', 'Apache');
+    await fill(page, 'product', 'Log4j2');
+    add(page);
+    const message = 'you already have Apache Log4j2';
+    http
+      .expectOne('/api/v1/users/me/assets')
+      .flush({ error: message }, { status: 409, statusText: 'Conflict' });
+    await fixture.whenStable();
+
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain(message);
+    expect(page.querySelector<HTMLInputElement>('#vendor')!.value).toBe('Apache');
   });
 });
