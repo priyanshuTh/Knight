@@ -6,6 +6,8 @@ import {
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Asset } from '../../../shared/models/asset';
+import { CpeName } from '../../../shared/models/cpe-name';
+import { Page } from '../../../shared/models/page';
 import { SoftwareList } from './software-list';
 
 describe('SoftwareList', () => {
@@ -70,6 +72,47 @@ describe('SoftwareList', () => {
 
   function sent(request: TestRequest, name: string): string | null {
     return (request.request.body as HttpParams).get(name);
+  }
+
+  const apacheLog4j: CpeName = {
+    cpe: 'apache:log4j',
+    vendor: 'Apache',
+    product: 'Log4j2',
+    source: 'admin',
+  };
+  const apacheHttp: CpeName = {
+    cpe: 'apache:http_server',
+    vendor: 'Apache',
+    product: 'HTTP Server',
+    source: 'records',
+  };
+
+  function names(results: CpeName[], total = results.length): Page<CpeName> {
+    return { page: 1, page_size: 8, pages: Math.ceil(total / 8), total, results };
+  }
+
+  // the search goes out once the page reacts to the button
+  async function suggestWith(page: HTMLElement): Promise<TestRequest> {
+    press(page, "Suggest CISA's names");
+    return vi.waitFor(() => http.expectOne((req) => req.url === '/api/v1/cpe-names'));
+  }
+
+  // template line breaks leave runs of spaces in the text
+  function hint(page: HTMLElement): string {
+    return page.querySelector('[aria-live="polite"]')!.textContent!.replace(/\s+/g, ' ').trim();
+  }
+
+  function suggested(page: HTMLElement): string[] {
+    const buttons = page.querySelectorAll('[aria-label="Suggested names"] button');
+    return [...buttons].map((button) => button.textContent!.replace(/\s+/g, ' ').trim());
+  }
+
+  async function pickLog4j(page: HTMLElement): Promise<void> {
+    await fill(page, 'vendor', 'apache');
+    await fill(page, 'product', 'log4j');
+    (await suggestWith(page)).flush(names([apacheLog4j, apacheHttp]));
+    await fixture.whenStable();
+    await click(page, 'Apache Log4j2');
   }
 
   it('should say it is loading until the software arrives', async () => {
@@ -192,6 +235,128 @@ describe('SoftwareList', () => {
 
     expect(page.querySelector('[role="alert"]')?.textContent).toContain(message);
     expect(page.querySelector<HTMLInputElement>('#vendor')!.value).toBe('Apache');
+  });
+
+  it("should suggest CISA's names for the product typed", async () => {
+    const page = await load([]);
+
+    await fill(page, 'vendor', 'apache');
+    await fill(page, 'product', ' log4j ');
+    const request = await suggestWith(page);
+    expect(request.request.params.get('search')).toBe('log4j');
+    expect(request.request.params.get('page_size')).toBe('8');
+    fixture.detectChanges();
+    expect(hint(page)).toBe('Looking…');
+
+    request.flush(names([apacheLog4j, apacheHttp]));
+    await fixture.whenStable();
+    expect(hint(page)).toBe('2 suggestions.');
+    expect(suggested(page)).toEqual([
+      'Apache Log4j2 (apache:log4j)',
+      'Apache HTTP Server (apache:http_server)',
+    ]);
+  });
+
+  it('should search with the vendor when there is no product', async () => {
+    const page = await load([]);
+
+    await fill(page, 'vendor', 'Roundcube');
+    const request = await suggestWith(page);
+    expect(request.request.params.get('search')).toBe('Roundcube');
+    request.flush(names([]));
+    await fixture.whenStable();
+
+    expect(hint(page)).toBe('No known CPE name matches “Roundcube”.');
+    expect(suggested(page)).toEqual([]);
+  });
+
+  it('should say when there are more names than it shows', async () => {
+    const page = await load([]);
+
+    await fill(page, 'product', 'server');
+    (await suggestWith(page)).flush(names([apacheHttp], 12));
+    await fixture.whenStable();
+
+    expect(hint(page)).toBe('1 of 12 suggestions. Type more to narrow them down.');
+
+    // adding the software clears them
+    await fill(page, 'vendor', 'Apache');
+    await fill(page, 'product', 'HTTP Server');
+    press(page, 'Add software');
+    http
+      .expectOne('/api/v1/users/me/assets')
+      .flush(
+        { url: 'u', vendor: 'Apache', product: 'HTTP Server', known_vulnerabilities: 0 },
+        { status: 201, statusText: 'Created' },
+      );
+    await reloadWith(page, []);
+    expect(suggested(page)).toEqual([]);
+    expect(hint(page)).toBe('');
+  });
+
+  it('should ask for a few letters before suggesting', async () => {
+    const page = await load([]);
+
+    await fill(page, 'product', ' j ');
+    await click(page, "Suggest CISA's names");
+
+    http.expectNone((req) => req.url === '/api/v1/cpe-names');
+    expect(hint(page)).toBe('Type part of the vendor or product first.');
+
+    await fill(page, 'vendor', 'Roundcube');
+    await fill(page, 'product', 'Webmail');
+    press(page, 'Add software');
+    http
+      .expectOne('/api/v1/users/me/assets')
+      .flush(
+        { url: 'u', vendor: 'Roundcube', product: 'Webmail', known_vulnerabilities: 1 },
+        { status: 201, statusText: 'Created' },
+      );
+    await reloadWith(page, []);
+    expect(hint(page)).toBe('');
+  });
+
+  it("should fill in CISA's spelling and send the CPE name with it", async () => {
+    const page = await load([]);
+
+    await pickLog4j(page);
+    expect(page.querySelector<HTMLInputElement>('#vendor')!.value).toBe('Apache');
+    expect(page.querySelector<HTMLInputElement>('#product')!.value).toBe('Log4j2');
+    expect(suggested(page)).toEqual([]);
+    expect(hint(page)).toContain('saved with the CPE name apache:log4j');
+    expect(document.activeElement?.id).toBe('version');
+
+    press(page, 'Add software');
+    const request = http.expectOne('/api/v1/users/me/assets');
+    expect(sent(request, 'cpe')).toBe('apache:log4j');
+    request.flush(
+      { url: 'u', vendor: 'Apache', product: 'Log4j2', known_vulnerabilities: 2 },
+      { status: 201, statusText: 'Created' },
+    );
+    await reloadWith(page, [log4j]);
+    expect(hint(page)).toBe('');
+
+    // the next software starts without a picked name
+    await fill(page, 'vendor', 'Apache');
+    await fill(page, 'product', 'Log4j2');
+    expect(hint(page)).toBe('');
+  });
+
+  it('should drop the CPE name once the names are changed', async () => {
+    const page = await load([]);
+
+    await pickLog4j(page);
+    await fill(page, 'product', 'Log4j');
+    expect(hint(page)).toBe('');
+
+    press(page, 'Add software');
+    const request = http.expectOne('/api/v1/users/me/assets');
+    expect((request.request.body as HttpParams).has('cpe')).toBe(false);
+    request.flush(
+      { url: 'u', vendor: 'Apache', product: 'Log4j2', known_vulnerabilities: 2 },
+      { status: 201, statusText: 'Created' },
+    );
+    await reloadWith(page, [log4j]);
   });
 
   it('should edit software in its row', async () => {

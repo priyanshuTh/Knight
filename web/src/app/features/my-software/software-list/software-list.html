@@ -225,6 +225,42 @@
       </div>
     </div>
   </div>
+  <div class="mt-3">
+    <button class="btn btn-outline-light btn-sm" type="button" (click)="suggest()">
+      Suggest CISA's names
+    </button>
+    <p class="form-text mt-2 mb-0" aria-live="polite">
+      @if (suggestions.status() === 'loading') {
+        Looking…
+      } @else if (suggestions.hasValue()) {
+        @let found = suggestions.value();
+        @if (found.total === 0) {
+          No known CPE name matches “{{ lookFor() }}”.
+        } @else if (found.total > found.results.length) {
+          {{ found.results.length }} of {{ found.total }} suggestions. Type more to narrow them
+          down.
+        } @else {
+          {{ found.total === 1 ? '1 suggestion.' : found.total + ' suggestions.' }}
+        }
+      } @else if (chosen(); as link) {
+        Using CISA's spelling, saved with the CPE name {{ link.cpe }} so records that list it match
+        too.
+      } @else {
+        {{ suggestHint() }}
+      }
+    </p>
+    @if (suggestions.hasValue() && suggestions.value().results.length) {
+      <ul class="list-unstyled d-flex flex-wrap gap-2 mt-2 mb-0" aria-label="Suggested names">
+        @for (link of suggestions.value().results; track link.cpe) {
+          <li>
+            <button class="btn btn-outline-light btn-sm" type="button" (click)="pick(link)">
+              {{ link.vendor }} {{ link.product }} ({{ link.cpe }})
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  </div>
   <p id="names-help" class="form-text mt-2 mb-0">
     Use the catalogue's names where you can, such as Apache and Log4j2, so Knight can match them.
   </p>

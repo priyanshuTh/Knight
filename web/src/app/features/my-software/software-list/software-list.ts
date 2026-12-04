@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { HttpClient, HttpErrorResponse, HttpParams, httpResource } from '@angular/common/http';
-import { afterNextRender, Component, inject, Injector, signal } from '@angular/core';
+import { afterNextRender, Component, computed, inject, Injector, signal } from '@angular/core';
 import {
   FieldTree,
   form,
@@ -13,6 +13,8 @@ import {
 import { firstValueFrom } from 'rxjs';
 import { formError } from '../../../core/errors/error-interceptor';
 import { Asset, IMPORTANCE_WORDS } from '../../../shared/models/asset';
+import { CpeName } from '../../../shared/models/cpe-name';
+import { Page } from '../../../shared/models/page';
 
 const API = '/api/v1';
 
@@ -99,6 +101,11 @@ export class SoftwareList {
           if (version.trim()) {
             body = body.set('version', version);
           }
+          // so records that list the CPE name match as well
+          const chosen = this.chosen();
+          if (chosen) {
+            body = body.set('cpe', chosen.cpe);
+          }
           let added: Added;
           try {
             added = await firstValueFrom(this.http.post<Added>(`${API}/users/me/assets`, body));
@@ -107,6 +114,9 @@ export class SoftwareList {
             return;
           }
           fields().reset(BLANK);
+          this.picked.set(null);
+          this.lookFor.set('');
+          this.suggestHint.set('');
           this.message.set(
             `Added ${added.vendor} ${added.product}. It matches ${matches(added.known_vulnerabilities)}.`,
           );
@@ -141,6 +151,40 @@ export class SoftwareList {
       },
     },
   });
+
+  // CISA's names for what is typed, from the CPE names the API knows; only on
+  // request, so typing doesn't send a search for every letter
+  protected lookFor = signal('');
+  protected suggestions = httpResource<Page<CpeName>>(() =>
+    this.lookFor()
+      ? { url: `${API}/cpe-names`, params: { search: this.lookFor(), page_size: 8 } }
+      : undefined,
+  );
+  protected suggestHint = signal('');
+  private picked = signal<CpeName | null>(null);
+
+  // a picked name counts only while the boxes still hold CISA's spelling of it
+  protected chosen = computed(() => {
+    const link = this.picked();
+    const { vendor, product } = this.draft();
+    return link && link.vendor === vendor && link.product === product ? link : null;
+  });
+
+  protected suggest(): void {
+    const { vendor, product } = this.draft();
+    // the API takes a search of up to 100 characters
+    const text = (product.trim() || vendor.trim()).slice(0, 100);
+    this.suggestHint.set(text.length < 2 ? 'Type part of the vendor or product first.' : '');
+    this.lookFor.set(text.length < 2 ? '' : text);
+  }
+
+  protected pick(link: CpeName): void {
+    this.draft.update((draft) => ({ ...draft, vendor: link.vendor, product: link.product }));
+    this.picked.set(link);
+    this.lookFor.set('');
+    // the list has gone, so move on to the next box
+    this.focusSoon('version');
+  }
 
   protected invalid(field: FieldTree<string>): boolean {
     const state = field();
