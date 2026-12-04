@@ -21,9 +21,9 @@ describe('AdminLayout', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should link to the dashboard and the users', () => {
+  it('should link to the dashboard, the users and adding a vulnerability', () => {
     const page = fixture.nativeElement as HTMLElement;
     const links = [...page.querySelectorAll('nav a')].map((a) => a.getAttribute('href'));
-    expect(links).toEqual(['/admin', '/admin/users']);
+    expect(links).toEqual(['/admin', '/admin/users', '/admin/vulnerabilities/new']);
   });
 });

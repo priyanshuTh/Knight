@@ -29,6 +29,14 @@ export const routes: Routes = [
           import('./admin/users/user-detail/user-detail').then((m) => m.UserDetail),
         title: 'User · Admin · Knight',
       },
+      {
+        path: 'vulnerabilities/new',
+        loadComponent: () =>
+          import('./admin/vulnerabilities/vulnerability-form/vulnerability-form').then(
+            (m) => m.VulnerabilityForm,
+          ),
+        title: 'Add a vulnerability · Admin · Knight',
+      },
     ],
   },
   {
