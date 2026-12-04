@@ -2,3 +2,43 @@
 <p class="text-body-secondary">
   Add the software you run, and Knight checks it against the known exploited vulnerabilities.
 </p>
+
+<p class="text-body-secondary" role="status">
+  @if (software.isLoading()) {
+    Loading…
+  }
+</p>
+
+@if (software.hasValue()) {
+  @let assets = software.value();
+  @if (assets.length) {
+    <div class="table-responsive knight-panel">
+      <table class="table align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Vendor</th>
+            <th>Product</th>
+            <th>Version</th>
+            <th>Importance</th>
+            <th>Internet facing</th>
+            <th>Added</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (asset of assets; track asset._id) {
+            <tr>
+              <td>{{ asset.vendor }}</td>
+              <td>{{ asset.product }}</td>
+              <td>{{ asset.version ?? 'Not given' }}</td>
+              <td>{{ importanceWords[asset.importance] }}</td>
+              <td>{{ asset.internet_facing ? 'Yes' : 'No' }}</td>
+              <td>{{ asset.added_on }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p>You haven't added any software yet.</p>
+  }
+}
