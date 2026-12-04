@@ -4,7 +4,7 @@
 </p>
 
 <p class="text-body-secondary" role="status">
-  @if (software.isLoading()) {
+  @if (software.status() === 'loading') {
     Loading…
   }
 </p>
@@ -42,3 +42,78 @@
     <p>You haven't added any software yet.</p>
   }
 }
+
+<form class="knight-panel p-3 mt-4" [formRoot]="addForm">
+  <h2 class="h4 mb-3">Add software</h2>
+  @if (problem()) {
+    <div class="alert alert-danger" role="alert">{{ problem() }}</div>
+  }
+  <div class="row g-3">
+    <div class="col-md-6 col-lg-4">
+      <label class="form-label" for="vendor">Vendor</label>
+      <input
+        id="vendor"
+        class="form-control"
+        autocomplete="off"
+        aria-describedby="names-help vendor-error"
+        [formField]="addForm.vendor"
+        [class.is-invalid]="invalid(addForm.vendor)"
+        [attr.aria-invalid]="invalid(addForm.vendor)"
+      />
+      <div id="vendor-error" class="invalid-feedback">
+        @if (invalid(addForm.vendor)) {
+          {{ addForm.vendor().errors()[0].message }}
+        }
+      </div>
+    </div>
+    <div class="col-md-6 col-lg-4">
+      <label class="form-label" for="product">Product</label>
+      <input
+        id="product"
+        class="form-control"
+        autocomplete="off"
+        aria-describedby="names-help product-error"
+        [formField]="addForm.product"
+        [class.is-invalid]="invalid(addForm.product)"
+        [attr.aria-invalid]="invalid(addForm.product)"
+      />
+      <div id="product-error" class="invalid-feedback">
+        @if (invalid(addForm.product)) {
+          {{ addForm.product().errors()[0].message }}
+        }
+      </div>
+    </div>
+    <div class="col-md-6 col-lg-4">
+      <label class="form-label" for="version">Version (optional)</label>
+      <input id="version" class="form-control" autocomplete="off" [formField]="addForm.version" />
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label" for="importance">Importance</label>
+      <select id="importance" class="form-select" [formField]="addForm.importance">
+        <option value="1">Low</option>
+        <option value="2">Medium</option>
+        <option value="3">High</option>
+      </select>
+    </div>
+    <div class="col-6 col-md-3 d-flex align-items-end">
+      <div class="form-check mb-2">
+        <input
+          id="internet-facing"
+          class="form-check-input"
+          type="checkbox"
+          [formField]="addForm.internet_facing"
+        />
+        <label class="form-check-label" for="internet-facing">Faces the internet</label>
+      </div>
+    </div>
+  </div>
+  <p id="names-help" class="form-text mt-2 mb-0">
+    Use the catalogue's names where you can, such as Apache and Log4j2, so Knight can match them.
+  </p>
+  <div class="d-flex flex-wrap align-items-center gap-3 mt-3">
+    <button class="btn btn-silver" type="submit" [disabled]="addForm().submitting()">
+      {{ addForm().submitting() ? 'Adding…' : 'Add software' }}
+    </button>
+    <p class="text-body-secondary mb-0" role="status">{{ message() }}</p>
+  </div>
+</form>
