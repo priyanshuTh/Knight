@@ -70,6 +70,13 @@ describe('routes', () => {
     expect(TestBed.inject(Router).url).toBe('/denied');
   });
 
+  it('should send a member from the CPE names to access denied', async () => {
+    user.set({ username: 'aoife', name: 'Aoife', email: 'aoife@example.com', admin: false });
+    await harness.navigateByUrl('/admin/cpe-names');
+
+    expect(TestBed.inject(Router).url).toBe('/denied');
+  });
+
   it('should open My software for a member', async () => {
     user.set({ username: 'aoife', name: 'Aoife', email: 'aoife@example.com', admin: false });
     await harness.navigateByUrl('/my/software');

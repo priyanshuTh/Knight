@@ -45,6 +45,12 @@ export const routes: Routes = [
           ),
         title: (route) => `Edit ${route.paramMap.get('cveId')?.toUpperCase()} · Admin · Knight`,
       },
+      {
+        path: 'cpe-names',
+        loadComponent: () =>
+          import('./admin/cpe-names/cpe-name-list/cpe-name-list').then((m) => m.CpeNameList),
+        title: 'CPE names · Admin · Knight',
+      },
     ],
   },
   {
