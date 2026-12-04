@@ -30,6 +30,12 @@ describe('routes', () => {
     expect(TestBed.inject(Router).url).toBe('/login?returnUrl=%2Fmy%2Fsoftware');
   });
 
+  it('should send a guest from Am I affected? to log in', async () => {
+    await harness.navigateByUrl('/my/exposure');
+
+    expect(TestBed.inject(Router).url).toBe('/login?returnUrl=%2Fmy%2Fexposure');
+  });
+
   it('should open My software for a member', async () => {
     user.set({ username: 'aoife', name: 'Aoife', email: 'aoife@example.com', admin: false });
     await harness.navigateByUrl('/my/software');

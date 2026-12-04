@@ -33,6 +33,7 @@ describe('Header', () => {
     expect(labels()).toContain('Log in');
     expect(labels()).toContain('Register');
     expect(labels()).not.toContain('My software');
+    expect(labels()).not.toContain('Am I affected?');
     expect(labels()).not.toContain('Admin');
   });
 
@@ -42,6 +43,7 @@ describe('Header', () => {
     expect(page.textContent).toContain('aoife');
     expect(labels()).toContain('Log out');
     expect(labels()).toContain('My software');
+    expect(labels()).toContain('Am I affected?');
     expect(labels()).not.toContain('Register');
     expect(labels()).not.toContain('Admin');
   });

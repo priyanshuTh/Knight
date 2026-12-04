@@ -49,6 +49,15 @@ export const routes: Routes = [
         title: 'My software · Knight',
       },
       {
+        path: 'my/exposure',
+        loadComponent: () =>
+          import('./features/exposure/exposure-report/exposure-report').then(
+            (m) => m.ExposureReport,
+          ),
+        canActivate: [authGuard],
+        title: 'Am I affected? · Knight',
+      },
+      {
         path: 'login',
         loadComponent: () => import('./features/auth/login/login').then((m) => m.Login),
         title: 'Log in · Knight',
