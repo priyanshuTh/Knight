@@ -121,6 +121,7 @@ describe('ExposureReport', () => {
     const link = page.querySelector<HTMLAnchorElement>('tbody a')!;
     expect(link.getAttribute('href')).toBe('/vulnerabilities/CVE-2021-44228');
     expect(page.querySelector('.badge.text-bg-danger')?.textContent).toBe('Critical');
+    expect(page.querySelector('a[href="/my/fixed"]')).not.toBeNull();
   });
 
   it('should fill the gaps for a match with no scores or version', async () => {
@@ -150,7 +151,7 @@ describe('ExposureReport', () => {
 
     expect(page.querySelector('table')).toBeNull();
     expect(page.textContent).toContain('None of your software matches');
-    expect(page.querySelector('a')?.getAttribute('href')).toBe('/my/software');
+    expect(page.querySelector('a[href="/my/software"]')).not.toBeNull();
   });
 
   it('should go to the next page through the address', async () => {
