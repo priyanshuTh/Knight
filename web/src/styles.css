@@ -134,3 +134,29 @@ h3,
   text-align: right;
   font-family: 'JetBrains Mono', monospace;
 }
+
+/* label and value pairs, one under the other on phones */
+.facts {
+  display: grid;
+  gap: 0.25rem 1.5rem;
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--bs-secondary-color);
+  font-weight: 500;
+}
+
+.facts dd {
+  margin: 0 0 0.75rem;
+}
+
+@media (min-width: 576px) {
+  .facts {
+    grid-template-columns: max-content 1fr;
+  }
+
+  .facts dd {
+    margin: 0;
+  }
+}
