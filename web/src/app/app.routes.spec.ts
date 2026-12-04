@@ -42,6 +42,13 @@ describe('routes', () => {
     expect(TestBed.inject(Router).url).toBe('/login?returnUrl=%2Fmy%2Ffixed');
   });
 
+  it('should send a member from the admin users to access denied', async () => {
+    user.set({ username: 'aoife', name: 'Aoife', email: 'aoife@example.com', admin: false });
+    await harness.navigateByUrl('/admin/users');
+
+    expect(TestBed.inject(Router).url).toBe('/denied');
+  });
+
   it('should open My software for a member', async () => {
     user.set({ username: 'aoife', name: 'Aoife', email: 'aoife@example.com', admin: false });
     await harness.navigateByUrl('/my/software');

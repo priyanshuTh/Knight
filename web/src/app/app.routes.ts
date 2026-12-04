@@ -18,6 +18,11 @@ export const routes: Routes = [
         loadComponent: () => import('./admin/dashboard/dashboard').then((m) => m.Dashboard),
         title: 'Dashboard · Admin · Knight',
       },
+      {
+        path: 'users',
+        loadComponent: () => import('./admin/users/user-list/user-list').then((m) => m.UserList),
+        title: 'Users · Admin · Knight',
+      },
     ],
   },
   {
