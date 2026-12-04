@@ -58,6 +58,13 @@ export const routes: Routes = [
         title: 'Am I affected? · Knight',
       },
       {
+        path: 'my/fixed',
+        loadComponent: () =>
+          import('./features/exposure/fixed-list/fixed-list').then((m) => m.FixedList),
+        canActivate: [authGuard],
+        title: 'Fixed · Knight',
+      },
+      {
         path: 'login',
         loadComponent: () => import('./features/auth/login/login').then((m) => m.Login),
         title: 'Log in · Knight',

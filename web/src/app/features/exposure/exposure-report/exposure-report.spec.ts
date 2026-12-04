@@ -69,6 +69,29 @@ describe('ExposureReport', () => {
     return harness.routeNativeElement as HTMLElement;
   }
 
+  // clicks a button that changes the address and returns the request that follows
+  async function clickAndLoad(label: string): Promise<TestRequest> {
+    const router = TestBed.inject(Router);
+    const navigated = firstValueFrom(router.events.pipe(filter((e) => e instanceof NavigationEnd)));
+    const buttons = [...harness.routeNativeElement!.querySelectorAll('button')];
+    buttons.find((button) => button.textContent?.trim() === label)!.click();
+    await navigated;
+    TestBed.tick();
+    return http.expectOne((req) => req.url === '/api/v1/users/me/exposure');
+  }
+
+  async function choose(id: string, value: string): Promise<void> {
+    const select = harness.routeNativeElement!.querySelector<HTMLSelectElement>(`#${id}`)!;
+    select.value = value;
+    select.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+  }
+
+  async function tick(id: string): Promise<void> {
+    harness.routeNativeElement!.querySelector<HTMLInputElement>(`#${id}`)!.click();
+    await harness.fixture.whenStable();
+  }
+
   function cells(page: HTMLElement): string[] {
     return [...page.querySelectorAll('tbody td')].map((td) =>
       td.textContent!.replace(/\s+/g, ' ').trim(),
@@ -98,6 +121,7 @@ describe('ExposureReport', () => {
     const link = page.querySelector<HTMLAnchorElement>('tbody a')!;
     expect(link.getAttribute('href')).toBe('/vulnerabilities/CVE-2021-44228');
     expect(page.querySelector('.badge.text-bg-danger')?.textContent).toBe('Critical');
+    expect(page.querySelector('a[href="/my/fixed"]')).not.toBeNull();
   });
 
   it('should fill the gaps for a match with no scores or version', async () => {
@@ -127,24 +151,16 @@ describe('ExposureReport', () => {
 
     expect(page.querySelector('table')).toBeNull();
     expect(page.textContent).toContain('None of your software matches');
-    expect(page.querySelector('a')?.getAttribute('href')).toBe('/my/software');
+    expect(page.querySelector('a[href="/my/software"]')).not.toBeNull();
   });
 
   it('should go to the next page through the address', async () => {
     (await open('/my/exposure')).flush(reply([log4shell], 1, 3));
     await harness.fixture.whenStable();
 
-    const router = TestBed.inject(Router);
-    const navigated = firstValueFrom(router.events.pipe(filter((e) => e instanceof NavigationEnd)));
-    const next = [...harness.routeNativeElement!.querySelectorAll('button')].find(
-      (button) => button.textContent?.trim() === 'Next',
-    )!;
-    next.click();
-    await navigated;
-    TestBed.tick();
+    const request = await clickAndLoad('Next');
 
-    expect(router.url).toBe('/my/exposure?page=2');
-    const request = http.expectOne((req) => req.url === '/api/v1/users/me/exposure');
+    expect(TestBed.inject(Router).url).toBe('/my/exposure?page=2');
     expect(request.request.params.get('page')).toBe('2');
     request.flush(reply([log4shell], 2, 3));
   });
@@ -160,5 +176,140 @@ describe('ExposureReport', () => {
     expect(harness.routeNativeElement?.querySelector('[role="alert"]')?.textContent).toContain(
       message,
     );
+  });
+
+  it('should filter the report through the address, from page 1', async () => {
+    (await open('/my/exposure?page=3')).flush(reply([log4shell], 3, 3));
+    await harness.fixture.whenStable();
+
+    await choose('min-priority', '14');
+    await choose('fixed', 'false');
+    await tick('overdue');
+    const request = await clickAndLoad('Filter');
+
+    expect(TestBed.inject(Router).url).toBe(
+      '/my/exposure?min_priority=14&fixed=false&overdue=true',
+    );
+    const params = request.request.params;
+    expect(params.get('min_priority')).toBe('14');
+    expect(params.get('fixed')).toBe('false');
+    expect(params.get('overdue')).toBe('true');
+    expect(params.has('ransomware')).toBe(false);
+    expect(params.get('page')).toBe('1');
+    request.flush(reply([log4shell]));
+  });
+
+  it('should read the filters from the address', async () => {
+    const request = await open('/my/exposure?ransomware=true&page=2');
+    expect(request.request.params.get('ransomware')).toBe('true');
+    expect(request.request.params.get('page')).toBe('2');
+    request.flush(reply([log4shell], 2, 2));
+    await harness.fixture.whenStable();
+
+    const box = harness.routeNativeElement!.querySelector<HTMLInputElement>('#ransomware')!;
+    expect(box.checked).toBe(true);
+  });
+
+  it('should say when nothing matches the filters', async () => {
+    (await open('/my/exposure?overdue=true')).flush(reply([]));
+    await harness.fixture.whenStable();
+
+    const page = harness.routeNativeElement as HTMLElement;
+    expect(page.textContent).toContain('Nothing matches these filters.');
+    expect(page.textContent).not.toContain('None of your software matches');
+  });
+
+  it('should clear the filters and the form', async () => {
+    (await open('/my/exposure?overdue=true&page=2')).flush(reply([log4shell], 2, 2));
+    await harness.fixture.whenStable();
+
+    const request = await clickAndLoad('Clear');
+
+    expect(TestBed.inject(Router).url).toBe('/my/exposure');
+    expect(request.request.params.has('overdue')).toBe(false);
+    request.flush(reply([log4shell]));
+    await harness.fixture.whenStable();
+    expect(harness.routeNativeElement!.querySelector<HTMLInputElement>('#overdue')!.checked).toBe(
+      false,
+    );
+  });
+
+  it('should untick a box that was never applied when Clear is pressed', async () => {
+    (await open('/my/exposure')).flush(reply([log4shell]));
+    await harness.fixture.whenStable();
+
+    await tick('overdue');
+    const clear = [...harness.routeNativeElement!.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Clear',
+    )!;
+    clear.click();
+    await harness.fixture.whenStable();
+
+    expect(harness.routeNativeElement!.querySelector<HTMLInputElement>('#overdue')!.checked).toBe(
+      false,
+    );
+  });
+
+  // no waiting after the press: test requests don't hold the page busy, so it would
+  // settle before the reply; answer the request, then wait
+  function press(label: string): void {
+    const buttons = [...harness.routeNativeElement!.querySelectorAll('button')];
+    buttons.find((button) => button.textContent?.trim().startsWith(label))!.click();
+  }
+
+  async function reloadWith(page: Page<ExposureRow>): Promise<void> {
+    const reload = await vi.waitFor(() =>
+      http.expectOne((req) => req.url === '/api/v1/users/me/exposure'),
+    );
+    harness.detectChanges();
+    expect(harness.routeNativeElement!.querySelector('[role="status"]')?.textContent).not.toContain(
+      'Loading',
+    );
+    reload.flush(page);
+    await harness.fixture.whenStable();
+  }
+
+  it('should mark a match as fixed and fetch the report again', async () => {
+    const page = await show(reply([log4shell]));
+
+    press('Mark as fixed');
+    const request = http.expectOne('/api/v1/users/me/fixed/CVE-2021-44228');
+    expect(request.request.method).toBe('PUT');
+    request.flush(
+      { message: 'CVE-2021-44228 is marked as fixed' },
+      { status: 201, statusText: 'Created' },
+    );
+    await reloadWith(reply([{ ...log4shell, fixed: true, overdue: false }]));
+
+    expect(page.textContent).toContain('Marked CVE-2021-44228 as fixed.');
+    expect(page.querySelector('tbody button')?.textContent).toContain('Unmark');
+    expect(document.activeElement?.id).toBe('exposure-heading');
+  });
+
+  it('should unmark a fixed match', async () => {
+    const page = await show(reply([{ ...log4shell, fixed: true, overdue: false }]));
+
+    press('Unmark');
+    const request = http.expectOne('/api/v1/users/me/fixed/CVE-2021-44228');
+    expect(request.request.method).toBe('DELETE');
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    await reloadWith(reply([log4shell]));
+
+    expect(page.textContent).toContain('CVE-2021-44228 is no longer marked as fixed.');
+    expect(page.querySelector('tbody button')?.textContent).toContain('Mark as fixed');
+  });
+
+  it('should show why the API would not mark it as fixed', async () => {
+    const page = await show(reply([log4shell]));
+
+    press('Mark as fixed');
+    const message = 'CVE-2021-44228 does not affect any of your software';
+    http
+      .expectOne('/api/v1/users/me/fixed/CVE-2021-44228')
+      .flush({ error: message }, { status: 400, statusText: 'Bad Request' });
+    await harness.fixture.whenStable();
+
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain(message);
+    expect(page.querySelector<HTMLButtonElement>('tbody button')!.disabled).toBe(false);
   });
 });

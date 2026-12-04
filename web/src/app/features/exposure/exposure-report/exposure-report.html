@@ -1,30 +1,87 @@
-<h1 class="h2 mb-3">Am I affected?</h1>
+<h1 id="exposure-heading" class="h2 mb-3" tabindex="-1">Am I affected?</h1>
 <p class="text-body-secondary">
   Each known exploited vulnerability that matches your software, most urgent first. Priority adds
   the CVSS score, 3 for ransomware, up to 3 for EPSS, 2 if the software faces the internet and its
   importance, up to 21. A serious vulnerability is overdue after 14 days unless it's fixed or your
   version isn't affected.
 </p>
+<p><a routerLink="/my/fixed">See what you've marked as fixed</a></p>
+
+<form class="knight-panel p-3 mb-3" role="search" [formRoot]="filterForm">
+  <div class="row g-3 align-items-end">
+    <div class="col-6 col-md-3">
+      <label class="form-label" for="min-priority">Priority</label>
+      <select id="min-priority" class="form-select" [formField]="filterForm.min_priority">
+        <option value="">Any</option>
+        <option value="7">7 or more</option>
+        <option value="10">10 or more</option>
+        <option value="14">14 or more</option>
+        <option value="17">17 or more</option>
+      </select>
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label" for="fixed">Fixed</label>
+      <select id="fixed" class="form-select" [formField]="filterForm.fixed">
+        <option value="">Show all</option>
+        <option value="false">Not fixed</option>
+        <option value="true">Fixed only</option>
+      </select>
+    </div>
+    <div class="col-md-6">
+      <div class="form-check">
+        <input
+          id="overdue"
+          class="form-check-input"
+          type="checkbox"
+          [formField]="filterForm.overdue"
+        />
+        <label class="form-check-label" for="overdue">Overdue only</label>
+      </div>
+      <div class="form-check mb-2">
+        <input
+          id="ransomware"
+          class="form-check-input"
+          type="checkbox"
+          [formField]="filterForm.ransomware"
+        />
+        <label class="form-check-label" for="ransomware">Used in ransomware</label>
+      </div>
+    </div>
+    <div class="col-12 d-flex gap-2">
+      <button class="btn btn-silver" type="submit">Filter</button>
+      <button class="btn btn-outline-light" type="button" (click)="clear()">Clear</button>
+    </div>
+  </div>
+</form>
 
 @let data = shown();
 
 <p class="text-body-secondary" role="status">
-  @if (report.isLoading()) {
+  @if (report.status() === 'loading') {
     Loading…
   } @else if (data) {
     {{ data.total | number }} {{ data.total === 1 ? 'match' : 'matches' }}
   }
 </p>
 
+<p class="text-body-secondary" role="status">{{ message() }}</p>
+
 @if (problem()) {
   <div class="alert alert-danger" role="alert">{{ problem() }}</div>
 }
+@if (changeProblem()) {
+  <div class="alert alert-danger" role="alert">{{ changeProblem() }}</div>
+}
 
 @if (data?.total === 0) {
-  <p>
-    None of your software matches a known exploited vulnerability.
-    <a routerLink="/my/software">Check My software</a>
-  </p>
+  @if (filtered()) {
+    <p>Nothing matches these filters. Try fewer of them.</p>
+  } @else {
+    <p>
+      None of your software matches a known exploited vulnerability.
+      <a routerLink="/my/software">Check My software</a>
+    </p>
+  }
 } @else if (data) {
   <div class="table-responsive knight-panel">
     <table class="table align-middle mb-0">
@@ -38,6 +95,7 @@
           <th>Your version</th>
           <th>Days open</th>
           <th>Status</th>
+          <th><span class="visually-hidden">Actions</span></th>
         </tr>
       </thead>
       <tbody>
@@ -85,6 +143,20 @@
                   </li>
                 }
               </ul>
+            </td>
+            <td>
+              <button
+                class="btn btn-outline-light btn-sm text-nowrap"
+                type="button"
+                [disabled]="changing() === row.cve_id"
+                (click)="setFixed(row, !row.fixed)"
+              >
+                @if (row.fixed) {
+                  Unmark<span class="visually-hidden"> {{ row.cve_id }} as fixed</span>
+                } @else {
+                  Mark as fixed<span class="visually-hidden"> {{ row.cve_id }}</span>
+                }
+              </button>
             </td>
           </tr>
         }

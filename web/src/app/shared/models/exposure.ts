@@ -25,3 +25,9 @@ export interface ExposureRow {
   date_added: string;
   required_action: string;
 }
+
+// a vulnerability the member has marked as fixed
+export interface Fix {
+  cve_id: string;
+  fixed_on: string;
+}
