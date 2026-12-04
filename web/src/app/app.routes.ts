@@ -33,6 +33,14 @@ export const routes: Routes = [
         title: 'Vulnerabilities · Knight',
       },
       {
+        path: 'vulnerabilities/:cveId',
+        loadComponent: () =>
+          import('./features/vulnerabilities/vulnerability-detail/vulnerability-detail').then(
+            (m) => m.VulnerabilityDetail,
+          ),
+        title: (route) => `${route.paramMap.get('cveId')?.toUpperCase()} · Knight`,
+      },
+      {
         path: 'login',
         loadComponent: () => import('./features/auth/login/login').then((m) => m.Login),
         title: 'Log in · Knight',
