@@ -9,6 +9,15 @@
         ariaCurrentWhenActive="page"
         >Vulnerabilities</a
       >
+      @if (auth.user()) {
+        <a
+          class="nav-link"
+          routerLink="/my/software"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          >My software</a
+        >
+      }
       @if (auth.isAdmin()) {
         <a class="nav-link" routerLink="/admin">Admin</a>
       }
