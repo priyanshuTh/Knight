@@ -13,9 +13,9 @@ This guide lists every request in the Postman collection `postman/Knight.postman
 - **In Postman:** next to the Knight collection, click **⋯ → Run**, keep every request ticked, and click **Run Knight**.
 - **From the command line:** `npx newman run postman/Knight.postman_collection.json -e postman/Knight.postman_environment.json`
 
-**Expected result:** 123 requests, 548 tests passed, 0 failed, with or without a mail server or sign-in settings (README Section 5.4). Requests 17, 18 and 20 get 202 with one and 503 without; a 503 gets the error-shape check, and a 202 checks how long the code or link works instead, so the count stays the same. Newman reports 128 requests, because it also counts the 5 that request 16 sends from its pre-request script.
+**Expected result:** 136 requests, 607 tests passed, 0 failed, with or without a mail server or sign-in settings (README Section 5.4). Requests 17, 18 and 20 get 202 with one and 503 without; a 503 gets the error-shape check, and a 202 checks how long the code or link works instead, so the count stays the same. Newman reports 141 requests, because it also counts the 5 that request 16 sends from its pre-request script.
 
-Run the collection **in order and as a whole**: later requests use values that earlier ones save, such as the login token. It cleans up after itself (it deletes its test vulnerability, notes, asset and user), so it can be run again and again.
+Run the collection **in order and as a whole**: later requests use values that earlier ones save, such as the login token. It cleans up after itself (it deletes its test vulnerability, notes, asset, CPE name and user), so it can be run again and again.
 
 ## The environment
 
@@ -186,25 +186,43 @@ Requests marked with a 4xx status send **wrong values on purpose**, to prove Kni
 | 107 | Severity<br>`GET /stats/severity` | nothing | **200** OK | Status is 200 OK; Only the six severity names |
 | 108 | Summary<br>`GET /stats/summary` | nothing | **200** OK | Status is 200 OK; All four answers are there |
 
+### CPE names
+
+| # | Request | Sends | Expects | Its tests check |
+|---|---|---|---|---|
+| 109 | Search CPE names<br>`GET /cpe-names?search=forti` | nothing | **200** OK | Status is 200 OK; Every result has forti in it; Finds Fortinet FortiOS, learned from the records |
+| 110 | Show one CPE name<br>`GET /cpe-names/fortinet:fortios` | nothing | **200** OK | Status is 200 OK; CISA calls it Fortinet FortiOS |
+| 111 | Show one by its full CPE name<br>`GET /cpe-names/cpe:2.3:o:fortinet:fortios:7.2.4:*:*:*:*:*:*:*` | nothing | **200** OK | Status is 200 OK; It is fortinet:fortios |
+| 112 | Show an unknown CPE name<br>`GET /cpe-names/apache:log4j` | nothing | **404** Not Found | Status is 404 Not Found; Error says: Knight does not know CISA's name for apache:log4j |
+| 113 | Show something that is not a CPE name<br>`GET /cpe-names/log4j` | nothing | **400** Bad Request | Status is 400 Bad Request; Error says: cpe must look like |
+| 114 | Add a CPE name, as a normal user<br>`POST /cpe-names` | `cpe` = `apache:log4j`<br>`vendor` = `apache`<br>`product` = `log4j2`<br>header `x-access-token`: `{{token}}` | **403** Forbidden | Status is 403 Forbidden; Error says: only an admin can do this |
+| 115 | Add a CPE name<br>`POST /cpe-names` | `cpe` = `cpe:2.3:a:apache:log4j:2.14.1:*:*:*:*:*:*:*`<br>`vendor` = `apache`<br>`product` = `log4j2`<br>header `x-access-token`: `{{admin_token}}` | **201** Created | Status is 201 Created; Gives the address of the new link |
+| 116 | Show the added CPE name<br>`GET /cpe-names/apache:log4j` | nothing | **200** OK | Status is 200 OK; Saved with CISA's spelling, by the admin |
+| 117 | Add the same CPE name again<br>`POST /cpe-names` | `cpe` = `apache:log4j`<br>`vendor` = `Apache`<br>`product` = `Log4j2`<br>header `x-access-token`: `{{admin_token}}` | **409** Conflict | Status is 409 Conflict; Error says: apache:log4j already has a CISA name |
+| 118 | Add a CPE name for software not in the catalogue<br>`POST /cpe-names` | `cpe` = `example:nothing`<br>`vendor` = `Example`<br>`product` = `Nothing`<br>header `x-access-token`: `{{admin_token}}` | **400** Bad Request | Status is 400 Bad Request; Error says: no vulnerability has vendor Example and product Nothing |
+| 119 | Delete a CPE name, as a normal user<br>`DELETE /cpe-names/apache:log4j` | header `x-access-token`: `{{token}}` | **403** Forbidden | Status is 403 Forbidden; Error says: only an admin can do this |
+| 120 | Delete the added CPE name<br>`DELETE /cpe-names/apache:log4j` | header `x-access-token`: `{{admin_token}}` | **204** No Content | Status is 204 No Content; Sends no body |
+| 121 | Delete it again<br>`DELETE /cpe-names/apache:log4j` | header `x-access-token`: `{{admin_token}}` | **404** Not Found | Status is 404 Not Found; Error says: Knight does not know CISA's name for apache:log4j |
+
 ### Admin
 
 | # | Request | Sends | Expects | Its tests check |
 |---|---|---|---|---|
-| 109 | List users, as admin<br>`GET /users` | header `x-access-token`: `{{admin_token}}` | **200** OK | Status is 200 OK; Never shows a password hash |
-| 110 | List users, as a normal user<br>`GET /users` | header `x-access-token`: `{{token}}` | **403** Forbidden | Status is 403 Forbidden; Error says: only an admin can do this |
-| 111 | Show the new user<br>`GET /users/{{user_id}}` | header `x-access-token`: `{{admin_token}}` | **200** OK | Status is 200 OK; It is the new user, with no password hash |
-| 112 | Make the new user an admin<br>`PATCH /users/{{user_id}}` | `admin` = `true`<br>header `x-access-token`: `{{admin_token}}` | **200** OK | Status is 200 OK; The new user is now an admin |
-| 113 | The new user can now list users<br>`GET /users` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK |
-| 114 | Take admin away again<br>`PATCH /users/{{user_id}}` | `admin` = `false`<br>header `x-access-token`: `{{admin_token}}` | **200** OK | Status is 200 OK; The new user is not an admin |
-| 115 | Change admin with a bad value<br>`PATCH /users/{{user_id}}` | `admin` = `yes`<br>header `x-access-token`: `{{admin_token}}` | **400** Bad Request | Status is 400 Bad Request; Error says: admin must be true or false |
-| 116 | Wrong method<br>`PUT /users/{{user_id}}` | header `x-access-token`: `{{admin_token}}` | **405** Method Not Allowed | Status is 405 Method Not Allowed |
-| 117 | Unknown address<br>`GET /nothing-here` | nothing | **404** Not Found | Status is 404 Not Found |
-| 118 | Log out the new user<br>`POST /auth/logout` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK; Message says: you are logged out |
-| 119 | Use the logged-out token<br>`GET /auth/me` | header `x-access-token`: `{{token}}` | **401** Unauthorized | Status is 401 Unauthorized; Error says: you logged out with this token |
-| 120 | Refresh after logging out<br>`POST /auth/refresh` | `refresh_token` = `{{refresh_token}}` | **401** Unauthorized | Status is 401 Unauthorized; Error says: refresh token is not valid or has expired |
-| 121 | Delete the new user<br>`DELETE /users/{{user_id}}` | header `x-access-token`: `{{admin_token}}` | **204** No Content | Status is 204 No Content; Sends no body |
-| 122 | Delete them again<br>`DELETE /users/{{user_id}}` | header `x-access-token`: `{{admin_token}}` | **404** Not Found | Status is 404 Not Found; Error says: there is no user |
-| 123 | Log out admin<br>`POST /auth/logout` | header `x-access-token`: `{{admin_token}}` | **200** OK | Status is 200 OK; Message says: you are logged out |
+| 122 | List users, as admin<br>`GET /users` | header `x-access-token`: `{{admin_token}}` | **200** OK | Status is 200 OK; Never shows a password hash |
+| 123 | List users, as a normal user<br>`GET /users` | header `x-access-token`: `{{token}}` | **403** Forbidden | Status is 403 Forbidden; Error says: only an admin can do this |
+| 124 | Show the new user<br>`GET /users/{{user_id}}` | header `x-access-token`: `{{admin_token}}` | **200** OK | Status is 200 OK; It is the new user, with no password hash |
+| 125 | Make the new user an admin<br>`PATCH /users/{{user_id}}` | `admin` = `true`<br>header `x-access-token`: `{{admin_token}}` | **200** OK | Status is 200 OK; The new user is now an admin |
+| 126 | The new user can now list users<br>`GET /users` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK |
+| 127 | Take admin away again<br>`PATCH /users/{{user_id}}` | `admin` = `false`<br>header `x-access-token`: `{{admin_token}}` | **200** OK | Status is 200 OK; The new user is not an admin |
+| 128 | Change admin with a bad value<br>`PATCH /users/{{user_id}}` | `admin` = `yes`<br>header `x-access-token`: `{{admin_token}}` | **400** Bad Request | Status is 400 Bad Request; Error says: admin must be true or false |
+| 129 | Wrong method<br>`PUT /users/{{user_id}}` | header `x-access-token`: `{{admin_token}}` | **405** Method Not Allowed | Status is 405 Method Not Allowed |
+| 130 | Unknown address<br>`GET /nothing-here` | nothing | **404** Not Found | Status is 404 Not Found |
+| 131 | Log out the new user<br>`POST /auth/logout` | header `x-access-token`: `{{token}}` | **200** OK | Status is 200 OK; Message says: you are logged out |
+| 132 | Use the logged-out token<br>`GET /auth/me` | header `x-access-token`: `{{token}}` | **401** Unauthorized | Status is 401 Unauthorized; Error says: you logged out with this token |
+| 133 | Refresh after logging out<br>`POST /auth/refresh` | `refresh_token` = `{{refresh_token}}` | **401** Unauthorized | Status is 401 Unauthorized; Error says: refresh token is not valid or has expired |
+| 134 | Delete the new user<br>`DELETE /users/{{user_id}}` | header `x-access-token`: `{{admin_token}}` | **204** No Content | Status is 204 No Content; Sends no body |
+| 135 | Delete them again<br>`DELETE /users/{{user_id}}` | header `x-access-token`: `{{admin_token}}` | **404** Not Found | Status is 404 Not Found; Error says: there is no user |
+| 136 | Log out admin<br>`POST /auth/logout` | header `x-access-token`: `{{admin_token}}` | **200** OK | Status is 200 OK; Message says: you are logged out |
 
 ## Changing the email address by hand
 
@@ -289,3 +307,4 @@ Suggested settings: Fixed load, 5 to 10 virtual users, 1 to 2 minutes. Error % a
 | Register fails with **400** `password must be at least 16 characters` | an old copy of the collection | import the collection again |
 | Many failures in Assets and exposure | the catalogue is not loaded | `python data/import_data.py` |
 | Requests 79 and 82 fail, and `version_status` is `unknown` in every row | the catalogue was imported before version matching was added, so it has no version ranges | `python data/import_data.py` |
+| Requests 109 to 111 fail with **404** or find nothing | the catalogue was imported before CPE names were added, or loaded with mongoimport, so `cpe_names` is empty | `python data/import_data.py` |

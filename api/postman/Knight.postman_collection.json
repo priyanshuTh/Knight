@@ -10295,6 +10295,1184 @@
       ]
     },
     {
+      "name": "CPE names",
+      "description": "CISA's name for software that a CPE name writes another way, used only to\nsuggest names. Anyone can read them, and only admins can add or delete\nthem. The folder deletes the link it adds.",
+      "item": [
+        {
+          "name": "Search CPE names",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Every result has forti in it\", function () {",
+                  "    const results = pm.response.json().results;",
+                  "    pm.expect(results).to.not.be.empty;",
+                  "    results.forEach(function (link) {",
+                  "        const text = (link.cpe + link.vendor + link.product).toLowerCase();",
+                  "        pm.expect(text).to.include(\"forti\");",
+                  "    });",
+                  "});",
+                  "pm.test(\"Finds Fortinet FortiOS, learned from the records\", function () {",
+                  "    const results = pm.response.json().results;",
+                  "    pm.expect(results).to.deep.include({cpe: \"fortinet:fortios\", vendor: \"Fortinet\", product: \"FortiOS\", source: \"records\"});",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/cpe-names?search=forti",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cpe-names"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "forti"
+                }
+              ]
+            },
+            "description": "CISA's name for software that a CPE name writes another way, such as\n`fortinet:fortios` for Fortinet FortiOS. Only for suggesting names:\nKnight never matches with them. Anyone can use it. 10 to a page, in\nCPE name order. Query parameters: `search` (anywhere in the CPE name,\nvendor or product, ignoring capitals), `page`, `page_size`.\n\n**200** · **400** a bad parameter"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/cpe-names?search=forti",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "cpe-names"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "forti"
+                    }
+                  ]
+                },
+                "description": "CISA's name for software that a CPE name writes another way, such as\n`fortinet:fortios` for Fortinet FortiOS. Only for suggesting names:\nKnight never matches with them. Anyone can use it. 10 to a page, in\nCPE name order. Query parameters: `search` (anywhere in the CPE name,\nvendor or product, ignoring capitals), `page`, `page_size`.\n\n**200** · **400** a bad parameter"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"page\": 1,\n  \"page_size\": 10,\n  \"pages\": 1,\n  \"total\": 6,\n  \"results\": [\n    {\n      \"cpe\": \"fortinet:forticlientems\",\n      \"vendor\": \"Fortinet\",\n      \"product\": \"FortiClient EMS\",\n      \"source\": \"records\"\n    },\n    {\n      \"cpe\": \"fortinet:fortimail\",\n      \"vendor\": \"Fortinet\",\n      \"product\": \"FortiMail\",\n      \"source\": \"records\"\n    },\n    {\n      \"cpe\": \"fortinet:fortimanager\",\n      \"vendor\": \"Fortinet\",\n      \"product\": \"FortiManager\",\n      \"source\": \"records\"\n    },\n    {\n      \"cpe\": \"fortinet:fortios\",\n      \"vendor\": \"Fortinet\",\n      \"product\": \"FortiOS\",\n      \"source\": \"records\"\n    },\n    {\n      \"cpe\": \"fortinet:fortisandbox\",\n      \"vendor\": \"Fortinet\",\n      \"product\": \"FortiSandbox\",\n      \"source\": \"records\"\n    },\n    {\n      \"cpe\": \"fortinet:fortiweb\",\n      \"vendor\": \"Fortinet\",\n      \"product\": \"FortiWeb\",\n      \"source\": \"records\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Show one CPE name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"CISA calls it Fortinet FortiOS\", function () {",
+                  "    const link = pm.response.json();",
+                  "    pm.expect(link.vendor).to.eql(\"Fortinet\");",
+                  "    pm.expect(link.product).to.eql(\"FortiOS\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/cpe-names/fortinet:fortios",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cpe-names",
+                "fortinet:fortios"
+              ]
+            },
+            "description": "CISA's name for one CPE name. Anyone can use it.\n\n**200** · **400** not a CPE name · **404** Knight does not know it"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/cpe-names/fortinet:fortios",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "cpe-names",
+                    "fortinet:fortios"
+                  ]
+                },
+                "description": "CISA's name for one CPE name. Anyone can use it.\n\n**200** · **400** not a CPE name · **404** Knight does not know it"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"cpe\": \"fortinet:fortios\",\n  \"vendor\": \"Fortinet\",\n  \"product\": \"FortiOS\",\n  \"source\": \"records\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Show one by its full CPE name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"It is fortinet:fortios\", function () {",
+                  "    pm.expect(pm.response.json().cpe).to.eql(\"fortinet:fortios\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/cpe-names/cpe:2.3:o:fortinet:fortios:7.2.4:*:*:*:*:*:*:*",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cpe-names",
+                "cpe:2.3:o:fortinet:fortios:7.2.4:*:*:*:*:*:*:*"
+              ]
+            },
+            "description": "A full CPE 2.3 name, or the older `cpe:/` form, gives the same answer:\nonly the vendor and product count."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/cpe-names/cpe:2.3:o:fortinet:fortios:7.2.4:*:*:*:*:*:*:*",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "cpe-names",
+                    "cpe:2.3:o:fortinet:fortios:7.2.4:*:*:*:*:*:*:*"
+                  ]
+                },
+                "description": "A full CPE 2.3 name, or the older `cpe:/` form, gives the same answer:\nonly the vendor and product count."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"cpe\": \"fortinet:fortios\",\n  \"vendor\": \"Fortinet\",\n  \"product\": \"FortiOS\",\n  \"source\": \"records\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Show an unknown CPE name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404 Not Found\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test(\"Error says: Knight does not know CISA's name for apache:log4j\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"Knight does not know CISA's name for apache:log4j\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/cpe-names/apache:log4j",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cpe-names",
+                "apache:log4j"
+              ]
+            },
+            "description": "CISA calls it Apache Log4j2, so the import does not learn this one.\n**404 Not Found** until an admin adds it."
+          },
+          "response": [
+            {
+              "name": "404 Not Found",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/cpe-names/apache:log4j",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "cpe-names",
+                    "apache:log4j"
+                  ]
+                },
+                "description": "CISA calls it Apache Log4j2, so the import does not learn this one.\n**404 Not Found** until an admin adds it."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"Knight does not know CISA's name for apache:log4j\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Show something that is not a CPE name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error says: cpe must look like\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"cpe must look like\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/cpe-names/log4j",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cpe-names",
+                "log4j"
+              ]
+            },
+            "description": "A CPE name needs at least a vendor and a product, so this gives\n**400 Bad Request**."
+          },
+          "response": [
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/cpe-names/log4j",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "cpe-names",
+                    "log4j"
+                  ]
+                },
+                "description": "A CPE name needs at least a vendor and a product, so this gives\n**400 Bad Request**."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"cpe must look like cpe:2.3:a:apache:log4j:2.14.1:*:*:*:*:*:*:* or apache:log4j\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Add a CPE name, as a normal user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403 Forbidden\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test(\"Error says: only an admin can do this\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"only an admin can do this\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/cpe-names",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cpe-names"
+              ]
+            },
+            "description": "A normal user gets **403 Forbidden**.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "cpe",
+                  "value": "apache:log4j",
+                  "type": "text"
+                },
+                {
+                  "key": "vendor",
+                  "value": "apache",
+                  "type": "text"
+                },
+                {
+                  "key": "product",
+                  "value": "log4j2",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "403 Forbidden",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/cpe-names",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "cpe-names"
+                  ]
+                },
+                "description": "A normal user gets **403 Forbidden**.",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "cpe",
+                      "value": "apache:log4j",
+                      "type": "text"
+                    },
+                    {
+                      "key": "vendor",
+                      "value": "apache",
+                      "type": "text"
+                    },
+                    {
+                      "key": "product",
+                      "value": "log4j2",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"only an admin can do this\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Add a CPE name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201 Created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"Gives the address of the new link\", function () {",
+                  "    pm.expect(pm.response.json().url).to.include(\"/cpe-names/apache:log4j\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/cpe-names",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cpe-names"
+              ]
+            },
+            "description": "Admins only. Gives a CPE name CISA's name, for software the import\ncould not learn. The vendor and product must be in the catalogue,\nignoring capitals, and CISA's own spelling is saved. The import keeps\nlinks an admin added.\n\nForm fields: `cpe` (a CPE name, or just vendor:product), `vendor`,\n`product`.\n\n**201** · **400** a bad field, or no vulnerability has that vendor and\nproduct · **401** · **403** · **409** it has a CISA name already",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "cpe",
+                  "value": "cpe:2.3:a:apache:log4j:2.14.1:*:*:*:*:*:*:*",
+                  "type": "text"
+                },
+                {
+                  "key": "vendor",
+                  "value": "apache",
+                  "type": "text"
+                },
+                {
+                  "key": "product",
+                  "value": "log4j2",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{admin_token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/cpe-names",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "cpe-names"
+                  ]
+                },
+                "description": "Admins only. Gives a CPE name CISA's name, for software the import\ncould not learn. The vendor and product must be in the catalogue,\nignoring capitals, and CISA's own spelling is saved. The import keeps\nlinks an admin added.\n\nForm fields: `cpe` (a CPE name, or just vendor:product), `vendor`,\n`product`.\n\n**201** · **400** a bad field, or no vulnerability has that vendor and\nproduct · **401** · **403** · **409** it has a CISA name already",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "cpe",
+                      "value": "cpe:2.3:a:apache:log4j:2.14.1:*:*:*:*:*:*:*",
+                      "type": "text"
+                    },
+                    {
+                      "key": "vendor",
+                      "value": "apache",
+                      "type": "text"
+                    },
+                    {
+                      "key": "product",
+                      "value": "log4j2",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"url\": \"http://127.0.0.1:5001/api/v1/cpe-names/apache:log4j\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Show the added CPE name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Saved with CISA's spelling, by the admin\", function () {",
+                  "    const link = pm.response.json();",
+                  "    pm.expect(link.vendor).to.eql(\"Apache\");",
+                  "    pm.expect(link.product).to.eql(\"Log4j2\");",
+                  "    pm.expect(link.source).to.eql(\"admin\");",
+                  "    pm.expect(link.added_by).to.eql(\"admin\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/cpe-names/apache:log4j",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cpe-names",
+                "apache:log4j"
+              ]
+            },
+            "description": "The link has CISA's spelling, and says which admin added it."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/cpe-names/apache:log4j",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "cpe-names",
+                    "apache:log4j"
+                  ]
+                },
+                "description": "The link has CISA's spelling, and says which admin added it."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"cpe\": \"apache:log4j\",\n  \"vendor\": \"Apache\",\n  \"product\": \"Log4j2\",\n  \"source\": \"admin\",\n  \"added_by\": \"admin\",\n  \"added_on\": \"2026-12-04\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Add the same CPE name again",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409 Conflict\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test(\"Error says: apache:log4j already has a CISA name\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"apache:log4j already has a CISA name\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/cpe-names",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cpe-names"
+              ]
+            },
+            "description": "One CPE name has one CISA name, so this gives **409 Conflict**. To\nchange a link, delete it and add it again.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "cpe",
+                  "value": "apache:log4j",
+                  "type": "text"
+                },
+                {
+                  "key": "vendor",
+                  "value": "Apache",
+                  "type": "text"
+                },
+                {
+                  "key": "product",
+                  "value": "Log4j2",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "409 Conflict",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{admin_token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/cpe-names",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "cpe-names"
+                  ]
+                },
+                "description": "One CPE name has one CISA name, so this gives **409 Conflict**. To\nchange a link, delete it and add it again.",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "cpe",
+                      "value": "apache:log4j",
+                      "type": "text"
+                    },
+                    {
+                      "key": "vendor",
+                      "value": "Apache",
+                      "type": "text"
+                    },
+                    {
+                      "key": "product",
+                      "value": "Log4j2",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"apache:log4j already has a CISA name: delete it first\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Add a CPE name for software not in the catalogue",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error says: no vulnerability has vendor Example and product Nothing\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"no vulnerability has vendor Example and product Nothing\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/cpe-names",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cpe-names"
+              ]
+            },
+            "description": "A link has to name software in the catalogue, so this gives\n**400 Bad Request**.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "cpe",
+                  "value": "example:nothing",
+                  "type": "text"
+                },
+                {
+                  "key": "vendor",
+                  "value": "Example",
+                  "type": "text"
+                },
+                {
+                  "key": "product",
+                  "value": "Nothing",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{admin_token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/cpe-names",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "cpe-names"
+                  ]
+                },
+                "description": "A link has to name software in the catalogue, so this gives\n**400 Bad Request**.",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "cpe",
+                      "value": "example:nothing",
+                      "type": "text"
+                    },
+                    {
+                      "key": "vendor",
+                      "value": "Example",
+                      "type": "text"
+                    },
+                    {
+                      "key": "product",
+                      "value": "Nothing",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"no vulnerability has vendor Example and product Nothing\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Delete a CPE name, as a normal user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403 Forbidden\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test(\"Error says: only an admin can do this\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"only an admin can do this\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/cpe-names/apache:log4j",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cpe-names",
+                "apache:log4j"
+              ]
+            },
+            "description": "A normal user gets **403 Forbidden**, and the link stays."
+          },
+          "response": [
+            {
+              "name": "403 Forbidden",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/cpe-names/apache:log4j",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "cpe-names",
+                    "apache:log4j"
+                  ]
+                },
+                "description": "A normal user gets **403 Forbidden**, and the link stays."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"only an admin can do this\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Delete the added CPE name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 204 No Content\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});",
+                  "pm.test(\"Sends no body\", function () {",
+                  "    pm.expect(pm.response.text()).to.eql(\"\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/cpe-names/apache:log4j",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cpe-names",
+                "apache:log4j"
+              ]
+            },
+            "description": "Admins only. Deletes a link. A link the import learned comes back at\nthe next import.\n\n**204** · **400** not a CPE name · **401** · **403** · **404** Knight\ndoes not know it"
+          },
+          "response": [
+            {
+              "name": "204 No Content",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{admin_token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/cpe-names/apache:log4j",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "cpe-names",
+                    "apache:log4j"
+                  ]
+                },
+                "description": "Admins only. Deletes a link. A link the import learned comes back at\nthe next import.\n\n**204** · **400** not a CPE name · **401** · **403** · **404** Knight\ndoes not know it"
+              },
+              "status": "No Content",
+              "code": 204,
+              "_postman_previewlanguage": "text",
+              "header": [],
+              "cookie": [],
+              "body": ""
+            }
+          ]
+        },
+        {
+          "name": "Delete it again",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404 Not Found\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test(\"Error says: Knight does not know CISA's name for apache:log4j\", function () {",
+                  "    const error = pm.response.json().error;",
+                  "    pm.expect(error).to.include(\"Knight does not know CISA's name for apache:log4j\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-access-token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/cpe-names/apache:log4j",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cpe-names",
+                "apache:log4j"
+              ]
+            },
+            "description": "It has gone, so this gives **404 Not Found**."
+          },
+          "response": [
+            {
+              "name": "404 Not Found",
+              "originalRequest": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "x-access-token",
+                    "value": "{{admin_token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/cpe-names/apache:log4j",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "cpe-names",
+                    "apache:log4j"
+                  ]
+                },
+                "description": "It has gone, so this gives **404 Not Found**."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"Knight does not know CISA's name for apache:log4j\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Admin",
       "description": "Managing user accounts, for admins only. The folder ends by logging out\nand deleting the test user, so the collection leaves the database as it\nfound it.",
       "item": [

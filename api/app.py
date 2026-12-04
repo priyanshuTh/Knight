@@ -9,6 +9,7 @@ from blueprints.account.account import account_bp
 from blueprints.alerts.alerts import alerts_bp
 from blueprints.assets.assets import assets_bp
 from blueprints.auth.auth import auth_bp
+from blueprints.cpe_names.cpe_names import cpe_names_bp
 from blueprints.exposure.exposure import exposure_bp
 from blueprints.fixed.fixed import fixed_bp
 from blueprints.notes.notes import notes_bp
@@ -51,6 +52,7 @@ app.register_blueprint(users_bp, url_prefix="/api/v1")
 app.register_blueprint(alerts_bp, url_prefix="/api/v1")
 app.register_blueprint(oauth_bp, url_prefix="/api/v1")
 app.register_blueprint(account_bp, url_prefix="/api/v1")
+app.register_blueprint(cpe_names_bp, url_prefix="/api/v1")
 
 
 @app.errorhandler(HTTPException)
