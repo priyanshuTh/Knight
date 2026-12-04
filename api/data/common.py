@@ -87,6 +87,8 @@ def create_indexes(db):
         vulnerabilities.create_index([("date_added", -1)])
         vulnerabilities.create_index([("cvss.base_score", -1)])
         vulnerabilities.create_index("cpes")
+        # one CISA name for each CPE name
+        db.cpe_names.create_index("cpe", unique=True)
         db.users.create_index("username", unique=True)
         db.users.create_index("email", unique=True)
         # the providers in blueprints/oauth/oauth.py; sparse, as only an

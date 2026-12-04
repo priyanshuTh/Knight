@@ -2,7 +2,8 @@
 CPE names (Common Platform Enumeration), the standard way to name
 software, such as cpe:2.3:a:apache:log4j:2.14.1:*:*:*:*:*:*:*
 Knight matches on the vendor and product, written as vendor:product
-Used by the import, the assets, the exposure report and the alerts
+Used by the import, the assets, the exposure report, the alerts and the
+CPE name suggestions
 """
 import re
 
@@ -30,6 +31,13 @@ def parse_cpe(text):
         return None
     version = parts[2] if len(parts) > 2 else ""
     return f"{parts[0]}:{parts[1]}", None if version in NO_VALUE else version
+
+
+def simple(name):
+    """Only the letters and digits, in lower case, so pan-os and PAN-OS
+    agree when a CPE name is compared with CISA's name
+    """
+    return re.sub(r"[^a-z0-9]", "", name.lower())
 
 
 def cpe_name(text):

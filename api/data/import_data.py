@@ -4,13 +4,14 @@ The documents are built in documents.py, this merges them
 """
 from datetime import datetime, timezone
 from pymongo import DeleteMany, InsertOne, UpdateOne
-from pymongo.errors import BulkWriteError, PyMongoError
+from pymongo.errors import BulkWriteError, DuplicateKeyError, PyMongoError
 
 # common first, it puts the knight folder on the path for validation.py
 from common import (COLLECTION, IMPORTS_COLLECTION, KEV_FILE, ImportFailed,
                     create_indexes, kev_fingerprint, load_kev_file,
                     open_database, run_script, warn)
 from alerts import create_alerts, email_alerts, remove_alerts
+from cpe import COLON, simple
 from cve_records import empty_detail
 from documents import build_documents, load_epss
 from mail import MailFailed
@@ -134,6 +135,36 @@ def save_import_info(db, version, entries, documents, kept):
              "update_kev.py will load it again")
 
 
+def learn_cpe_names(db):
+    """Save each CPE name that is CISA's vendor and product written another
+    way, such as fortinet:fortios for Fortinet FortiOS, to suggest names.
+    A record can also list other products with the same flaw, so a name only
+    counts when both agree. Links an admin added are kept
+    Returns how many links there are
+    """
+    cpe_names = db.cpe_names
+    try:
+        cpe_names.delete_many({"source": "records"})  # learn them afresh
+        named = db[COLLECTION].find({"cpes.0": {"$exists": True}},
+                                    {"vendor": 1, "product": 1, "cpes": 1})
+        for found in named:
+            for name in found["cpes"]:
+                vendor, product = COLON.split(name, maxsplit=1)
+                if (simple(vendor) != simple(found["vendor"])
+                        or simple(product) != simple(found["product"])):
+                    continue
+                try:
+                    cpe_names.insert_one({"cpe": name,
+                                          "vendor": found["vendor"],
+                                          "product": found["product"],
+                                          "source": "records"})
+                except DuplicateKeyError:
+                    pass  # saved already, by an admin or from another record
+        return cpe_names.count_documents({})
+    except PyMongoError as e:
+        raise ImportFailed(f"Could not learn the CPE names: {e}") from e
+
+
 def main():
     # check the file before touching the database
     version, entries = load_kev_file(KEV_FILE)
@@ -150,6 +181,7 @@ def main():
         first_import = db[IMPORTS_COLLECTION].find_one({"_id": "kev"}) is None
         added, updated, removed, kept = save_documents(db, documents)
         save_import_info(db, version, entries, documents, kept)
+        linked = learn_cpe_names(db)
         alerted, unaffected = ((0, 0) if first_import
                                else create_alerts(db, added))
         remove_alerts(db, removed)
@@ -190,6 +222,7 @@ def main():
     else:
         rated = sum(1 for document in documents if document["epss"])
         print(f"{rated} of them have an EPSS score")
+    print(f"Knight knows CISA's name for {linked} CPE names")
 
 
 if __name__ == "__main__":
