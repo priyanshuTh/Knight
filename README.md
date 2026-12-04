@@ -6,7 +6,7 @@ the UK Cyber Essentials 14-day rule.
 
 | Folder | What it is | Runs at |
 |---|---|---|
-| `api/` | The REST API: Flask and MongoDB | http://127.0.0.1:5000/api/v1 |
+| `api/` | The REST API: Flask and MongoDB | http://127.0.0.1:5001/api/v1 |
 | `web/` | The website: Angular | http://localhost:4200 |
 
 ## Run it 
@@ -22,3 +22,16 @@ the UK Cyber Essentials 14-day rule.
         ng serve
 
 4. Open http://localhost:4200. While `ng serve` runs, it passes every request for `/api/...` on to the API, so both use one address.
+
+## Run it with Docker
+
+With Docker Desktop running and `api/.env` made as in `api/README.md`, from this folder:
+
+        docker compose up --build -d
+
+The first time, load the catalogue and the test accounts:
+
+        docker compose run --rm knight python data/import_data.py
+        docker compose run --rm knight python data/seed_users.py
+
+Open http://localhost:8080. nginx serves the built website and passes `/api/...` on to the API, which also answers at http://127.0.0.1:5001/api/v1 for Postman, so stop the API first if it runs outside Docker. Emails go to Mailpit at http://127.0.0.1:8025. `docker compose down` stops everything; the data stays until `docker compose down -v`.

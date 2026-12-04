@@ -1,0 +1,17 @@
+# all of Knight: the API, its database and the test mail server from api/,
+# plus the website at http://localhost:8080
+#   docker compose up --build -d
+include:
+  - api/docker-compose.yml
+
+services:
+  web:
+    build: web
+    image: knight-web:1.0
+    ports:
+      - "8080:80"
+    depends_on:
+      knight:
+        condition: service_started
+        # nginx looks knight up once, at start, so restart it if knight is recreated
+        restart: true
