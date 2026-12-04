@@ -50,9 +50,22 @@ describe('SoftwareList', () => {
   }
 
   // no waiting here: test requests don't hold the page busy, so it would settle
-  // before the reply; answer the request, then wait
-  function add(page: HTMLElement): void {
-    page.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+  // before the reply; answer the request, then wait.
+  // Edit and Delete carry hidden words for screen readers, so match the start
+  function press(page: HTMLElement, label: string): void {
+    const buttons = [...page.querySelectorAll('button')];
+    buttons.find((button) => button.textContent?.trim().startsWith(label))!.click();
+  }
+
+  async function click(page: HTMLElement, label: string): Promise<void> {
+    press(page, label);
+    await fixture.whenStable();
+  }
+
+  async function reloadWith(page: HTMLElement, assets: Asset[]): Promise<void> {
+    const reload = await vi.waitFor(() => http.expectOne('/api/v1/users/me/assets'));
+    reload.flush(assets);
+    await fixture.whenStable();
   }
 
   function sent(request: TestRequest, name: string): string | null {
@@ -75,7 +88,7 @@ describe('SoftwareList', () => {
     const page = await load([log4j]);
 
     const cells = [...page.querySelectorAll('tbody td')].map((td) => td.textContent?.trim());
-    expect(cells).toEqual(['Apache', 'Log4j2', '2.14.1', 'High', 'Yes', '2026-10-25']);
+    expect(cells.slice(0, 6)).toEqual(['Apache', 'Log4j2', '2.14.1', 'High', 'Yes', '2026-10-25']);
   });
 
   it('should fill the gaps when no version was given', async () => {
@@ -101,7 +114,7 @@ describe('SoftwareList', () => {
     await fill(page, 'importance', '3');
     page.querySelector<HTMLInputElement>('#internet-facing')!.click();
     await fixture.whenStable();
-    add(page);
+    press(page, 'Add software');
 
     const request = http.expectOne('/api/v1/users/me/assets');
     expect(request.request.method).toBe('POST');
@@ -136,7 +149,7 @@ describe('SoftwareList', () => {
 
     await fill(page, 'vendor', 'Roundcube');
     await fill(page, 'product', 'Webmail');
-    add(page);
+    press(page, 'Add software');
 
     const request = http.expectOne('/api/v1/users/me/assets');
     expect((request.request.body as HttpParams).has('version')).toBe(false);
@@ -146,8 +159,7 @@ describe('SoftwareList', () => {
       { url: 'u', vendor: 'Roundcube', product: 'Webmail', known_vulnerabilities: 1 },
       { status: 201, statusText: 'Created' },
     );
-    (await vi.waitFor(() => http.expectOne('/api/v1/users/me/assets'))).flush([]);
-    await fixture.whenStable();
+    await reloadWith(page, []);
 
     expect(page.querySelector('form [role="status"]')?.textContent).toContain(
       'It matches 1 known exploited vulnerability.',
@@ -158,8 +170,7 @@ describe('SoftwareList', () => {
     const page = await load([]);
 
     await fill(page, 'vendor', '   ');
-    add(page);
-    await fixture.whenStable();
+    await click(page, 'Add software');
 
     http.expectNone('/api/v1/users/me/assets');
     expect(page.querySelector('#vendor')?.getAttribute('aria-invalid')).toBe('true');
@@ -172,7 +183,7 @@ describe('SoftwareList', () => {
 
     await fill(page, 'vendor', 'Apache');
     await fill(page, 'product', 'Log4j2');
-    add(page);
+    press(page, 'Add software');
     const message = 'you already have Apache Log4j2';
     http
       .expectOne('/api/v1/users/me/assets')
@@ -181,5 +192,93 @@ describe('SoftwareList', () => {
 
     expect(page.querySelector('[role="alert"]')?.textContent).toContain(message);
     expect(page.querySelector<HTMLInputElement>('#vendor')!.value).toBe('Apache');
+  });
+
+  it('should edit software in its row', async () => {
+    const page = await load([log4j]);
+
+    await click(page, 'Edit');
+    expect(page.querySelector<HTMLInputElement>('#edit-version')!.value).toBe('2.14.1');
+    expect(page.querySelector<HTMLSelectElement>('#edit-importance')!.value).toBe('3');
+    expect(page.querySelector<HTMLInputElement>('#edit-internet-facing')!.checked).toBe(true);
+    expect(document.activeElement?.id).toBe('edit-version');
+
+    await fill(page, 'edit-version', '2.17.1');
+    await fill(page, 'edit-importance', '2');
+    press(page, 'Save');
+    const request = http.expectOne(`/api/v1/users/me/assets/${log4j._id}`);
+    expect(request.request.method).toBe('PUT');
+    expect(sent(request, 'version')).toBe('2.17.1');
+    expect(sent(request, 'importance')).toBe('2');
+    expect(sent(request, 'internet_facing')).toBe('true');
+    request.flush({ url: 'u' });
+    await reloadWith(page, [{ ...log4j, version: '2.17.1', importance: 2 }]);
+
+    expect(page.querySelector('#edit-version')).toBeNull();
+    expect(page.querySelector('tbody')?.textContent).toContain('2.17.1');
+    expect(page.querySelector('[role="status"]')?.textContent).toContain('Saved Apache Log4j2.');
+    expect(document.activeElement?.id).toBe(`edit-${log4j._id}`);
+  });
+
+  it('should keep the version when its box is left blank', async () => {
+    const page = await load([log4j]);
+
+    await click(page, 'Edit');
+    await fill(page, 'edit-version', ' ');
+    press(page, 'Save');
+    const request = http.expectOne(`/api/v1/users/me/assets/${log4j._id}`);
+    expect((request.request.body as HttpParams).has('version')).toBe(false);
+    request.flush({ url: 'u' });
+    await reloadWith(page, [log4j]);
+  });
+
+  it('should put the row back on Cancel', async () => {
+    const page = await load([log4j]);
+
+    await click(page, 'Edit');
+    await fill(page, 'edit-version', 'something else');
+    await click(page, 'Cancel');
+
+    expect(page.querySelector('#edit-version')).toBeNull();
+    expect(page.querySelector('tbody')?.textContent).toContain('2.14.1');
+    expect(document.activeElement?.id).toBe(`edit-${log4j._id}`);
+  });
+
+  it('should ask before deleting software', async () => {
+    const page = await load([log4j]);
+
+    await click(page, 'Delete');
+    expect(page.querySelector('[role="group"]')?.textContent).toContain('Delete Apache Log4j2?');
+    expect(document.activeElement?.id).toBe('confirm-delete');
+
+    await click(page, 'Keep');
+    expect(page.querySelector('[role="group"]')).toBeNull();
+    expect(document.activeElement?.id).toBe(`delete-${log4j._id}`);
+
+    await click(page, 'Delete');
+    press(page, 'Delete');
+    const request = http.expectOne(`/api/v1/users/me/assets/${log4j._id}`);
+    expect(request.request.method).toBe('DELETE');
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    await reloadWith(page, []);
+
+    expect(page.querySelector('table')).toBeNull();
+    expect(page.querySelector('[role="status"]')?.textContent).toContain('Deleted Apache Log4j2.');
+    expect(document.activeElement?.id).toBe('my-software-heading');
+  });
+
+  it('should show why the API refused a change', async () => {
+    const page = await load([log4j]);
+
+    await click(page, 'Delete');
+    press(page, 'Delete');
+    const message = `you have no asset ${log4j._id}`;
+    http
+      .expectOne(`/api/v1/users/me/assets/${log4j._id}`)
+      .flush({ error: message }, { status: 404, statusText: 'Not Found' });
+    await fixture.whenStable();
+
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain(message);
+    expect(page.querySelector('[role="group"]')).not.toBeNull();
   });
 });
