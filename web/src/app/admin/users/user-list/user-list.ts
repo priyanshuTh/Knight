@@ -1,8 +1,18 @@
-import { DecimalPipe } from '@angular/common';
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, inject, linkedSignal } from '@angular/core';
+import { DecimalPipe, DOCUMENT } from '@angular/common';
+import { HttpClient, HttpErrorResponse, HttpParams, httpResource } from '@angular/common/http';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  inject,
+  Injector,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { Auth } from '../../../core/auth/auth';
 import { formError } from '../../../core/errors/error-interceptor';
 import { Page } from '../../../shared/models/page';
 import { UserSummary } from '../../../shared/models/user';
@@ -17,6 +27,10 @@ const API = '/api/v1';
 export class UserList {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private http = inject(HttpClient);
+  private injector = inject(Injector);
+  private document = inject(DOCUMENT);
+  private auth = inject(Auth);
 
   private query = toSignal(this.route.queryParamMap, { requireSync: true });
   private page = computed(() => Number(this.query().get('page')) || 1);
@@ -42,7 +56,80 @@ export class UserList {
     return err instanceof HttpErrorResponse ? formError(err) : '';
   });
 
+  protected me = computed(() => this.auth.user()?.username);
+  protected message = signal('');
+  protected changeProblem = signal('');
+  protected changing = signal<string | null>(null);
+  protected confirming = signal<UserSummary | null>(null);
+  protected deleting = signal(false);
+
+  protected async setAdmin(user: UserSummary, admin: boolean): Promise<void> {
+    this.closeAll();
+    this.changing.set(user._id);
+    try {
+      await firstValueFrom(
+        this.http.patch(this.userUrl(user), new HttpParams().set('admin', admin)),
+      );
+    } catch (err) {
+      this.changeProblem.set(formError(err as HttpErrorResponse));
+      return;
+    } finally {
+      this.changing.set(null);
+      // a disabled button loses focus, so give it back once it works again
+      this.focusSoon(`role-${user._id}`);
+    }
+    this.message.set(
+      admin ? `${user.username} is now an admin.` : `${user.username} is no longer an admin.`,
+    );
+    this.users.reload();
+  }
+
+  protected askToDelete(user: UserSummary): void {
+    this.closeAll();
+    this.confirming.set(user);
+    this.focusSoon('confirm-delete');
+  }
+
+  protected keep(user: UserSummary): void {
+    this.confirming.set(null);
+    this.focusSoon(`delete-${user._id}`);
+  }
+
+  protected async remove(user: UserSummary): Promise<void> {
+    this.deleting.set(true);
+    this.changeProblem.set('');
+    try {
+      await firstValueFrom(this.http.delete(this.userUrl(user)));
+    } catch (err) {
+      this.changeProblem.set(formError(err as HttpErrorResponse));
+      this.focusSoon('confirm-delete');
+      return;
+    } finally {
+      this.deleting.set(false);
+    }
+    this.confirming.set(null);
+    this.message.set(`Deleted ${user.username}.`);
+    this.users.reload();
+    this.focusSoon('users-heading');
+  }
+
   protected goTo(page: number): void {
     this.router.navigate([], { relativeTo: this.route, queryParams: { page } });
+  }
+
+  private closeAll(): void {
+    this.confirming.set(null);
+    this.changeProblem.set('');
+    this.message.set('');
+  }
+
+  private userUrl(user: UserSummary): string {
+    return `${API}/users/${encodeURIComponent(user._id)}`;
+  }
+
+  private focusSoon(id: string): void {
+    afterNextRender(() => this.document.getElementById(id)?.focus(), {
+      injector: this.injector,
+    });
   }
 }
