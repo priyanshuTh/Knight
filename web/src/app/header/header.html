@@ -27,6 +27,18 @@
           ariaCurrentWhenActive="page"
           >Am I affected?</a
         >
+        <a
+          class="nav-link"
+          routerLink="/my/alerts"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          >Alerts
+          @if (alertCount.total(); as total) {
+            <span class="badge rounded-pill text-bg-light ms-1"
+              >{{ total }}<span class="visually-hidden"> new</span></span
+            >
+          }
+        </a>
       }
       @if (auth.isAdmin()) {
         <a class="nav-link" routerLink="/admin">Admin</a>

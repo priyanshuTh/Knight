@@ -104,6 +104,13 @@ export const routes: Routes = [
         title: 'Fixed · Knight',
       },
       {
+        path: 'my/alerts',
+        loadComponent: () =>
+          import('./features/alerts/alert-list/alert-list').then((m) => m.AlertList),
+        canActivate: [authGuard],
+        title: 'Alerts · Knight',
+      },
+      {
         path: 'login',
         loadComponent: () => import('./features/auth/login/login').then((m) => m.Login),
         title: 'Log in · Knight',

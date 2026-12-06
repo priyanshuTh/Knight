@@ -1,12 +1,14 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { AlertCount } from '../core/alerts/alert-count';
 import { Auth, User } from '../core/auth/auth';
 import { Header } from './header';
 
 describe('Header', () => {
   const user = signal<User | null>(null);
   const isAdmin = signal(false);
+  const alerts = signal(0);
   let fixture: ComponentFixture<Header>;
   let page: HTMLElement;
 
@@ -16,11 +18,13 @@ describe('Header', () => {
   beforeEach(async () => {
     user.set(null);
     isAdmin.set(false);
+    alerts.set(0);
     await TestBed.configureTestingModule({
       imports: [Header],
       providers: [
         provideRouter([]),
         { provide: Auth, useValue: { user, isAdmin, logout: vi.fn() } },
+        { provide: AlertCount, useValue: { total: alerts } },
       ],
     }).compileComponents();
 
@@ -35,6 +39,7 @@ describe('Header', () => {
     expect(labels()).toContain('Statistics');
     expect(labels()).not.toContain('My software');
     expect(labels()).not.toContain('Am I affected?');
+    expect(labels()).not.toContain('Alerts');
     expect(labels()).not.toContain('Admin');
   });
 
@@ -45,8 +50,19 @@ describe('Header', () => {
     expect(labels()).toContain('Log out');
     expect(labels()).toContain('My software');
     expect(labels()).toContain('Am I affected?');
+    expect(labels()).toContain('Alerts');
     expect(labels()).not.toContain('Register');
     expect(labels()).not.toContain('Admin');
+  });
+
+  it("should show how many alerts a member hasn't dismissed", async () => {
+    user.set({ username: 'aoife', name: 'Aoife', email: 'aoife@example.com', admin: false });
+    alerts.set(3);
+    await fixture.whenStable();
+
+    const link = page.querySelector('a[href="/my/alerts"]');
+    expect(link?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Alerts 3 new');
+    expect(link?.querySelector('.badge')).not.toBeNull();
   });
 
   it('should show the Admin link to admins', async () => {

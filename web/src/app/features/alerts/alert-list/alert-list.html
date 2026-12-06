@@ -1,0 +1,106 @@
+<h1 id="alerts-heading" class="h2 mb-3" tabindex="-1">Alerts</h1>
+<p class="text-body-secondary">
+  Each time the catalogue is updated, Knight adds an alert here for every new vulnerability in your
+  software. Dismiss an alert once you've dealt with it.
+</p>
+
+<p class="text-body-secondary" role="status">
+  @if (alerts.status() === 'loading') {
+    Loading…
+  } @else {
+    {{ message() }}
+  }
+</p>
+
+@if (problem()) {
+  <div class="alert alert-danger" role="alert">{{ problem() }}</div>
+}
+
+@if (alerts.hasValue()) {
+  @let page = alerts.value();
+  @if (page.results.length) {
+    <div class="table-responsive knight-panel">
+      <table class="table align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Added</th>
+            <th>Vulnerability</th>
+            <th>Your software</th>
+            <th>Version</th>
+            <th>Affected?</th>
+            <th><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (alert of page.results; track alert._id) {
+            <tr>
+              <td class="text-nowrap">{{ alert.created_at }}</td>
+              <td>
+                <a class="cve" [routerLink]="['/vulnerabilities', alert.cve_id]">{{
+                  alert.cve_id
+                }}</a>
+                @if (alert.name) {
+                  <div class="small text-body-secondary">{{ alert.name }}</div>
+                }
+              </td>
+              <td>{{ alert.vendor }} {{ alert.product }}</td>
+              <td>{{ alert.version ?? 'Not given' }}</td>
+              <td>{{ statusWords[alert.version_status] }}</td>
+              <td>
+                <button class="btn btn-outline-light btn-sm" type="button" (click)="dismiss(alert)">
+                  Dismiss<span class="visually-hidden"> the alert for {{ alert.cve_id }}</span>
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (page.total > page.results.length) {
+      <p class="small text-body-secondary mt-2 mb-0">
+        Showing the newest {{ page.results.length }} of {{ page.total }}. Dismiss some to see the
+        older ones.
+      </p>
+    }
+    <p class="small text-body-secondary mt-2">
+      Not sure means Knight couldn't compare your version with the affected ones, so check it
+      yourself.
+    </p>
+
+    @if (confirming()) {
+      <div
+        class="d-flex flex-wrap align-items-center gap-2"
+        role="group"
+        aria-labelledby="clear-question"
+      >
+        <span id="clear-question">{{
+          page.total === 1 ? 'Clear your alert?' : 'Clear all ' + page.total + ' alerts?'
+        }}</span>
+        <button
+          id="confirm-clear"
+          class="btn btn-danger btn-sm"
+          type="button"
+          [disabled]="clearing()"
+          (click)="clear()"
+        >
+          {{ clearing() ? 'Clearing…' : 'Clear all' }}
+        </button>
+        <button class="btn btn-outline-light btn-sm" type="button" (click)="keep()">Keep</button>
+      </div>
+    } @else {
+      <button
+        id="clear-all"
+        class="btn btn-outline-light btn-sm"
+        type="button"
+        (click)="askToClear()"
+      >
+        Clear all
+      </button>
+    }
+  } @else {
+    <p>
+      You have no alerts. Knight checks <a routerLink="/my/software">your software</a> each time the
+      catalogue is updated.
+    </p>
+  }
+}
