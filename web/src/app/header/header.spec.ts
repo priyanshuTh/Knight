@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { AlertCount } from '../core/alerts/alert-count';
 import { Auth, User } from '../core/auth/auth';
 import { Header } from './header';
@@ -61,6 +61,17 @@ describe('Header', () => {
     expect(labels()).toContain('Alerts');
     expect(labels()).not.toContain('Register');
     expect(labels()).not.toContain('Admin');
+  });
+
+  it('should log a member out and go to the home page', async () => {
+    user.set({ username: 'aoife', name: 'Aoife', email: 'aoife@example.com', admin: false });
+    await fixture.whenStable();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+    [...page.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Log out')!.click();
+
+    expect(TestBed.inject(Auth).logout).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith('/');
   });
 
   it("should show how many alerts a member hasn't dismissed", async () => {

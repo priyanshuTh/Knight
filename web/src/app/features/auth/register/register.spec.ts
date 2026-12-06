@@ -36,6 +36,8 @@ describe('Register', () => {
       input.dispatchEvent(new Event('input'));
     }
     page.querySelector('form')!.dispatchEvent(new Event('submit'));
+    // a browser takes focus off a button once it's disabled
+    page.querySelector('button')!.blur();
     await fixture.whenStable();
   }
 
@@ -47,6 +49,7 @@ describe('Register', () => {
   });
 
   it('should show the API message when the username is taken', async () => {
+    page.querySelector('button')!.focus();
     register.mockReturnValue(
       throwError(
         () =>
@@ -61,6 +64,7 @@ describe('Register', () => {
     expect(page.querySelector('[role="alert"]')?.textContent).toContain(
       'that username is already registered',
     );
+    expect(document.activeElement).toBe(page.querySelector('button'));
   });
 
   it('should log the new user in and go home', async () => {

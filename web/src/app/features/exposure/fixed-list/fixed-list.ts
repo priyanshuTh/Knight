@@ -4,6 +4,7 @@ import { afterNextRender, Component, computed, inject, Injector, signal } from '
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formError } from '../../../core/errors/error-interceptor';
+import { rememberFocus } from '../../../core/focus/remember-focus';
 import { Loader } from '../../../shared/loader/loader';
 import { Fix } from '../../../shared/models/exposure';
 
@@ -33,6 +34,7 @@ export class FixedList {
   protected changing = signal<string | null>(null);
 
   protected async unmark(fix: Fix): Promise<void> {
+    const giveFocusBack = rememberFocus(this.injector);
     this.changing.set(fix.cve_id);
     this.changeProblem.set('');
     this.message.set('');
@@ -42,6 +44,7 @@ export class FixedList {
       );
     } catch (err) {
       this.changeProblem.set(formError(err as HttpErrorResponse));
+      giveFocusBack();
       return;
     } finally {
       this.changing.set(null);

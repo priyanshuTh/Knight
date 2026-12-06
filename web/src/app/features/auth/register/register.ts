@@ -1,9 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, Injector, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Auth } from '../../../core/auth/auth';
 import { formError } from '../../../core/errors/error-interceptor';
+import { rememberFocus } from '../../../core/focus/remember-focus';
 
 // bcrypt ignores anything past 72 bytes, so the API counts bytes, not characters
 function maxBytes(limit: number): ValidatorFn {
@@ -19,6 +20,7 @@ function maxBytes(limit: number): ValidatorFn {
 export class Register {
   private auth = inject(Auth);
   private router = inject(Router);
+  private injector = inject(Injector);
 
   protected form = inject(FormBuilder).nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(100)]],
@@ -39,6 +41,7 @@ export class Register {
       this.form.markAllAsTouched();
       return;
     }
+    const giveFocusBack = rememberFocus(this.injector);
     this.sending.set(true);
     this.error.set('');
     this.auth.register(this.form.getRawValue()).subscribe({
@@ -46,6 +49,7 @@ export class Register {
       error: (err: HttpErrorResponse) => {
         this.sending.set(false);
         this.error.set(formError(err));
+        giveFocusBack();
       },
     });
   }

@@ -59,6 +59,17 @@ describe('SoftwareList', () => {
     buttons.find((button) => button.textContent?.trim().startsWith(label))!.click();
   }
 
+  // pressed from the keyboard: the button has focus until the page disables it
+  function pressWithFocus(page: HTMLElement, label: string): HTMLButtonElement {
+    const buttons = [...page.querySelectorAll('button')];
+    const button = buttons.find((b) => b.textContent?.trim().startsWith(label))!;
+    button.focus();
+    button.click();
+    // a browser takes focus off a button once it's disabled
+    button.blur();
+    return button;
+  }
+
   async function click(page: HTMLElement, label: string): Promise<void> {
     press(page, label);
     await fixture.whenStable();
@@ -226,7 +237,7 @@ describe('SoftwareList', () => {
 
     await fill(page, 'vendor', 'Apache');
     await fill(page, 'product', 'Log4j2');
-    press(page, 'Add software');
+    const add = pressWithFocus(page, 'Add software');
     const message = 'you already have Apache Log4j2';
     http
       .expectOne('/api/v1/users/me/assets')
@@ -235,6 +246,7 @@ describe('SoftwareList', () => {
 
     expect(page.querySelector('[role="alert"]')?.textContent).toContain(message);
     expect(page.querySelector<HTMLInputElement>('#vendor')!.value).toBe('Apache');
+    expect(document.activeElement).toBe(add);
   });
 
   it("should suggest CISA's names for the product typed", async () => {
@@ -385,6 +397,23 @@ describe('SoftwareList', () => {
     expect(document.activeElement?.id).toBe(`edit-${log4j._id}`);
   });
 
+  it('should keep the row open when the API refuses an edit', async () => {
+    const page = await load([log4j]);
+
+    await click(page, 'Edit');
+    await fill(page, 'edit-version', '2.17.1');
+    const save = pressWithFocus(page, 'Save');
+    const message = `you have no asset ${log4j._id}`;
+    http
+      .expectOne(`/api/v1/users/me/assets/${log4j._id}`)
+      .flush({ error: message }, { status: 404, statusText: 'Not Found' });
+    await fixture.whenStable();
+
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain(message);
+    expect(page.querySelector<HTMLInputElement>('#edit-version')!.value).toBe('2.17.1');
+    expect(document.activeElement).toBe(save);
+  });
+
   it('should keep the version when its box is left blank', async () => {
     const page = await load([log4j]);
 
@@ -436,7 +465,8 @@ describe('SoftwareList', () => {
     const page = await load([log4j]);
 
     await click(page, 'Delete');
-    press(page, 'Delete');
+    const confirm = pressWithFocus(page, 'Delete');
+    expect(confirm.id).toBe('confirm-delete');
     const message = `you have no asset ${log4j._id}`;
     http
       .expectOne(`/api/v1/users/me/assets/${log4j._id}`)
@@ -445,5 +475,6 @@ describe('SoftwareList', () => {
 
     expect(page.querySelector('[role="alert"]')?.textContent).toContain(message);
     expect(page.querySelector('[role="group"]')).not.toBeNull();
+    expect(document.activeElement).toBe(confirm);
   });
 });

@@ -12,6 +12,7 @@ import {
 } from '@angular/forms/signals';
 import { firstValueFrom } from 'rxjs';
 import { formError } from '../../../core/errors/error-interceptor';
+import { rememberFocus } from '../../../core/focus/remember-focus';
 import { Loader } from '../../../shared/loader/loader';
 import { Asset, IMPORTANCE_WORDS } from '../../../shared/models/asset';
 import { CpeName } from '../../../shared/models/cpe-name';
@@ -94,6 +95,7 @@ export class SoftwareList {
     {
       submission: {
         action: async (fields) => {
+          const giveFocusBack = rememberFocus(this.injector);
           this.problem.set('');
           this.message.set('');
           const { version, ...rest } = fields().value();
@@ -112,6 +114,7 @@ export class SoftwareList {
             added = await firstValueFrom(this.http.post<Added>(`${API}/users/me/assets`, body));
           } catch (err) {
             this.problem.set(formError(err as HttpErrorResponse));
+            giveFocusBack();
             return;
           }
           fields().reset(BLANK);
@@ -132,6 +135,7 @@ export class SoftwareList {
     submission: {
       action: async (fields) => {
         const asset = this.editing()!;
+        const giveFocusBack = rememberFocus(this.injector);
         this.changeProblem.set('');
         const { version, ...rest } = fields().value();
         let body = new HttpParams({ fromObject: { ...rest } });
@@ -143,6 +147,7 @@ export class SoftwareList {
           await firstValueFrom(this.http.put(this.assetUrl(asset), body));
         } catch (err) {
           this.changeProblem.set(formError(err as HttpErrorResponse));
+          giveFocusBack();
           return;
         }
         this.editing.set(null);
@@ -220,12 +225,14 @@ export class SoftwareList {
   }
 
   protected async remove(asset: Asset): Promise<void> {
+    const giveFocusBack = rememberFocus(this.injector);
     this.deleting.set(true);
     this.changeProblem.set('');
     try {
       await firstValueFrom(this.http.delete(this.assetUrl(asset)));
     } catch (err) {
       this.changeProblem.set(formError(err as HttpErrorResponse));
+      giveFocusBack();
       return;
     } finally {
       this.deleting.set(false);

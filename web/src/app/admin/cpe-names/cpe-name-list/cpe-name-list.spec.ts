@@ -238,6 +238,26 @@ describe('CpeNameList', () => {
     expect(document.activeElement?.id).toBe('cpe-names-heading');
   });
 
+  it('should keep the question open when the API refuses a delete', async () => {
+    const page = await show(reply([fortios]));
+    page.querySelector<HTMLButtonElement>('#delete-0')!.click();
+    await harness.fixture.whenStable();
+    const confirm = page.querySelector<HTMLButtonElement>('#confirm-delete')!;
+    confirm.click();
+    // a browser takes focus off a button once it's disabled
+    confirm.blur();
+
+    const message = "Knight does not know CISA's name for fortinet:fortios";
+    http
+      .expectOne(`${LIST}/fortinet%3Afortios`)
+      .flush({ error: message }, { status: 404, statusText: 'Not Found' });
+    await harness.fixture.whenStable();
+
+    expect(text(page.querySelector('[role="alert"]'))).toBe(message);
+    expect(page.querySelector('[role="group"]')).not.toBeNull();
+    expect(document.activeElement?.id).toBe('confirm-delete');
+  });
+
   it('should leave the CPE name alone on Keep', async () => {
     const page = await show(reply([log4j, fortios]));
     page.querySelector<HTMLButtonElement>('#delete-1')!.click();
