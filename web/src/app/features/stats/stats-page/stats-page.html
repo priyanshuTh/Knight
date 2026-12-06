@@ -1,0 +1,73 @@
+<h1 class="mb-2">Statistics</h1>
+<p class="text-body-secondary">
+  What the catalogue of known exploited vulnerabilities holds, counted by the API.
+</p>
+
+<p class="text-body-secondary" role="status">
+  @if (loading()) {
+    Loading…
+  }
+</p>
+
+<div class="row g-4">
+  <section class="col-lg-6" aria-labelledby="vendors-heading">
+    <div class="knight-panel p-4 h-100">
+      <h2 id="vendors-heading" class="h4 mb-3">The {{ top }} vendors with the most entries</h2>
+      @if (vendors.hasValue()) {
+        @let rows = vendors.value();
+        @let most = longest(rows);
+        <ol class="bar-list">
+          @for (row of rows; track row.vendor) {
+            <li>
+              <span>{{ row.vendor }}</span>
+              <svg class="bar" aria-hidden="true">
+                <rect [attr.width]="width(row.count, most)" height="100%" rx="3" />
+              </svg>
+              <!-- the hidden words keep the name and number apart for screen readers -->
+              <span class="bar-count">
+                <span class="visually-hidden">, </span>{{ row.count | number }}
+                <span class="visually-hidden">entries</span>
+              </span>
+            </li>
+          } @empty {
+            <li>No entries yet.</li>
+          }
+        </ol>
+      }
+    </div>
+  </section>
+
+  <section class="col-lg-6" aria-labelledby="cwes-heading">
+    <div class="knight-panel p-4 h-100">
+      <h2 id="cwes-heading" class="h4 mb-3">The {{ top }} most common weaknesses</h2>
+      @if (cwes.hasValue()) {
+        @let rows = cwes.value();
+        @let most = longest(rows);
+        <ol class="bar-list">
+          @for (row of rows; track row.cwe) {
+            <li>
+              @if (cweLink(row.cwe); as link) {
+                <a [href]="link">{{ row.cwe }}</a>
+              } @else {
+                <span>{{ row.cwe }}</span>
+              }
+              <svg class="bar" aria-hidden="true">
+                <rect [attr.width]="width(row.count, most)" height="100%" rx="3" />
+              </svg>
+              <!-- the hidden words keep the name and number apart for screen readers -->
+              <span class="bar-count">
+                <span class="visually-hidden">, </span>{{ row.count | number }}
+                <span class="visually-hidden">entries</span>
+              </span>
+            </li>
+          } @empty {
+            <li>No entries yet.</li>
+          }
+        </ol>
+        <p class="small text-body-secondary mt-3 mb-0">
+          Each CWE ID links to MITRE's description of the weakness.
+        </p>
+      }
+    </div>
+  </section>
+</div>
