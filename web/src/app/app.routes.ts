@@ -104,6 +104,20 @@ export const routes: Routes = [
         title: 'Fixed · Knight',
       },
       {
+        path: 'my/alerts',
+        loadComponent: () =>
+          import('./features/alerts/alert-list/alert-list').then((m) => m.AlertList),
+        canActivate: [authGuard],
+        title: 'Alerts · Knight',
+      },
+      {
+        path: 'account',
+        loadComponent: () =>
+          import('./features/account/account-page/account-page').then((m) => m.AccountPage),
+        canActivate: [authGuard],
+        title: 'Your account · Knight',
+      },
+      {
         path: 'login',
         loadComponent: () => import('./features/auth/login/login').then((m) => m.Login),
         title: 'Log in · Knight',
@@ -112,6 +126,18 @@ export const routes: Routes = [
         path: 'register',
         loadComponent: () => import('./features/auth/register/register').then((m) => m.Register),
         title: 'Create an account · Knight',
+      },
+      {
+        path: 'forgot-password',
+        loadComponent: () =>
+          import('./features/auth/forgot-password/forgot-password').then((m) => m.ForgotPassword),
+        title: 'Forgot your password? · Knight',
+      },
+      {
+        path: 'reset-password',
+        loadComponent: () =>
+          import('./features/auth/reset-password/reset-password').then((m) => m.ResetPassword),
+        title: 'Choose a new password · Knight',
       },
       { path: 'denied', component: AccessDenied, title: 'Access denied · Knight' },
       { path: '**', component: NotFound, title: 'Page not found · Knight' },

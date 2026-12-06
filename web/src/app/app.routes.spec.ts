@@ -42,6 +42,18 @@ describe('routes', () => {
     expect(TestBed.inject(Router).url).toBe('/login?returnUrl=%2Fmy%2Ffixed');
   });
 
+  it('should send a guest from Alerts to log in', async () => {
+    await harness.navigateByUrl('/my/alerts');
+
+    expect(TestBed.inject(Router).url).toBe('/login?returnUrl=%2Fmy%2Falerts');
+  });
+
+  it('should send a guest from their account to log in', async () => {
+    await harness.navigateByUrl('/account');
+
+    expect(TestBed.inject(Router).url).toBe('/login?returnUrl=%2Faccount');
+  });
+
   it('should send a member from the admin users to access denied', async () => {
     user.set({ username: 'aoife', name: 'Aoife', email: 'aoife@example.com', admin: false });
     await harness.navigateByUrl('/admin/users');
@@ -84,6 +96,17 @@ describe('routes', () => {
     expect(TestBed.inject(Router).url).toBe('/my/software');
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('My software');
     expect(TestBed.inject(Title).getTitle()).toBe('My software · Knight');
+  });
+
+  it('should open the password reset pages for a guest', async () => {
+    await harness.navigateByUrl('/forgot-password');
+    expect(TestBed.inject(Title).getTitle()).toBe('Forgot your password? · Knight');
+
+    await harness.navigateByUrl('/reset-password');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain(
+      'Choose a new password',
+    );
+    expect(TestBed.inject(Title).getTitle()).toBe('Choose a new password · Knight');
   });
 
   it('should open Statistics for a guest', async () => {

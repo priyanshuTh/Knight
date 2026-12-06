@@ -96,6 +96,14 @@ describe('UserDetail', () => {
     expect(page.textContent).toContain('Nothing marked as fixed.');
   });
 
+  it('should count alert emails as on for an account older than them', async () => {
+    const older: UserRecord = { ...aoife };
+    delete older.email_alerts;
+    const page = await open(older);
+
+    expect(facts(page)[4]).toBe('On');
+  });
+
   it('should show the API message for a user that does not exist', async () => {
     const page = await open(null);
 

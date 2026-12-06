@@ -1,0 +1,54 @@
+<div class="row">
+  <div class="col-md-10 col-lg-7">
+    <h1 class="h2 mb-3">Your account</h1>
+
+    <p class="text-body-secondary" role="status">
+      @if (account.status() === 'loading') {
+        Loading…
+      }
+    </p>
+
+    @if (account.hasValue()) {
+      @let me = account.value();
+      <dl class="facts knight-panel p-3 mb-4">
+        <dt>Name</dt>
+        <dd>{{ me.name }}</dd>
+        <dt>Username</dt>
+        <dd>{{ me.username }}</dd>
+        <dt>Email</dt>
+        <dd class="text-break">{{ me.email }}</dd>
+        <dt>Joined</dt>
+        <dd>{{ me.created_at }}</dd>
+        <dt>Role</dt>
+        <dd>{{ me.admin ? 'Admin' : 'Member' }}</dd>
+      </dl>
+
+      <h2 class="h4">Alert emails</h2>
+      <div class="form-check form-switch">
+        <input
+          #alertsSwitch
+          id="email-alerts"
+          class="form-check-input"
+          type="checkbox"
+          role="switch"
+          aria-describedby="email-alerts-hint"
+          [checked]="emailAlerts()"
+          [disabled]="savingAlerts()"
+          (change)="setEmailAlerts(alertsSwitch.checked)"
+        />
+        <label class="form-check-label" for="email-alerts">Email me about new alerts</label>
+      </div>
+      <div id="email-alerts-hint" class="form-text">
+        One email each time the catalogue is updated. Every alert is on the
+        <a routerLink="/my/alerts">Alerts</a> page either way.
+      </div>
+      <p class="text-body-secondary mt-2 mb-0" role="status">{{ alertsMessage() }}</p>
+      @if (alertsProblem()) {
+        <div class="alert alert-danger mt-2" role="alert">{{ alertsProblem() }}</div>
+      }
+
+      <app-email-form (changed)="account.reload()" />
+      <app-password-form />
+    }
+  </div>
+</div>

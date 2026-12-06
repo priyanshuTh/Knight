@@ -1,0 +1,100 @@
+<h2 id="email-heading" class="h4 mt-4" tabindex="-1">Change your email</h2>
+
+<p class="text-body-secondary mb-2" role="status">{{ message() }}</p>
+
+@if (sentTo(); as address) {
+  <form class="knight-panel p-4" [formRoot]="codeForm">
+    @if (problem()) {
+      <div class="alert alert-danger" role="alert">{{ problem() }}</div>
+    }
+    <p>
+      Knight sent a code to <strong class="text-break">{{ address }}</strong>. Enter it here to
+      finish the change.
+    </p>
+    <div class="mb-4">
+      <label class="form-label" for="email-code">Code from the email</label>
+      <input
+        id="email-code"
+        class="form-control code-input"
+        inputmode="numeric"
+        autocomplete="one-time-code"
+        aria-describedby="email-code-error email-code-hint"
+        [formField]="codeForm.code"
+        [class.is-invalid]="invalid(codeForm.code)"
+        [attr.aria-invalid]="invalid(codeForm.code)"
+      />
+      <div id="email-code-error" class="invalid-feedback">
+        @if (invalid(codeForm.code)) {
+          {{ codeForm.code().errors()[0].message }}
+        }
+      </div>
+      <div id="email-code-hint" class="form-text">
+        If it has expired, start again for a new one.
+      </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <button
+        id="confirm-code"
+        class="btn btn-silver"
+        type="submit"
+        [disabled]="codeForm().submitting()"
+      >
+        {{ codeForm().submitting() ? 'Confirming…' : 'Confirm' }}
+      </button>
+      <button class="btn btn-outline-light" type="button" (click)="startAgain()">
+        Start again
+      </button>
+    </div>
+  </form>
+} @else {
+  <form class="knight-panel p-4" [formRoot]="requestForm">
+    @if (problem()) {
+      <div class="alert alert-danger" role="alert">{{ problem() }}</div>
+    }
+    <div class="mb-3">
+      <label class="form-label" for="new-email">New email</label>
+      <input
+        id="new-email"
+        type="email"
+        class="form-control"
+        autocomplete="email"
+        aria-describedby="new-email-error"
+        [formField]="requestForm.email"
+        [class.is-invalid]="invalid(requestForm.email)"
+        [attr.aria-invalid]="invalid(requestForm.email)"
+      />
+      <div id="new-email-error" class="invalid-feedback">
+        @if (invalid(requestForm.email)) {
+          {{ requestForm.email().errors()[0].message }}
+        }
+      </div>
+    </div>
+    <div class="mb-4">
+      <label class="form-label" for="email-password">Password</label>
+      <input
+        id="email-password"
+        type="password"
+        class="form-control"
+        autocomplete="current-password"
+        aria-describedby="email-password-error"
+        [formField]="requestForm.password"
+        [class.is-invalid]="invalid(requestForm.password)"
+        [attr.aria-invalid]="invalid(requestForm.password)"
+      />
+      <div id="email-password-error" class="invalid-feedback">
+        @if (invalid(requestForm.password)) {
+          {{ requestForm.password().errors()[0].message }}
+        }
+      </div>
+    </div>
+    <button
+      id="send-code"
+      class="btn btn-silver"
+      type="submit"
+      [disabled]="requestForm().submitting()"
+    >
+      {{ requestForm().submitting() ? 'Sending…' : 'Send a code' }}
+    </button>
+    <p class="form-text mb-0 mt-2">Knight emails a code to the new address, to check it's yours.</p>
+  </form>
+}

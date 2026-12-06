@@ -100,6 +100,37 @@ describe('Auth', () => {
     expect(auth.user()?.username).toBe('aoife');
   });
 
+  it('should keep the new tokens after a password change', () => {
+    logIn();
+    const done = vi.fn();
+    auth.changePassword('a-long-enough-password', 'another-long-password').subscribe(done);
+
+    const change = http.expectOne('/api/v1/auth/me/password');
+    expect(change.request.method).toBe('PUT');
+    expect(change.request.body.get('current_password')).toBe('a-long-enough-password');
+    expect(change.request.body.get('new_password')).toBe('another-long-password');
+    change.flush({ token: 'new-access', refresh_token: 'new-refresh', message: 'changed' });
+
+    expect(done).toHaveBeenCalledOnce();
+    expect(auth.token()).toBe('new-access');
+    expect(sessionStorage.getItem('knight.refresh_token')).toBe('new-refresh');
+    expect(auth.user()?.username).toBe('aoife');
+  });
+
+  it('should keep the old tokens when a password change fails', () => {
+    logIn();
+    auth.changePassword('wrong-password-here', 'another-long-password').subscribe({
+      error: () => undefined,
+    });
+
+    http
+      .expectOne('/api/v1/auth/me/password')
+      .flush({ error: 'your current password is wrong' }, { status: 403, statusText: 'Forbidden' });
+
+    expect(auth.token()).toBe('access');
+    expect(sessionStorage.getItem('knight.refresh_token')).toBe('refresh');
+  });
+
   it('should share one refresh between callers', () => {
     sessionStorage.setItem('knight.refresh_token', 'old-refresh');
     const tokens: string[] = [];

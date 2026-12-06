@@ -227,3 +227,10 @@ h3,
 .note-text {
   white-space: pre-line;
 }
+
+/* a short box for a 6 digit code */
+.code-input {
+  max-width: 10rem;
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: 0.2em;
+}
