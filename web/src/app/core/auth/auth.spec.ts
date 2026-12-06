@@ -52,6 +52,20 @@ describe('Auth', () => {
     expect(sessionStorage.getItem('knight.refresh_token')).toBeNull();
   });
 
+  it('should forget everything on logout even when the API fails', () => {
+    logIn();
+    auth.logout();
+    http
+      .expectOne('/api/v1/auth/logout')
+      .flush(
+        { error: 'the database is not available, try again later' },
+        { status: 503, statusText: 'Service Unavailable' },
+      );
+    expect(auth.token()).toBeNull();
+    expect(auth.user()).toBeNull();
+    expect(sessionStorage.getItem('knight.refresh_token')).toBeNull();
+  });
+
   it('should restore the session from the saved refresh token', () => {
     sessionStorage.setItem('knight.refresh_token', 'old-refresh');
     auth.restore().subscribe();
@@ -70,6 +84,13 @@ describe('Auth', () => {
     auth.restore().subscribe();
     http.expectNone('/api/v1/auth/refresh');
     expect(auth.user()).toBeNull();
+  });
+
+  it('should refuse to refresh without asking the API when no session is saved', () => {
+    const error = vi.fn();
+    auth.refresh().subscribe({ error });
+    http.expectNone('/api/v1/auth/refresh');
+    expect(error).toHaveBeenCalledTimes(1);
   });
 
   it('should forget a refresh token the API rejects', () => {

@@ -1,7 +1,7 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { throwError } from 'rxjs';
+import { provideRouter, Router } from '@angular/router';
+import { of, throwError } from 'rxjs';
 import { Auth } from '../../../core/auth/auth';
 import { Login } from './login';
 
@@ -11,6 +11,7 @@ describe('Login', () => {
   const auth = { login: vi.fn() };
 
   beforeEach(async () => {
+    auth.login.mockReset();
     await TestBed.configureTestingModule({
       imports: [Login],
       providers: [provideRouter([]), { provide: Auth, useValue: auth }],
@@ -30,6 +31,33 @@ describe('Login', () => {
     page.querySelector('form')!.dispatchEvent(new Event('submit'));
     await fixture.whenStable();
   }
+
+  it('should ask for both boxes instead of sending an empty form', async () => {
+    page.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+
+    expect(auth.login).not.toHaveBeenCalled();
+    expect(page.querySelectorAll('.is-invalid')).toHaveLength(2);
+  });
+
+  it('should go back to the page that asked for a login', async () => {
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/?returnUrl=%2Fmy%2Fsoftware');
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    auth.login.mockReturnValue(of({}));
+    await logIn('aoife', 'a-long-enough-password');
+
+    expect(auth.login).toHaveBeenCalledWith('aoife', 'a-long-enough-password');
+    expect(navigate).toHaveBeenCalledWith('/my/software');
+  });
+
+  it('should go to the home page when no page asked for the login', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    auth.login.mockReturnValue(of({}));
+    await logIn('aoife', 'a-long-enough-password');
+
+    expect(navigate).toHaveBeenCalledWith('/');
+  });
 
   it('should offer a way in for a forgotten password', () => {
     const link = page.querySelector('a[href="/forgot-password"]');
