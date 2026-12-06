@@ -6,7 +6,7 @@
 
 <p class="text-body-secondary" role="status">
   @if (alerts.status() === 'loading') {
-    Loading…
+    <app-loader />
   } @else {
     {{ message() }}
   }

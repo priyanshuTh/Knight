@@ -65,9 +65,11 @@ describe('AccountPage', () => {
     // whenStable would wait for the reply, so render the loading page now
     fixture.detectChanges();
     expect(page.querySelector('[role="status"]')?.textContent).toContain('Loading…');
+    expect(page.querySelector('[role="status"] app-loader img')).not.toBeNull();
 
     await load(aoife);
     expect(page.querySelector('[role="status"]')?.textContent).not.toContain('Loading…');
+    expect(page.querySelector('[role="status"] app-loader')).toBeNull();
   });
 
   it('should show the account details', async () => {

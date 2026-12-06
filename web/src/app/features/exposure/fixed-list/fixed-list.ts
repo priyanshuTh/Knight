@@ -4,12 +4,13 @@ import { afterNextRender, Component, computed, inject, Injector, signal } from '
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formError } from '../../../core/errors/error-interceptor';
+import { Loader } from '../../../shared/loader/loader';
 import { Fix } from '../../../shared/models/exposure';
 
 const API = '/api/v1';
 
 @Component({
-  imports: [RouterLink],
+  imports: [Loader, RouterLink],
   selector: 'app-fixed-list',
   templateUrl: './fixed-list.html',
 })

@@ -14,6 +14,7 @@ import { form, FormField, FormRoot } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formError } from '../../../core/errors/error-interceptor';
+import { Loader } from '../../../shared/loader/loader';
 import { ExposureRow, VersionStatus } from '../../../shared/models/exposure';
 import { Page } from '../../../shared/models/page';
 import { Severity, SEVERITY_WORDS, severityOf } from '../../../shared/models/vulnerability';
@@ -62,7 +63,7 @@ const VERSION_WORDS: Record<VersionStatus, string> = {
 };
 
 @Component({
-  imports: [DecimalPipe, FormField, FormRoot, PercentPipe, RouterLink],
+  imports: [DecimalPipe, FormField, FormRoot, Loader, PercentPipe, RouterLink],
   selector: 'app-exposure-report',
   templateUrl: './exposure-report.html',
 })

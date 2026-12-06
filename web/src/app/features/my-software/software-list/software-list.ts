@@ -12,6 +12,7 @@ import {
 } from '@angular/forms/signals';
 import { firstValueFrom } from 'rxjs';
 import { formError } from '../../../core/errors/error-interceptor';
+import { Loader } from '../../../shared/loader/loader';
 import { Asset, IMPORTANCE_WORDS } from '../../../shared/models/asset';
 import { CpeName } from '../../../shared/models/cpe-name';
 import { Page } from '../../../shared/models/page';
@@ -58,7 +59,7 @@ function matches(count: number): string {
 }
 
 @Component({
-  imports: [FormField, FormRoot],
+  imports: [FormField, FormRoot, Loader],
   selector: 'app-software-list',
   templateUrl: './software-list.html',
 })

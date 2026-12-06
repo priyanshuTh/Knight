@@ -4,7 +4,7 @@
 
 <p class="text-body-secondary" role="status">
   @if (users.status() === 'loading') {
-    Loading…
+    <app-loader />
   } @else if (data) {
     {{ data.total | number }} {{ data.total === 1 ? 'user' : 'users' }}
   }

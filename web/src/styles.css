@@ -251,3 +251,14 @@ h3,
   font-family: 'JetBrains Mono', monospace;
   letter-spacing: 0.2em;
 }
+
+.loader {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* screen blending turns the GIF's black square into the page behind it */
+.loader img {
+  mix-blend-mode: screen;
+}
