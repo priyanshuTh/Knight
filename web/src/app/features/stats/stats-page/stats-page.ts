@@ -8,6 +8,7 @@ import {
   SEVERITY_COLOURS,
   SeverityCount,
   VendorCount,
+  YearCount,
 } from '../../../shared/models/stats';
 
 const API = '/api/v1';
@@ -37,14 +38,23 @@ export class StatsPage {
   });
   protected colours = SEVERITY_COLOURS;
   protected listed = LISTED;
+  protected timeline = httpResource<YearCount[]>(() => `${API}/stats/timeline`);
 
   protected loading = computed(
-    () => this.vendors.isLoading() || this.cwes.isLoading() || this.severity.isLoading(),
+    () =>
+      this.vendors.isLoading() ||
+      this.cwes.isLoading() ||
+      this.severity.isLoading() ||
+      this.timeline.isLoading(),
   );
 
   // the longest bar fills the row, the rest are a share of it
   protected longest(rows: { count: number }[]): number {
     return Math.max(...rows.map((row) => row.count));
+  }
+
+  protected mostAdded(rows: YearCount[]): number {
+    return Math.max(...rows.map((row) => row.added));
   }
 
   protected width(count: number, longest: number): string {

@@ -24,6 +24,11 @@ describe('StatsPage', () => {
       { severity: 'critical', count: 623 },
       { severity: 'no score', count: 5 },
     ],
+    timeline: [
+      { year: 2021, added: 311, ransomware: 84 },
+      { year: 2022, added: 555, ransomware: 132 },
+      { year: 2023, added: 187, ransomware: 0 },
+    ],
   };
 
   beforeEach(async () => {
@@ -90,6 +95,7 @@ describe('StatsPage', () => {
     vendors.flush([]);
     cwes.flush([]);
     http.expectOne('/api/v1/stats/severity').flush([]);
+    http.expectOne('/api/v1/stats/timeline').flush([]);
     await fixture.whenStable();
   });
 
@@ -155,6 +161,33 @@ describe('StatsPage', () => {
     ]);
   });
 
+  it('should list each year with its entries and those used in ransomware', async () => {
+    const page = await show();
+
+    const cells = [...page.querySelectorAll('[aria-labelledby="timeline-heading"] tbody tr')].map(
+      (row) => [...row.children].map((cell) => cell.textContent!.trim()),
+    );
+    expect(cells).toEqual([
+      ['2021', '311', '84'],
+      ['2022', '555', '132'],
+      ['2023', '187', '0'],
+    ]);
+  });
+
+  it("should draw each year's bar with its ransomware part", async () => {
+    const page = await show();
+
+    const bars = page.querySelectorAll('[aria-labelledby="timeline-heading"] svg');
+    const parts = (bar: Element, part: string) =>
+      bar.querySelector(`.${part}`)?.getAttribute('width');
+    expect(parts(bars[0], 'bar-other')).toBe(`${(311 / 555) * 100}%`);
+    expect(parts(bars[0], 'bar-ransomware')).toBe(`${(84 / 555) * 100}%`);
+    expect(bars[0].querySelector('.bar-gap')?.getAttribute('x')).toBe(`${(84 / 555) * 100}%`);
+    expect(parts(bars[1], 'bar-other')).toBe('100%');
+    // no ransomware, so no cyan part and no gap
+    expect(bars[2].querySelectorAll('rect')).toHaveLength(1);
+  });
+
   it('should show thousands with a separator', async () => {
     const page = await show({ vendors: [{ vendor: 'Microsoft', count: 1234 }] });
 
@@ -162,10 +195,13 @@ describe('StatsPage', () => {
   });
 
   it('should say so when the catalogue is empty', async () => {
-    const page = await show({ vendors: [], cwes: [], severity: [] });
+    const page = await show({ vendors: [], cwes: [], severity: [], timeline: [] });
 
     expect(rows(page, 'vendors-heading')).toEqual(['No entries yet.']);
     expect(rows(page, 'cwes-heading')).toEqual(['No entries yet.']);
     expect(rows(page, 'severity-heading')).toEqual(['No entries yet.']);
+    expect(page.querySelector('[aria-labelledby="timeline-heading"] tbody')?.textContent).toContain(
+      'No entries yet.',
+    );
   });
 });

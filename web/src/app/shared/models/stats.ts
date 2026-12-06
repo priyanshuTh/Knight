@@ -9,6 +9,12 @@ export interface CweCount {
   count: number;
 }
 
+export interface YearCount {
+  year: number;
+  added: number;
+  ransomware: number;
+}
+
 export interface SeverityCount {
   severity: string;
   count: number;

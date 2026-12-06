@@ -165,6 +165,38 @@ h3,
   font-family: 'JetBrains Mono', monospace;
 }
 
+/* the timeline: the cyan part of a year's bar was used in ransomware */
+.stats-table {
+  --bs-table-bg: transparent;
+}
+
+/* a table squeezes a bar with no size of its own, so keep some length on phones */
+.stats-table .bar {
+  min-width: 4rem;
+}
+
+.bar .bar-other {
+  fill: var(--knight-steel);
+}
+
+.bar .bar-ransomware {
+  fill: var(--knight-cyan);
+}
+
+/* the panel colour, so the two parts of a bar stand apart */
+.bar .bar-gap {
+  fill: var(--knight-panel);
+}
+
+.chart-key {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 0.5rem;
+  border-radius: 2px;
+  background: var(--knight-cyan);
+}
+
 /* label and value pairs, one under the other on phones */
 .facts {
   display: grid;
