@@ -98,6 +98,17 @@ describe('routes', () => {
     expect(TestBed.inject(Title).getTitle()).toBe('My software · Knight');
   });
 
+  it('should open the password reset pages for a guest', async () => {
+    await harness.navigateByUrl('/forgot-password');
+    expect(TestBed.inject(Title).getTitle()).toBe('Forgot your password? · Knight');
+
+    await harness.navigateByUrl('/reset-password');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain(
+      'Choose a new password',
+    );
+    expect(TestBed.inject(Title).getTitle()).toBe('Choose a new password · Knight');
+  });
+
   it('should open Statistics for a guest', async () => {
     await harness.navigateByUrl('/stats');
 

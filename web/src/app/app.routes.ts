@@ -127,6 +127,18 @@ export const routes: Routes = [
         loadComponent: () => import('./features/auth/register/register').then((m) => m.Register),
         title: 'Create an account · Knight',
       },
+      {
+        path: 'forgot-password',
+        loadComponent: () =>
+          import('./features/auth/forgot-password/forgot-password').then((m) => m.ForgotPassword),
+        title: 'Forgot your password? · Knight',
+      },
+      {
+        path: 'reset-password',
+        loadComponent: () =>
+          import('./features/auth/reset-password/reset-password').then((m) => m.ResetPassword),
+        title: 'Choose a new password · Knight',
+      },
       { path: 'denied', component: AccessDenied, title: 'Access denied · Knight' },
       { path: '**', component: NotFound, title: 'Page not found · Knight' },
     ],

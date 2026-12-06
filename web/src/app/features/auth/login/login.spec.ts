@@ -31,6 +31,11 @@ describe('Login', () => {
     await fixture.whenStable();
   }
 
+  it('should offer a way in for a forgotten password', () => {
+    const link = page.querySelector('a[href="/forgot-password"]');
+    expect(link?.textContent).toBe('Forgot your password?');
+  });
+
   it('should show the API message when the password is wrong', async () => {
     auth.login.mockReturnValue(
       throwError(
