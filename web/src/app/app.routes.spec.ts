@@ -85,4 +85,11 @@ describe('routes', () => {
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('My software');
     expect(TestBed.inject(Title).getTitle()).toBe('My software · Knight');
   });
+
+  it('should open Statistics for a guest', async () => {
+    await harness.navigateByUrl('/stats');
+
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('Statistics');
+    expect(TestBed.inject(Title).getTitle()).toBe('Statistics · Knight');
+  });
 });

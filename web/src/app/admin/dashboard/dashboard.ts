@@ -2,25 +2,15 @@ import { DecimalPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Page } from '../../shared/models/page';
+import { byStrength, SEVERITY_COLOURS, SeverityCount } from '../../shared/models/stats';
 import { UserSummary } from '../../shared/models/user';
 
 const API = '/api/v1';
-
-// strongest first, the API sends the bands lowest first
-const SEVERITIES = ['critical', 'high', 'medium', 'low', 'none', 'no score'];
 
 interface Summary {
   total: number;
   ransomware: number;
 }
-
-interface SeverityCount {
-  severity: string;
-  count: number;
-}
-
-const byStrength = (a: SeverityCount, b: SeverityCount) =>
-  SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity);
 
 @Component({
   imports: [DecimalPipe],
@@ -35,14 +25,7 @@ export class Dashboard {
   // the biggest band gets a full-width bar
   protected most = computed(() => Math.max(1, ...this.severity().map((row) => row.count)));
 
-  protected colours: Record<string, string> = {
-    critical: '#ff6b6b',
-    high: '#f0a24a',
-    medium: '#c4c8cf',
-    low: '#7d838c',
-    none: '#4a4e56',
-    'no score': '#4a4e56',
-  };
+  protected colours = SEVERITY_COLOURS;
 
   constructor() {
     this.http.get<Summary>(`${API}/stats/summary`).subscribe((s) => this.summary.set(s));

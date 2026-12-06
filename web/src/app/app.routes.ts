@@ -75,6 +75,12 @@ export const routes: Routes = [
         title: (route) => `${route.paramMap.get('cveId')?.toUpperCase()} · Knight`,
       },
       {
+        path: 'stats',
+        loadComponent: () =>
+          import('./features/stats/stats-page/stats-page').then((m) => m.StatsPage),
+        title: 'Statistics · Knight',
+      },
+      {
         path: 'my/software',
         loadComponent: () =>
           import('./features/my-software/software-list/software-list').then((m) => m.SoftwareList),

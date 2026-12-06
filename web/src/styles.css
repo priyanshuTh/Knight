@@ -135,6 +135,68 @@ h3,
   font-family: 'JetBrains Mono', monospace;
 }
 
+/* bar charts on the statistics page: a name, a bar and its number on each row */
+.bar-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.bar-list li {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr) 3.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.25rem 0;
+}
+
+.bar {
+  display: block;
+  width: 100%;
+  height: 14px;
+}
+
+.bar rect {
+  fill: var(--knight-silver);
+}
+
+.bar-count {
+  text-align: right;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* the timeline: the cyan part of a year's bar was used in ransomware */
+.stats-table {
+  --bs-table-bg: transparent;
+}
+
+/* a table squeezes a bar with no size of its own, so keep some length on phones */
+.stats-table .bar {
+  min-width: 4rem;
+}
+
+.bar .bar-other {
+  fill: var(--knight-steel);
+}
+
+.bar .bar-ransomware {
+  fill: var(--knight-cyan);
+}
+
+/* the panel colour, so the two parts of a bar stand apart */
+.bar .bar-gap {
+  fill: var(--knight-panel);
+}
+
+.chart-key {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 0.5rem;
+  border-radius: 2px;
+  background: var(--knight-cyan);
+}
+
 /* label and value pairs, one under the other on phones */
 .facts {
   display: grid;

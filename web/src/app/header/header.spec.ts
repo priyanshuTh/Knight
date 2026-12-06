@@ -32,6 +32,7 @@ describe('Header', () => {
     await fixture.whenStable();
     expect(labels()).toContain('Log in');
     expect(labels()).toContain('Register');
+    expect(labels()).toContain('Statistics');
     expect(labels()).not.toContain('My software');
     expect(labels()).not.toContain('Am I affected?');
     expect(labels()).not.toContain('Admin');
