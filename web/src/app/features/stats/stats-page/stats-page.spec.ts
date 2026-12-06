@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { StatsPage } from './stats-page';
 
 describe('StatsPage', () => {
@@ -17,12 +18,18 @@ describe('StatsPage', () => {
       { cwe: 'CWE-20', count: 119 },
       { cwe: 'NVD-CWE-Other', count: 40 },
     ],
+    severity: [
+      { severity: 'low', count: 10 },
+      { severity: 'high', count: 926 },
+      { severity: 'critical', count: 623 },
+      { severity: 'no score', count: 5 },
+    ],
   };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [StatsPage],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     }).compileComponents();
 
     http = TestBed.inject(HttpTestingController);
@@ -82,6 +89,7 @@ describe('StatsPage', () => {
     expect(cwes.request.params.get('top')).toBe('10');
     vendors.flush([]);
     cwes.flush([]);
+    http.expectOne('/api/v1/stats/severity').flush([]);
     await fixture.whenStable();
   });
 
@@ -115,6 +123,38 @@ describe('StatsPage', () => {
     expect(links[0].href).toBe('https://cwe.mitre.org/data/definitions/20.html');
   });
 
+  it('should draw the severities strongest first, in their colours', async () => {
+    const page = await show();
+
+    expect(rows(page, 'severity-heading')).toEqual([
+      'critical, 623 entries',
+      'high, 926 entries',
+      'low, 10 entries',
+      'no score, 5 entries',
+    ]);
+    expect(widths(page, 'severity-heading')).toEqual([
+      `${(623 / 926) * 100}%`,
+      '100%',
+      `${(10 / 926) * 100}%`,
+      `${(5 / 926) * 100}%`,
+    ]);
+    const bars = page.querySelectorAll<SVGRectElement>('[aria-labelledby="severity-heading"] rect');
+    expect(bars[0].style.fill).toBe('rgb(255, 107, 107)');
+  });
+
+  it('should link each band the list can filter by', async () => {
+    const page = await show();
+
+    const links = page.querySelectorAll<HTMLAnchorElement>(
+      '[aria-labelledby="severity-heading"] a',
+    );
+    expect([...links].map((link) => link.getAttribute('href'))).toEqual([
+      '/vulnerabilities?severity=critical',
+      '/vulnerabilities?severity=high',
+      '/vulnerabilities?severity=low',
+    ]);
+  });
+
   it('should show thousands with a separator', async () => {
     const page = await show({ vendors: [{ vendor: 'Microsoft', count: 1234 }] });
 
@@ -122,9 +162,10 @@ describe('StatsPage', () => {
   });
 
   it('should say so when the catalogue is empty', async () => {
-    const page = await show({ vendors: [], cwes: [] });
+    const page = await show({ vendors: [], cwes: [], severity: [] });
 
     expect(rows(page, 'vendors-heading')).toEqual(['No entries yet.']);
     expect(rows(page, 'cwes-heading')).toEqual(['No entries yet.']);
+    expect(rows(page, 'severity-heading')).toEqual(['No entries yet.']);
   });
 });

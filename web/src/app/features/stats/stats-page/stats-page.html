@@ -70,4 +70,48 @@
       }
     </div>
   </section>
+
+  <section class="col-lg-6" aria-labelledby="severity-heading">
+    <div class="knight-panel p-4 h-100">
+      <h2 id="severity-heading" class="h4 mb-3">Entries by severity</h2>
+      @if (severity.hasValue()) {
+        @let rows = severity.value();
+        @let most = longest(rows);
+        <ol class="bar-list">
+          @for (row of rows; track row.severity) {
+            <li>
+              @if (listed.includes(row.severity)) {
+                <a
+                  class="text-capitalize"
+                  routerLink="/vulnerabilities"
+                  [queryParams]="{ severity: row.severity }"
+                  >{{ row.severity }}</a
+                >
+              } @else {
+                <span class="text-capitalize">{{ row.severity }}</span>
+              }
+              <svg class="bar" aria-hidden="true">
+                <rect
+                  [attr.width]="width(row.count, most)"
+                  height="100%"
+                  rx="3"
+                  [style.fill]="colours[row.severity]"
+                />
+              </svg>
+              <!-- the hidden words keep the name and number apart for screen readers -->
+              <span class="bar-count">
+                <span class="visually-hidden">, </span>{{ row.count | number }}
+                <span class="visually-hidden">entries</span>
+              </span>
+            </li>
+          } @empty {
+            <li>No entries yet.</li>
+          }
+        </ol>
+        <p class="small text-body-secondary mt-3 mb-0">
+          From each entry's CVSS base score. A band's name opens the list of its entries.
+        </p>
+      }
+    </div>
+  </section>
 </div>

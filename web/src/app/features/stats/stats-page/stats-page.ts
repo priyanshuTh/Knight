@@ -1,13 +1,23 @@
 import { DecimalPipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { Component, computed } from '@angular/core';
-import { CweCount, VendorCount } from '../../../shared/models/stats';
+import { RouterLink } from '@angular/router';
+import {
+  byStrength,
+  CweCount,
+  SEVERITY_COLOURS,
+  SeverityCount,
+  VendorCount,
+} from '../../../shared/models/stats';
 
 const API = '/api/v1';
 const TOP = 10;
 
+// the bands the vulnerabilities list can filter by
+const LISTED = ['critical', 'high', 'medium', 'low'];
+
 @Component({
-  imports: [DecimalPipe],
+  imports: [DecimalPipe, RouterLink],
   selector: 'app-stats-page',
   templateUrl: './stats-page.html',
 })
@@ -22,7 +32,15 @@ export class StatsPage {
     params: { top: TOP },
   }));
 
-  protected loading = computed(() => this.vendors.isLoading() || this.cwes.isLoading());
+  protected severity = httpResource<SeverityCount[]>(() => `${API}/stats/severity`, {
+    parse: (rows) => (rows as SeverityCount[]).sort(byStrength),
+  });
+  protected colours = SEVERITY_COLOURS;
+  protected listed = LISTED;
+
+  protected loading = computed(
+    () => this.vendors.isLoading() || this.cwes.isLoading() || this.severity.isLoading(),
+  );
 
   // the longest bar fills the row, the rest are a share of it
   protected longest(rows: { count: number }[]): number {
