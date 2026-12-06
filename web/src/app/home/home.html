@@ -12,10 +12,25 @@
     </p>
   </div>
   <div class="col-lg-6">
-    <div class="knight-panel overflow-hidden">
-      <video class="hero-video" autoplay muted loop playsinline poster="media/knight-hero.jpg">
+    <div class="knight-panel overflow-hidden position-relative">
+      <!-- muted as a property: a muted attribute added by script doesn't mute -->
+      <video
+        #hero
+        class="hero-video"
+        aria-hidden="true"
+        loop
+        playsinline
+        preload="none"
+        poster="media/knight-hero.jpg"
+        [muted]="true"
+        (play)="playing.set(true)"
+        (pause)="playing.set(false)"
+      >
         <source src="media/knight-hero.mp4" type="video/mp4" />
       </video>
+      <button type="button" class="btn btn-sm hero-toggle" (click)="toggle()">
+        {{ playing() ? 'Pause video' : 'Play video' }}
+      </button>
     </div>
   </div>
 </section>
