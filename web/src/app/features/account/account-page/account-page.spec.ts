@@ -1,8 +1,10 @@
 import { HttpParams, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { UserRecord } from '../../../shared/models/user';
+import { EmailForm } from '../email-form/email-form';
 import { AccountPage } from './account-page';
 
 describe('AccountPage', () => {
@@ -74,6 +76,20 @@ describe('AccountPage', () => {
     const facts = [...page.querySelectorAll('dd')].map((dd) => dd.textContent!.trim());
     expect(facts).toEqual(['Aoife Murphy', 'aoife', 'aoife@example.com', '2026-08-26', 'Member']);
     expect(page.querySelector('app-password-form')).not.toBeNull();
+  });
+
+  it('should show the new email once it is changed', async () => {
+    await load(aoife);
+
+    const emailForm = fixture.debugElement.query(By.directive(EmailForm));
+    (emailForm.componentInstance as EmailForm).changed.emit('aoife@knight.test');
+    TestBed.tick();
+    http
+      .expectOne((req) => req.url === ME && req.method === 'GET')
+      .flush({ ...aoife, email: 'aoife@knight.test' });
+    await settle();
+
+    expect(page.querySelectorAll('dd')[2].textContent?.trim()).toBe('aoife@knight.test');
   });
 
   it('should show whether alert emails are on', async () => {

@@ -5,12 +5,13 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formError } from '../../../core/errors/error-interceptor';
 import { UserRecord } from '../../../shared/models/user';
+import { EmailForm } from '../email-form/email-form';
 import { PasswordForm } from '../password-form/password-form';
 
 const API = '/api/v1';
 
 @Component({
-  imports: [PasswordForm, RouterLink],
+  imports: [EmailForm, PasswordForm, RouterLink],
   selector: 'app-account-page',
   templateUrl: './account-page.html',
 })
