@@ -44,7 +44,13 @@
         <a class="nav-link" routerLink="/admin">Admin</a>
       }
       @if (auth.user(); as user) {
-        <span class="navbar-text">{{ user.username }}</span>
+        <a
+          class="nav-link"
+          routerLink="/account"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          >{{ user.username }}<span class="visually-hidden"> (your account)</span></a
+        >
         <button type="button" class="btn btn-outline-light btn-sm" (click)="logout()">
           Log out
         </button>

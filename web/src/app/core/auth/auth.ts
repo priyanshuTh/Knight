@@ -77,6 +77,17 @@ export class Auth {
       .pipe(switchMap(() => this.login(username, password)));
   }
 
+  // the API logs out every other session and sends a new pair for this one
+  changePassword(current: string, next: string): Observable<void> {
+    const body = new HttpParams({
+      fromObject: { current_password: current, new_password: next },
+    });
+    return this.http.put<Tokens>(`${API}/auth/me/password`, body).pipe(
+      tap((tokens) => this.keep(tokens)),
+      map(() => undefined),
+    );
+  }
+
   // shared, since a refresh token works once: a second call at the same time would fail
   refresh(): Observable<string> {
     const refreshToken = sessionStorage.getItem(REFRESH_KEY);

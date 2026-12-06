@@ -25,7 +25,7 @@
     <dt>Role</dt>
     <dd>{{ u.admin ? 'Admin' : 'Member' }}</dd>
     <dt>Alert emails</dt>
-    <dd>{{ u.email_alerts ? 'On' : 'Off' }}</dd>
+    <dd>{{ u.email_alerts === false ? 'Off' : 'On' }}</dd>
   </dl>
 
   <h2 class="fs-4">Software</h2>

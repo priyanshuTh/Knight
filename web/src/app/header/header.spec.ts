@@ -46,7 +46,7 @@ describe('Header', () => {
   it('should show the username and Log out to members', async () => {
     user.set({ username: 'aoife', name: 'Aoife', email: 'aoife@example.com', admin: false });
     await fixture.whenStable();
-    expect(page.textContent).toContain('aoife');
+    expect(page.querySelector('a[href="/account"]')?.textContent).toBe('aoife (your account)');
     expect(labels()).toContain('Log out');
     expect(labels()).toContain('My software');
     expect(labels()).toContain('Am I affected?');
