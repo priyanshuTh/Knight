@@ -1,0 +1,102 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { Home } from './home';
+
+describe('Home', () => {
+  let fixture: ComponentFixture<Home>;
+  let page: HTMLElement;
+
+  // jsdom can't play video, so stand in for it and fire the events a browser would
+  function fakeVideo() {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (
+      this: HTMLMediaElement,
+    ) {
+      this.dispatchEvent(new Event('play'));
+      return Promise.resolve();
+    });
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function (
+      this: HTMLMediaElement,
+    ) {
+      this.dispatchEvent(new Event('pause'));
+    });
+    return { play, pause };
+  }
+
+  async function open(lessMotion = false) {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      media: query,
+      matches: lessMotion && query === '(prefers-reduced-motion: reduce)',
+    }));
+    await TestBed.configureTestingModule({
+      imports: [Home],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    fixture = TestBed.createComponent(Home);
+    page = fixture.nativeElement;
+    await fixture.whenStable();
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/v1/stats/summary')
+      .flush({ total: 1767, ransomware: 300, average_cvss: 8.1 });
+    await fixture.whenStable();
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  const button = () => page.querySelector<HTMLButtonElement>('.hero-toggle')!;
+
+  it('should start the muted video when motion is fine', async () => {
+    const { play } = fakeVideo();
+    await open();
+
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(page.querySelector('video')!.muted).toBe(true);
+    expect(page.querySelector('video')!.getAttribute('aria-hidden')).toBe('true');
+    expect(button().textContent?.trim()).toBe('Pause video');
+  });
+
+  it('should leave the video still for people who ask for less motion', async () => {
+    const { play } = fakeVideo();
+    await open(true);
+
+    expect(play).not.toHaveBeenCalled();
+    expect(button().textContent?.trim()).toBe('Play video');
+  });
+
+  it('should pause and play again from the button', async () => {
+    const { play, pause } = fakeVideo();
+    await open();
+
+    button().click();
+    await fixture.whenStable();
+    expect(pause).toHaveBeenCalledTimes(1);
+    expect(button().textContent?.trim()).toBe('Play video');
+
+    button().click();
+    await fixture.whenStable();
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(button().textContent?.trim()).toBe('Pause video');
+  });
+
+  it('should keep offering play when the browser blocks it', async () => {
+    // a plain stub, not a spy: a spy handles the refusal itself and would hide a missing catch
+    const play = HTMLMediaElement.prototype.play;
+    let tries = 0;
+    HTMLMediaElement.prototype.play = () => {
+      tries++;
+      return Promise.reject(new DOMException('blocked', 'NotAllowedError'));
+    };
+    try {
+      await open();
+    } finally {
+      HTMLMediaElement.prototype.play = play;
+    }
+
+    expect(tries).toBe(1);
+    expect(button().textContent?.trim()).toBe('Play video');
+  });
+});

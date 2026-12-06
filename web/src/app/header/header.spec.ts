@@ -32,6 +32,14 @@ describe('Header', () => {
     page = fixture.nativeElement;
   });
 
+  it('should show the crest beside the name, as a decoration', async () => {
+    await fixture.whenStable();
+    const brand = page.querySelector('.navbar-brand')!;
+    expect(brand.textContent?.trim()).toBe('KNIGHT');
+    expect(brand.querySelector('img')?.getAttribute('src')).toBe('media/knight-crest.png');
+    expect(brand.querySelector('img')?.getAttribute('alt')).toBe('');
+  });
+
   it('should offer Log in and Register to guests', async () => {
     await fixture.whenStable();
     expect(labels()).toContain('Log in');

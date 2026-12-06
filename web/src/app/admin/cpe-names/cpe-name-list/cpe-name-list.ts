@@ -22,6 +22,7 @@ import {
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formError } from '../../../core/errors/error-interceptor';
+import { Loader } from '../../../shared/loader/loader';
 import { CpeName } from '../../../shared/models/cpe-name';
 import { Page } from '../../../shared/models/page';
 
@@ -36,7 +37,7 @@ interface NewLink {
 const BLANK: NewLink = { cpe: '', vendor: '', product: '' };
 
 @Component({
-  imports: [DecimalPipe, FormField, FormRoot],
+  imports: [DecimalPipe, FormField, FormRoot, Loader],
   selector: 'app-cpe-name-list',
   templateUrl: './cpe-name-list.html',
 })

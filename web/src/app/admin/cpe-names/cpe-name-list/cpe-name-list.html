@@ -29,7 +29,7 @@
 
 <p class="text-body-secondary" role="status">
   @if (links.status() === 'loading') {
-    Loading…
+    <app-loader />
   } @else if (data) {
     {{ data.total | number }} {{ data.total === 1 ? 'CPE name' : 'CPE names' }}
     @if (search()) {

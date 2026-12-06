@@ -44,6 +44,7 @@ describe('Dashboard', () => {
     const page = fixture.nativeElement as HTMLElement;
     expect(tile(page, 'Vulnerabilities')).toBe('1,767');
     expect(tile(page, 'Users')).toBe('1,042');
+    expect(page.querySelector('.admin-banner')?.getAttribute('alt')).toBe('');
     const labels = Array.from(page.querySelectorAll('.severity-label'), (el) =>
       el.textContent?.trim(),
     );
