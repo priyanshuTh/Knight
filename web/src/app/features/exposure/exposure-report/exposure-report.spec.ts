@@ -302,7 +302,11 @@ describe('ExposureReport', () => {
   it('should show why the API would not mark it as fixed', async () => {
     const page = await show(reply([log4shell]));
 
-    press('Mark as fixed');
+    const button = page.querySelector<HTMLButtonElement>('tbody button')!;
+    button.focus();
+    button.click();
+    // a browser takes focus off a button once it's disabled
+    button.blur();
     const message = 'CVE-2021-44228 does not affect any of your software';
     http
       .expectOne('/api/v1/users/me/fixed/CVE-2021-44228')
@@ -310,6 +314,7 @@ describe('ExposureReport', () => {
     await harness.fixture.whenStable();
 
     expect(page.querySelector('[role="alert"]')?.textContent).toContain(message);
-    expect(page.querySelector<HTMLButtonElement>('tbody button')!.disabled).toBe(false);
+    expect(button.disabled).toBe(false);
+    expect(document.activeElement).toBe(button);
   });
 });

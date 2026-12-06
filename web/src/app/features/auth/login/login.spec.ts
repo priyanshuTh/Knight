@@ -29,6 +29,8 @@ describe('Login', () => {
     input('password').value = password;
     input('password').dispatchEvent(new Event('input'));
     page.querySelector('form')!.dispatchEvent(new Event('submit'));
+    // a browser takes focus off a button once it's disabled
+    page.querySelector('button')!.blur();
     await fixture.whenStable();
   }
 
@@ -65,6 +67,7 @@ describe('Login', () => {
   });
 
   it('should show the API message when the password is wrong', async () => {
+    page.querySelector('button')!.focus();
     auth.login.mockReturnValue(
       throwError(
         () =>
@@ -77,6 +80,7 @@ describe('Login', () => {
       'wrong username or password',
     );
     expect(page.querySelector('button')?.disabled).toBe(false);
+    expect(document.activeElement).toBe(page.querySelector('button'));
   });
 
   it('should keep the button disabled while locked out', async () => {

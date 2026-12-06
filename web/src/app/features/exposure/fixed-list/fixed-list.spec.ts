@@ -87,7 +87,11 @@ describe('FixedList', () => {
   it('should show why the API would not unmark it', async () => {
     const page = await load([log4shell]);
 
-    press(page, 'Unmark');
+    const button = page.querySelector<HTMLButtonElement>('tbody button')!;
+    button.focus();
+    button.click();
+    // a browser takes focus off a button once it's disabled
+    button.blur();
     const message = 'CVE-2021-44228 is not on your fixed list';
     http
       .expectOne('/api/v1/users/me/fixed/CVE-2021-44228')
@@ -95,6 +99,7 @@ describe('FixedList', () => {
     await fixture.whenStable();
 
     expect(page.querySelector('[role="alert"]')?.textContent).toContain(message);
-    expect(page.querySelector<HTMLButtonElement>('tbody button')!.disabled).toBe(false);
+    expect(button.disabled).toBe(false);
+    expect(document.activeElement).toBe(button);
   });
 });

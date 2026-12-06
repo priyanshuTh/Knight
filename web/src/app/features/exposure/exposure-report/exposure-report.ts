@@ -14,6 +14,7 @@ import { form, FormField, FormRoot } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formError } from '../../../core/errors/error-interceptor';
+import { rememberFocus } from '../../../core/focus/remember-focus';
 import { Loader } from '../../../shared/loader/loader';
 import { ExposureRow, VersionStatus } from '../../../shared/models/exposure';
 import { Page } from '../../../shared/models/page';
@@ -129,6 +130,7 @@ export class ExposureReport {
 
   // the API keeps fixed per CVE, so this changes every row with that CVE
   protected async setFixed(row: ExposureRow, fixed: boolean): Promise<void> {
+    const giveFocusBack = rememberFocus(this.injector);
     this.changing.set(row.cve_id);
     this.changeProblem.set('');
     this.message.set('');
@@ -137,6 +139,7 @@ export class ExposureReport {
       await firstValueFrom(fixed ? this.http.put(url, null) : this.http.delete(url));
     } catch (err) {
       this.changeProblem.set(formError(err as HttpErrorResponse));
+      giveFocusBack();
       return;
     } finally {
       this.changing.set(null);
