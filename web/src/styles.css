@@ -116,6 +116,24 @@ h3,
   --bs-btn-active-border-color: #fff;
 }
 
+/* on phones the banner keeps some height and loses its sides instead */
+.admin-banner {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 6rem;
+  object-fit: cover;
+  border: 1px solid var(--knight-steel);
+  border-radius: 6px;
+}
+
+.error-picture {
+  width: 100%;
+  max-width: 28rem;
+  height: auto;
+  border-radius: 6px;
+}
+
 /* admin sidebar: a top bar on phones, a 240px column from md up */
 .admin-sidebar {
   background: var(--knight-panel);

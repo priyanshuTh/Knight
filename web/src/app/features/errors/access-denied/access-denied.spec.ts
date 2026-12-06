@@ -20,4 +20,10 @@ describe('AccessDenied', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('should show the guarded gate as a decoration', () => {
+    const img = (fixture.nativeElement as HTMLElement).querySelector('img');
+    expect(img?.getAttribute('src')).toBe('media/access-denied.jpg');
+    expect(img?.getAttribute('alt')).toBe('');
+  });
 });
