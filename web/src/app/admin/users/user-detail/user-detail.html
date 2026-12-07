@@ -2,7 +2,7 @@
 
 @let u = user.hasValue() ? user.value() : undefined;
 
-<h1 class="mb-3">{{ u?.username ?? 'User' }}</h1>
+<h1 class="mb-3 text-break">{{ u?.username ?? 'User' }}</h1>
 
 <p class="text-body-secondary" role="status">
   @if (user.isLoading()) {

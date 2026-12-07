@@ -91,6 +91,12 @@ h3,
   white-space: nowrap;
 }
 
+/* visually hidden text is absolutely positioned, so without this it escapes
+   the scrolling box and widens the whole page on a phone */
+.table-responsive {
+  position: relative;
+}
+
 .hero-video {
   display: block;
   width: 100%;
@@ -207,7 +213,7 @@ h3,
 
 /* a table squeezes a bar with no size of its own, so keep some length on phones */
 .stats-table .bar {
-  min-width: 4rem;
+  min-width: 3rem;
 }
 
 .bar .bar-other {

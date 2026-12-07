@@ -121,58 +121,60 @@
       @if (timeline.hasValue()) {
         @let rows = timeline.value();
         @let most = mostAdded(rows);
-        <table class="table stats-table align-middle mb-0">
-          <thead>
-            <tr>
-              <th scope="col">Year</th>
-              <!-- the bars take the spare width -->
-              <th scope="col" class="w-100">Entries added</th>
-              <th scope="col" class="text-end text-nowrap">
-                <span class="chart-key"></span>Ransomware
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (row of rows; track row.year) {
+        <div class="table-responsive">
+          <table class="table table-sm stats-table align-middle mb-0">
+            <thead>
               <tr>
-                <th scope="row">{{ row.year }}</th>
-                <td>
-                  <div class="d-flex align-items-center gap-3">
-                    <!-- the whole bar is the year's entries, the cyan part those used in ransomware -->
-                    <svg class="bar" aria-hidden="true">
-                      <rect
-                        class="bar-other"
-                        [attr.width]="width(row.added, most)"
-                        height="100%"
-                        rx="3"
-                      />
-                      @if (row.ransomware) {
+                <th scope="col">Year</th>
+                <!-- the bars take the spare width -->
+                <th scope="col" class="w-100">Entries added</th>
+                <th scope="col" class="text-end text-nowrap">
+                  <span class="chart-key"></span>Ransomware
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of rows; track row.year) {
+                <tr>
+                  <th scope="row">{{ row.year }}</th>
+                  <td>
+                    <div class="d-flex align-items-center gap-3">
+                      <!-- the whole bar is the year's entries, the cyan part those used in ransomware -->
+                      <svg class="bar" aria-hidden="true">
                         <rect
-                          class="bar-ransomware"
-                          [attr.width]="width(row.ransomware, most)"
+                          class="bar-other"
+                          [attr.width]="width(row.added, most)"
                           height="100%"
                           rx="3"
                         />
-                        <rect
-                          class="bar-gap"
-                          [attr.x]="width(row.ransomware, most)"
-                          width="2"
-                          height="100%"
-                        />
-                      }
-                    </svg>
-                    <span class="bar-count">{{ row.added | number }}</span>
-                  </div>
-                </td>
-                <td class="bar-count">{{ row.ransomware | number }}</td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="3">No entries yet.</td>
-              </tr>
-            }
-          </tbody>
-        </table>
+                        @if (row.ransomware) {
+                          <rect
+                            class="bar-ransomware"
+                            [attr.width]="width(row.ransomware, most)"
+                            height="100%"
+                            rx="3"
+                          />
+                          <rect
+                            class="bar-gap"
+                            [attr.x]="width(row.ransomware, most)"
+                            width="2"
+                            height="100%"
+                          />
+                        }
+                      </svg>
+                      <span class="bar-count">{{ row.added | number }}</span>
+                    </div>
+                  </td>
+                  <td class="bar-count">{{ row.ransomware | number }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="3">No entries yet.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
         <p class="small text-body-secondary mt-3 mb-0">
           Ransomware counts the entries known to be used in ransomware campaigns. CISA began the
           catalogue in November 2021, and the current year counts the entries added so far.
