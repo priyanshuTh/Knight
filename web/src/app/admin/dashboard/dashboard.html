@@ -1,8 +1,15 @@
 <img class="admin-banner mb-4" src="media/admin-banner.jpg" alt="" width="1920" height="400" />
-<h1 class="mb-4">Dashboard</h1>
+<h1 class="mb-3">Dashboard</h1>
+
+<p class="text-body-secondary" role="status">
+  @if (loading()) {
+    <app-loader />
+  }
+</p>
 
 <div class="row g-3 mb-4">
-  @if (summary(); as s) {
+  @if (summary.hasValue()) {
+    @let s = summary.value();
     <div class="col-sm-6 col-xl-4">
       <div class="knight-panel p-3">
         <p class="small text-body-secondary mb-1">Vulnerabilities</p>
@@ -16,11 +23,11 @@
       </div>
     </div>
   }
-  @if (users() !== null) {
+  @if (users.hasValue()) {
     <div class="col-sm-6 col-xl-4">
       <div class="knight-panel p-3">
         <p class="small text-body-secondary mb-1">Users</p>
-        <p class="knight-title fs-2 mb-0">{{ users() | number }}</p>
+        <p class="knight-title fs-2 mb-0">{{ users.value().total | number }}</p>
       </div>
     </div>
   }
@@ -28,17 +35,21 @@
 
 <section class="knight-panel p-4">
   <h2 class="fs-4 mb-3">Severity of the catalogue</h2>
-  @for (row of severity(); track row.severity) {
-    <div class="d-flex align-items-center gap-3 mb-2">
-      <span class="severity-label text-capitalize">{{ row.severity }}</span>
-      <div class="progress flex-grow-1" aria-hidden="true">
-        <div
-          class="progress-bar"
-          [style.width.%]="(row.count / most()) * 100"
-          [style.background-color]="colours[row.severity]"
-        ></div>
+  @if (severity.hasValue()) {
+    @for (row of severity.value(); track row.severity) {
+      <div class="d-flex align-items-center gap-3 mb-2">
+        <span class="severity-label text-capitalize">{{ row.severity }}</span>
+        <div class="progress flex-grow-1" aria-hidden="true">
+          <div
+            class="progress-bar"
+            [style.width.%]="(row.count / most()) * 100"
+            [style.background-color]="colours[row.severity]"
+          ></div>
+        </div>
+        <span class="severity-count">{{ row.count | number }}</span>
       </div>
-      <span class="severity-count">{{ row.count | number }}</span>
-    </div>
+    } @empty {
+      <p class="mb-0">No entries yet.</p>
+    }
   }
 </section>
