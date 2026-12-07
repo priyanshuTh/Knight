@@ -12,9 +12,11 @@
   --bs-border-color: var(--knight-steel);
   --bs-secondary-color: #9aa0a9;
   --bs-body-font-family: 'Inter', system-ui, sans-serif;
-  /* bootstrap wants r, g, b here */
+  /* links read the r, g, b pair; nav links and pills read the plain colours */
   --bs-link-color-rgb: 217, 220, 226;
   --bs-link-hover-color-rgb: 255, 255, 255;
+  --bs-link-color: #d9dce2;
+  --bs-link-hover-color: #fff;
 }
 
 /* faint grid background */
