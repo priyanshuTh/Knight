@@ -24,7 +24,7 @@ describe('Home', () => {
     return { play, pause };
   }
 
-  async function open(lessMotion = false) {
+  async function open(lessMotion = false, apiDown = false) {
     vi.stubGlobal('matchMedia', (query: string) => ({
       media: query,
       matches: lessMotion && query === '(prefers-reduced-motion: reduce)',
@@ -35,12 +35,14 @@ describe('Home', () => {
     }).compileComponents();
     fixture = TestBed.createComponent(Home);
     page = fixture.nativeElement;
-    await fixture.whenStable();
-    TestBed.inject(HttpTestingController)
-      .expectOne('/api/v1/stats/summary')
-      .flush({ total: 1767, ransomware: 300, average_cvss: 8.1 });
+    TestBed.tick();
+    const summary = TestBed.inject(HttpTestingController).expectOne('/api/v1/stats/summary');
+    if (apiDown) summary.flush({ error: 'down' }, { status: 503, statusText: 'Unavailable' });
+    else summary.flush({ total: 1767, ransomware: 300, average_cvss: null });
     await fixture.whenStable();
   }
+
+  const numbers = () => Array.from(page.querySelectorAll('.knight-title'), (p) => p.textContent);
 
   afterEach(() => {
     vi.restoreAllMocks();
@@ -80,6 +82,20 @@ describe('Home', () => {
     await fixture.whenStable();
     expect(play).toHaveBeenCalledTimes(2);
     expect(button().textContent?.trim()).toBe('Pause video');
+  });
+
+  it('should show what the catalogue holds', async () => {
+    fakeVideo();
+    await open();
+
+    expect(numbers()).toEqual(['1767', '300', 'n/a']);
+  });
+
+  it('should leave the numbers out when the API fails', async () => {
+    fakeVideo();
+    await open(false, true);
+
+    expect(numbers()).toEqual([]);
   });
 
   it('should keep offering play when the browser blocks it', async () => {

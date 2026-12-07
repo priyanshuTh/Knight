@@ -1,59 +1,60 @@
-# Web
+# Knight web
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
+The Angular website for the Knight API. Anyone can browse the catalogue of known exploited
+vulnerabilities and its statistics. Members keep a list of the software they run, see which
+vulnerabilities affect it, mark them as fixed, write notes and read their alerts. Admins manage
+users, vulnerabilities and CISA's CPE names.
 
-## Development server
+## Run it
 
-To start a local development server, run:
+It needs Node 26, and the API running on port 5001 (see the README one folder up).
 
-```bash
-ng serve
-```
+    npm ci
+    npx ng serve
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+Open http://localhost:4200. `proxy.conf.json` passes every request for `/api/...` on to
+http://127.0.0.1:5001, so the browser sees one address and the API needs no CORS.
 
-## Code scaffolding
+Password reset emails link to whatever `RESET_URL` says in `api/.env`, so set it to
+`http://localhost:4200/reset-password` (or `http://localhost:8080/reset-password` under Docker).
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+## Check it
 
-```bash
-ng generate component component-name
-```
+The same three checks run in CI on every pull request:
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+    npx prettier --check src
+    npx ng build
+    npx ng test --watch=false
 
-```bash
-ng generate --help
-```
+The tests use Vitest with jsdom, and Angular's `HttpTestingController` stands in for the API.
 
-## Building
+## Where things are
 
-To build the project run:
+| Folder             | What it holds                                                                      |
+| ------------------ | ---------------------------------------------------------------------------------- |
+| `src/app/core`     | What every page shares: login and tokens, the error banner, the alert count, focus |
+| `src/app/features` | The pages, one folder each                                                         |
+| `src/app/admin`    | The admin area, with its own layout behind `adminGuard`                            |
+| `src/app/shared`   | The loader, and the shapes of the API's replies in `models`                        |
+| `src/styles.css`   | Every style: Bootstrap 5.3 with Knight's colours on top                            |
+| `public/media`     | The hero video, the loader and the pictures                                        |
 
-```bash
-ng build
-```
+Apart from the home and error pages, each page is loaded only when it is first opened
+(`loadComponent` in `app.routes.ts`). Pages fetch their data with `httpResource`: while it waits a
+page says it is loading, it says so when there is nothing to show, and the API's refusals appear
+next to the form that caused them. When the API doesn't answer or fails, a banner at the top of
+the page says so.
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+## Accessibility
 
-## Running unit tests
+It is built to WCAG 2.2 AA:
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+- The first Tab on every page reaches "Skip to main content", and every control shows a focus ring.
+- At 320px wide nothing scrolls sideways, apart from a wide table inside its own box.
+- The hero video can be paused, and doesn't start for people who ask for less motion.
+- When a request is refused, focus goes back to the button that sent it.
 
-```bash
-ng test
-```
+## Docker
 
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+`Dockerfile` builds the site with Node and serves the result with nginx, and `nginx.conf` passes
+`/api/` on to the API's container. The `compose.yaml` one folder up runs both; see the README there.

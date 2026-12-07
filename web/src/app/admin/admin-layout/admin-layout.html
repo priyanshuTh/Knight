@@ -1,5 +1,12 @@
 <div class="d-flex flex-column flex-md-row min-vh-100">
   <aside class="admin-sidebar p-3">
+    <!-- a plain #main link would also change the URL and go through the router -->
+    <a
+      class="skip-link visually-hidden-focusable"
+      href="#main"
+      (click)="$event.preventDefault(); main.focus()"
+      >Skip to main content</a
+    >
     <a class="d-block text-decoration-none mb-4" routerLink="/admin">
       <span class="knight-title fs-4 fw-bold d-block">KNIGHT</span>
       <span class="small text-uppercase text-body-secondary">Admin</span>
@@ -38,7 +45,7 @@
     <hr />
     <a class="small" routerLink="/">Back to the user site</a>
   </aside>
-  <main class="flex-grow-1 p-4">
+  <main #main id="main" class="flex-grow-1 p-4" tabindex="-1">
     <app-error-banner />
     <router-outlet />
   </main>

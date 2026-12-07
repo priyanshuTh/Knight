@@ -12,9 +12,11 @@
   --bs-border-color: var(--knight-steel);
   --bs-secondary-color: #9aa0a9;
   --bs-body-font-family: 'Inter', system-ui, sans-serif;
-  /* bootstrap wants r, g, b here */
+  /* links read the r, g, b pair; nav links and pills read the plain colours */
   --bs-link-color-rgb: 217, 220, 226;
   --bs-link-hover-color-rgb: 255, 255, 255;
+  --bs-link-color: #d9dce2;
+  --bs-link-hover-color: #fff;
 }
 
 /* faint grid background */
@@ -56,6 +58,20 @@ h3,
   box-shadow: 0 0 0 0.25rem rgba(95, 212, 232, 0.25);
 }
 
+/* hidden until it has keyboard focus, then a band at the top */
+.skip-link:focus {
+  display: block;
+  padding: 0.5rem 1rem;
+  background: var(--knight-silver);
+  color: #0a0a0c;
+  font-weight: 600;
+}
+
+/* main only takes focus from the skip link, so no ring round the whole page */
+main[tabindex='-1']:focus {
+  outline: 0;
+}
+
 .status-dot {
   display: inline-block;
   width: 8px;
@@ -89,6 +105,12 @@ h3,
 .cve {
   font-family: 'JetBrains Mono', monospace;
   white-space: nowrap;
+}
+
+/* visually hidden text is absolutely positioned, so without this it escapes
+   the scrolling box and widens the whole page on a phone */
+.table-responsive {
+  position: relative;
 }
 
 .hero-video {
@@ -207,7 +229,7 @@ h3,
 
 /* a table squeezes a bar with no size of its own, so keep some length on phones */
 .stats-table .bar {
-  min-width: 4rem;
+  min-width: 3rem;
 }
 
 .bar .bar-other {
