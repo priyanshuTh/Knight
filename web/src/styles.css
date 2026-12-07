@@ -58,6 +58,20 @@ h3,
   box-shadow: 0 0 0 0.25rem rgba(95, 212, 232, 0.25);
 }
 
+/* hidden until it has keyboard focus, then a band at the top */
+.skip-link:focus {
+  display: block;
+  padding: 0.5rem 1rem;
+  background: var(--knight-silver);
+  color: #0a0a0c;
+  font-weight: 600;
+}
+
+/* main only takes focus from the skip link, so no ring round the whole page */
+main[tabindex='-1']:focus {
+  outline: 0;
+}
+
 .status-dot {
   display: inline-block;
   width: 8px;
