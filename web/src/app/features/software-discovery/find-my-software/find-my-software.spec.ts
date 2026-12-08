@@ -9,6 +9,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Auth, User } from '../../../core/auth/auth';
 import { ErrorMessage } from '../../../core/errors/error-message';
+import { OverdueCount } from '../../../core/exposure/overdue-count';
 import { CatalogueName } from '../catalogue-names';
 import { FindMySoftware } from './find-my-software';
 
@@ -48,8 +49,12 @@ describe('FindMySoftware', () => {
     });
   }
 
+  // the header's count of overdue rows
+  const recount = vi.fn();
+
   beforeEach(async () => {
     user.set(null);
+    recount.mockClear();
     useBrowser('Microsoft Edge', '131.0.2903.86');
     await TestBed.configureTestingModule({
       imports: [FindMySoftware],
@@ -58,6 +63,7 @@ describe('FindMySoftware', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         { provide: Auth, useValue: { user, isAdmin: signal(false), logout: vi.fn() } },
+        { provide: OverdueCount, useValue: { recount } },
       ],
     }).compileComponents();
 
@@ -171,6 +177,7 @@ describe('FindMySoftware', () => {
     expect(summary.textContent).toContain('Added 2 to My software. 1 was already there.');
     expect(summary.querySelector('a')!.getAttribute('href')).toBe('/my/exposure');
     expect(document.activeElement).toBe(summary);
+    expect(recount).toHaveBeenCalledTimes(1);
   });
 
   it('should send what the user changed and leave out what they untick', async () => {

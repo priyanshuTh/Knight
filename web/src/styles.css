@@ -40,9 +40,30 @@ h3,
   color: var(--knight-cyan);
 }
 
-.navbar .nav-link.active {
+.navbar .nav-link.active,
+.navbar .current > .nav-link {
   color: #fff;
   border-bottom: 2px solid var(--knight-cyan);
+}
+
+/* the My Knight menu opens below its button, as Bootstrap's script isn't there to place it,
+   and its page that is open gets cyan, not Bootstrap's blue */
+.navbar .dropdown-menu {
+  --bs-dropdown-bg: var(--knight-panel);
+  --bs-dropdown-border-color: var(--knight-steel);
+  --bs-dropdown-link-active-bg: transparent;
+  --bs-dropdown-link-active-color: #fff;
+  top: 100%;
+  left: 0;
+}
+
+.dropdown-item.active {
+  box-shadow: inset 3px 0 0 var(--knight-cyan);
+}
+
+.dropdown-item:focus-visible {
+  outline: 0;
+  box-shadow: 0 0 0 0.25rem rgba(95, 212, 232, 0.4);
 }
 
 /* bootstrap hard-codes a blue focus glow on nav links */

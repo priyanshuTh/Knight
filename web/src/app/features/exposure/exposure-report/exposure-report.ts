@@ -14,6 +14,7 @@ import { form, FormField, FormRoot } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formError } from '../../../core/errors/error-interceptor';
+import { OverdueCount } from '../../../core/exposure/overdue-count';
 import { rememberFocus } from '../../../core/focus/remember-focus';
 import { Loader } from '../../../shared/loader/loader';
 import { ExposureRow, VersionStatus } from '../../../shared/models/exposure';
@@ -80,6 +81,7 @@ export class ExposureReport {
   private http = inject(HttpClient);
   private injector = inject(Injector);
   private document = inject(DOCUMENT);
+  private overdueCount = inject(OverdueCount);
 
   protected severityOf = severityOf;
   protected severityWords = SEVERITY_WORDS;
@@ -160,6 +162,7 @@ export class ExposureReport {
     this.openFix.set('');
     this.message.set(message);
     this.report.reload();
+    this.overdueCount.recount();
     afterNextRender(() => this.document.getElementById('exposure-heading')?.focus(), {
       injector: this.injector,
     });

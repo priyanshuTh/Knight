@@ -13,6 +13,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formError } from '../../../core/errors/error-interceptor';
+import { OverdueCount } from '../../../core/exposure/overdue-count';
 import { rememberFocus } from '../../../core/focus/remember-focus';
 import { Loader } from '../../../shared/loader/loader';
 import { Asset, IMPORTANCE_WORDS } from '../../../shared/models/asset';
@@ -69,6 +70,7 @@ export class SoftwareList {
   private http = inject(HttpClient);
   private injector = inject(Injector);
   private document = inject(DOCUMENT);
+  private overdueCount = inject(OverdueCount);
 
   protected importanceWords = IMPORTANCE_WORDS;
   protected software = httpResource<Asset[]>(() => `${API}/users/me/assets`);
@@ -126,6 +128,7 @@ export class SoftwareList {
             `Added ${added.vendor} ${added.product}. It matches ${matches(added.known_vulnerabilities)}.`,
           );
           this.software.reload();
+          this.overdueCount.recount();
         },
       },
     },
@@ -154,6 +157,7 @@ export class SoftwareList {
         this.editing.set(null);
         this.listMessage.set(`Saved ${asset.vendor} ${asset.product}.`);
         this.software.reload();
+        this.overdueCount.recount();
         this.focusSoon(`edit-${asset._id}`);
       },
     },
@@ -241,6 +245,7 @@ export class SoftwareList {
     this.confirming.set(null);
     this.listMessage.set(`Deleted ${asset.vendor} ${asset.product}.`);
     this.software.reload();
+    this.overdueCount.recount();
     this.focusSoon('my-software-heading');
   }
 

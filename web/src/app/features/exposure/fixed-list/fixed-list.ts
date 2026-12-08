@@ -4,6 +4,7 @@ import { afterNextRender, Component, computed, inject, Injector, signal } from '
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formError } from '../../../core/errors/error-interceptor';
+import { OverdueCount } from '../../../core/exposure/overdue-count';
 import { rememberFocus } from '../../../core/focus/remember-focus';
 import { Loader } from '../../../shared/loader/loader';
 import { Fix } from '../../../shared/models/exposure';
@@ -19,6 +20,7 @@ export class FixedList {
   private http = inject(HttpClient);
   private injector = inject(Injector);
   private document = inject(DOCUMENT);
+  private overdueCount = inject(OverdueCount);
 
   protected fixes = httpResource<Fix[]>(() => `${API}/users/me/fixed`);
 
@@ -51,6 +53,7 @@ export class FixedList {
     }
     this.message.set(`${fix.cve_id} is no longer marked as fixed.`);
     this.fixes.reload();
+    this.overdueCount.recount();
     // the row is gone, so its button can't keep focus
     afterNextRender(() => this.document.getElementById('fixed-heading')?.focus(), {
       injector: this.injector,

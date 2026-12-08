@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { OverdueCount } from '../../../core/exposure/overdue-count';
 import { Fix } from '../../../shared/models/exposure';
 import { FixedList } from './fixed-list';
 
@@ -12,10 +13,19 @@ describe('FixedList', () => {
   const log4shell: Fix = { cve_id: 'CVE-2021-44228', fixed_on: '2026-11-04' };
   const citrixBleed: Fix = { cve_id: 'CVE-2023-4966', fixed_on: '2026-11-20' };
 
+  // the header's count of overdue rows
+  const recount = vi.fn();
+
   beforeEach(async () => {
+    recount.mockClear();
     await TestBed.configureTestingModule({
       imports: [FixedList],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: OverdueCount, useValue: { recount } },
+      ],
     }).compileComponents();
 
     http = TestBed.inject(HttpTestingController);
@@ -82,6 +92,7 @@ describe('FixedList', () => {
     );
     expect(page.querySelector('table')).toBeNull();
     expect(document.activeElement?.id).toBe('fixed-heading');
+    expect(recount).toHaveBeenCalledTimes(1);
   });
 
   it('should show why the API would not unmark it', async () => {

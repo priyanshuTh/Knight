@@ -1,77 +1,128 @@
-<nav class="navbar navbar-expand-md border-bottom bg-black">
+<nav class="navbar navbar-expand-md border-bottom bg-black" (keydown.escape)="closeOnEscape()">
   <div class="container">
     <a class="navbar-brand knight-title fw-bold d-flex align-items-center gap-2" routerLink="/">
       <img src="media/knight-crest.png" alt="" width="32" height="32" />KNIGHT
     </a>
-    <div class="navbar-nav flex-row flex-wrap align-items-center gap-3">
-      <a
-        class="nav-link"
-        routerLink="/vulnerabilities"
-        routerLinkActive="active"
-        ariaCurrentWhenActive="page"
-        >Vulnerabilities</a
-      >
-      <a class="nav-link" routerLink="/stats" routerLinkActive="active" ariaCurrentWhenActive="page"
-        >Statistics</a
-      >
-      @if (auth.user()) {
+    <button
+      #toggler
+      class="navbar-toggler"
+      type="button"
+      aria-label="Menu"
+      aria-controls="site-nav"
+      [attr.aria-expanded]="navOpen()"
+      (click)="navOpen.set(!navOpen())"
+    >
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div
+      id="site-nav"
+      class="collapse navbar-collapse"
+      [class.show]="navOpen()"
+      (click)="closeAfterLink($event)"
+    >
+      <div class="navbar-nav ms-auto align-items-md-center gap-md-3">
         <a
           class="nav-link"
-          routerLink="/my/software"
+          routerLink="/vulnerabilities"
           routerLinkActive="active"
           ariaCurrentWhenActive="page"
-          >My software</a
+          >Vulnerabilities</a
         >
         <a
           class="nav-link"
-          routerLink="/my/exposure"
+          routerLink="/stats"
           routerLinkActive="active"
           ariaCurrentWhenActive="page"
-          >Am I affected?</a
+          >Statistics</a
         >
-        <a
-          class="nav-link"
-          routerLink="/my/alerts"
-          routerLinkActive="active"
-          ariaCurrentWhenActive="page"
-          >Alerts
-          @if (alertCount.total(); as total) {
-            <span class="badge rounded-pill text-bg-light ms-1"
-              >{{ total }}<span class="visually-hidden"> new</span></span
+        @if (auth.user()) {
+          <!-- current while one of its links is the page open -->
+          <div
+            #menu
+            class="nav-item dropdown"
+            routerLinkActive="current"
+            (focusout)="leaveMenu($event)"
+          >
+            <button
+              #menuButton
+              class="nav-link dropdown-toggle"
+              type="button"
+              aria-controls="my-knight"
+              [attr.aria-expanded]="menuOpen()"
+              (click)="menuOpen.set(!menuOpen())"
             >
-          }
-        </a>
-      }
-      @if (auth.isAdmin()) {
-        <a class="nav-link" routerLink="/admin">Admin</a>
-      }
-      @if (auth.user(); as user) {
-        <a
-          class="nav-link"
-          routerLink="/account"
-          routerLinkActive="active"
-          ariaCurrentWhenActive="page"
-          >{{ user.username }}<span class="visually-hidden"> (your account)</span></a
-        >
-        <button type="button" class="btn btn-outline-light btn-sm" (click)="logout()">
-          Log out
-        </button>
-      } @else {
-        <a
-          class="nav-link"
-          routerLink="/login"
-          routerLinkActive="active"
-          ariaCurrentWhenActive="page"
-          >Log in</a
-        >
-        <a
-          class="nav-link"
-          routerLink="/register"
-          routerLinkActive="active"
-          ariaCurrentWhenActive="page"
-          >Register</a
-        >
-      }
+              My Knight
+              @if (overdueCount.total(); as total) {
+                <span class="badge rounded-pill text-bg-danger ms-1"
+                  >{{ total }}<span class="visually-hidden"> overdue</span></span
+                >
+              }
+              @if (alertCount.total(); as total) {
+                <span class="badge rounded-pill text-bg-light ms-1"
+                  >{{ total }}<span class="visually-hidden"> new alerts</span></span
+                >
+              }
+            </button>
+            <ul id="my-knight" class="dropdown-menu" [class.show]="menuOpen()">
+              @for (page of myPages(); track page.link) {
+                <li>
+                  <a
+                    class="dropdown-item"
+                    [routerLink]="page.link"
+                    routerLinkActive="active"
+                    ariaCurrentWhenActive="page"
+                    >{{ page.label }}
+                    @if (page.count) {
+                      <span class="badge rounded-pill ms-1 {{ page.badge }}"
+                        >{{ page.count
+                        }}<span class="visually-hidden"> {{ page.counts }}</span></span
+                      >
+                    }
+                  </a>
+                </li>
+              }
+            </ul>
+          </div>
+        } @else {
+          <a
+            class="nav-link"
+            routerLink="/find-my-software"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+            >Find my software</a
+          >
+        }
+        @if (auth.isAdmin()) {
+          <a class="nav-link" routerLink="/admin">Admin</a>
+        }
+        @if (auth.user(); as user) {
+          <a
+            class="nav-link"
+            routerLink="/account"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+            >{{ user.username }}<span class="visually-hidden"> (your account)</span></a
+          >
+          <button type="button" class="btn btn-outline-light btn-sm" (click)="logout()">
+            Log out
+          </button>
+        } @else {
+          <a
+            class="nav-link"
+            routerLink="/login"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+            >Log in</a
+          >
+          <a
+            class="nav-link"
+            routerLink="/register"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+            >Register</a
+          >
+        }
+      </div>
     </div>
   </div>
 </nav>

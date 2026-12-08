@@ -14,6 +14,7 @@ import { applyEach, form, FormField, FormRoot, maxLength } from '@angular/forms/
 import { RouterLink } from '@angular/router';
 import { Auth } from '../../../core/auth/auth';
 import { ErrorMessage } from '../../../core/errors/error-message';
+import { OverdueCount } from '../../../core/exposure/overdue-count';
 import { Loader } from '../../../shared/loader/loader';
 import { addToMySoftware } from '../add-to-my-software';
 import { CatalogueNames, NameRow, rowsFor } from '../catalogue-names';
@@ -50,6 +51,7 @@ export class FindMySoftware {
   private http = inject(HttpClient);
   private injector = inject(Injector);
   private document = inject(DOCUMENT);
+  private overdueCount = inject(OverdueCount);
   private errorMessage = inject(ErrorMessage);
 
   protected names = inject(CatalogueNames).names;
@@ -108,6 +110,7 @@ export class FindMySoftware {
     this.progress.set('');
     this.problem.set(added.problem);
     this.summary.set(added.summary);
+    this.overdueCount.recount();
     // the button that had focus was disabled while adding, so focus moves to the result
     afterNextRender(() => this.document.getElementById('find-summary')?.focus(), {
       injector: this.injector,

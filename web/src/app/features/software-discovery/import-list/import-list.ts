@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { form, FormField, FormRoot } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
+import { OverdueCount } from '../../../core/exposure/overdue-count';
 import { addToMySoftware } from '../add-to-my-software';
 import { CatalogueName, NameRow, rowsFor } from '../catalogue-names';
 import {
@@ -57,6 +58,7 @@ export class ImportList {
   private http = inject(HttpClient);
   private injector = inject(Injector);
   private document = inject(DOCUMENT);
+  private overdueCount = inject(OverdueCount);
 
   protected commands = LIST_COMMANDS;
   protected copied = signal('');
@@ -149,6 +151,7 @@ export class ImportList {
         this.progress.set('');
         this.problem.set(added.problem);
         this.summary.set(added.summary);
+        this.overdueCount.recount();
         this.focusSoon('import-summary');
       },
     },
