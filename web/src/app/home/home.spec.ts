@@ -50,6 +50,9 @@ describe('Home', () => {
   });
 
   const button = () => page.querySelector<HTMLButtonElement>('.hero-toggle')!;
+  // the button shows only an icon, so its name is what a screen reader says
+  const name = () => button().getAttribute('aria-label');
+  const icon = () => (button().querySelectorAll('svg rect').length === 2 ? 'pause' : 'play');
 
   it('should start the muted video when motion is fine', async () => {
     const { play } = fakeVideo();
@@ -58,7 +61,16 @@ describe('Home', () => {
     expect(play).toHaveBeenCalledTimes(1);
     expect(page.querySelector('video')!.muted).toBe(true);
     expect(page.querySelector('video')!.getAttribute('aria-hidden')).toBe('true');
-    expect(button().textContent?.trim()).toBe('Pause video');
+    expect(name()).toBe('Pause video');
+    expect(icon()).toBe('pause');
+  });
+
+  it('should show an icon, not words, and hide the icon from screen readers', async () => {
+    fakeVideo();
+    await open();
+
+    expect(button().textContent?.trim()).toBe('');
+    expect(button().querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('should leave the video still for people who ask for less motion', async () => {
@@ -66,7 +78,8 @@ describe('Home', () => {
     await open(true);
 
     expect(play).not.toHaveBeenCalled();
-    expect(button().textContent?.trim()).toBe('Play video');
+    expect(name()).toBe('Play video');
+    expect(icon()).toBe('play');
   });
 
   it('should pause and play again from the button', async () => {
@@ -76,12 +89,14 @@ describe('Home', () => {
     button().click();
     await fixture.whenStable();
     expect(pause).toHaveBeenCalledTimes(1);
-    expect(button().textContent?.trim()).toBe('Play video');
+    expect(name()).toBe('Play video');
+    expect(icon()).toBe('play');
 
     button().click();
     await fixture.whenStable();
     expect(play).toHaveBeenCalledTimes(2);
-    expect(button().textContent?.trim()).toBe('Pause video');
+    expect(name()).toBe('Pause video');
+    expect(icon()).toBe('pause');
   });
 
   it('should show what the catalogue holds', async () => {
@@ -120,7 +135,7 @@ describe('Home', () => {
     }
 
     expect(tries).toBe(1);
-    expect(button().textContent?.trim()).toBe('Play video');
+    expect(name()).toBe('Play video');
   });
 
   it('should offer to try again when the numbers do not load', async () => {

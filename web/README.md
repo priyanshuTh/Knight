@@ -57,8 +57,9 @@ It is built to WCAG 2.2 AA:
 
 - The first Tab on every page reaches "Skip to main content", and every control shows a focus ring.
 - At 320px wide nothing scrolls sideways, apart from a wide table inside its own box.
-- The hero video can be paused. It doesn't start for people who ask for less motion, and neither
-  does any other motion, such as numbers counting up or rows easing in.
+- The hero video can be paused from the round icon in its corner, which screen readers call Pause
+  video. It doesn't start for people who ask for less motion, and neither does any other motion,
+  such as numbers counting up or rows easing in.
 - The menus work from the keyboard: Escape closes one and puts focus back on its button, and
   tabbing out of it or clicking elsewhere closes it too.
 - When a request is refused, focus goes back to the button that sent it. Try again keeps focus
