@@ -91,6 +91,13 @@ describe('Home', () => {
     expect(numbers()).toEqual(['1767', '300', 'n/a']);
   });
 
+  it('should end with your watch', async () => {
+    fakeVideo();
+    await open();
+
+    expect(page.querySelector('app-watch-summary h2')?.textContent).toBe('Your watch');
+  });
+
   it('should leave the numbers out when the API fails', async () => {
     fakeVideo();
     await open(false, true);

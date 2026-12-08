@@ -1,0 +1,69 @@
+<section class="py-4" aria-labelledby="watch-heading">
+  <h2 id="watch-heading" class="h4 mb-3">Your watch</h2>
+  @if (!auth.user()) {
+    <div class="knight-panel p-4">
+      <p>
+        Log in and Knight watches the software you run: what is overdue, what matters most, and an
+        alert each time the catalogue changes.
+      </p>
+      <a class="btn btn-silver" routerLink="/find-my-software">Find my software</a>
+      <a class="btn btn-outline-light ms-2" routerLink="/login">Log in</a>
+    </div>
+  } @else {
+    <app-error-state [resources]="[assets, top]" what="your watch" />
+    @if (assets.hasValue() && top.hasValue()) {
+      @let count = assets.value().length;
+      @if (count) {
+        <div class="row g-3">
+          <div class="col-md-4">
+            <a
+              class="knight-panel watch-tile p-3"
+              routerLink="/my/exposure"
+              [queryParams]="{ overdue: true }"
+            >
+              <p class="small text-body-secondary mb-1">Overdue</p>
+              <p class="knight-title fs-2 mb-0">{{ overdue.total() }}</p>
+              <p class="small mb-0">
+                {{ overdue.total() ? 'Past the time to fix them' : 'Nothing is overdue' }}
+              </p>
+            </a>
+          </div>
+          <div class="col-md-4">
+            <a class="knight-panel watch-tile p-3" routerLink="/my/exposure">
+              <p class="small text-body-secondary mb-1">Top priority</p>
+              @if (topRow(); as row) {
+                <p class="knight-title fs-2 mb-0">
+                  {{ row.priority | number: '1.1-1' }} <span class="fs-6">of 21</span>
+                </p>
+                <p class="small mb-0">
+                  <span class="cve">{{ row.cve_id }}</span> in {{ row.product }}
+                </p>
+              } @else {
+                <p class="knight-title fs-2 mb-0">None</p>
+                <p class="small mb-0">Nothing open affects your versions</p>
+              }
+            </a>
+          </div>
+          <div class="col-md-4">
+            <a class="knight-panel watch-tile p-3" routerLink="/my/software">
+              <p class="small text-body-secondary mb-1">Programs watched</p>
+              <p class="knight-title fs-2 mb-0">{{ programs() }}</p>
+              <p class="small mb-0">
+                {{ count }} {{ count === 1 ? 'row' : 'rows' }} in My software
+              </p>
+            </a>
+          </div>
+        </div>
+      } @else {
+        <div class="knight-panel p-4">
+          <p>
+            Knight has nothing to watch yet. Add the software you run, or let Find my software start
+            you off with this browser and its system.
+          </p>
+          <a class="btn btn-silver" routerLink="/find-my-software">Find my software</a>
+          <a class="btn btn-outline-light ms-2" routerLink="/my/software">Add it myself</a>
+        </div>
+      }
+    }
+  }
+</section>

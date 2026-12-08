@@ -114,6 +114,14 @@ main[tabindex='-1']:focus {
   box-shadow: 0 0 18px rgb(95 212 232 / 12%);
 }
 
+/* a whole panel as one link, the same height as its neighbours */
+.watch-tile {
+  display: block;
+  height: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+
 /* via bootstrap's button vars so focus and active states work too */
 .btn-silver {
   --bs-btn-color: #0a0a0c;

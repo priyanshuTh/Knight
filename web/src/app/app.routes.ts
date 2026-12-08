@@ -1,7 +1,6 @@
 import { Routes } from '@angular/router';
 import { adminGuard } from './core/auth/admin-guard';
 import { authGuard } from './core/auth/auth-guard';
-import { Home } from './home/home';
 import { SiteLayout } from './site-layout/site-layout';
 
 export const routes: Routes = [
@@ -55,7 +54,11 @@ export const routes: Routes = [
     path: '',
     component: SiteLayout,
     children: [
-      { path: '', component: Home, title: 'Knight' },
+      {
+        path: '',
+        loadComponent: () => import('./home/home').then((m) => m.Home),
+        title: 'Knight',
+      },
       {
         path: 'vulnerabilities',
         loadComponent: () =>
