@@ -5,8 +5,8 @@
 </p>
 <p class="small text-body-secondary">
   A website can't see the programs on your computer: the browser keeps every page in a sandbox,
-  which protects you. So Knight sees only this browser and its system, and sends nothing until you
-  press Add.
+  which protects you. So Knight sees only this browser and its system, and you can import a list of
+  your other programs. Nothing is sent until you press Add.
 </p>
 
 <p class="text-body-secondary" role="status">
@@ -141,6 +141,18 @@
     <p>
       Knight doesn't know this browser or its system. You can still add your software yourself on
       <a routerLink="/my/software">My software</a>.
+    </p>
+  }
+}
+
+@if (names.hasValue()) {
+  <h2 class="h4 mt-5 mb-3">Import a list</h2>
+  @if (auth.user()) {
+    <app-import-list [names]="names.value()" />
+  } @else {
+    <p>
+      <a routerLink="/login" [queryParams]="{ returnUrl: '/find-my-software' }">Log in</a> to import
+      a list of the programs on your computer.
     </p>
   }
 }

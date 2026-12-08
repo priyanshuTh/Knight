@@ -18,6 +18,7 @@ import { Loader } from '../../../shared/loader/loader';
 import { addToMySoftware } from '../add-to-my-software';
 import { CatalogueNames, NameRow, rowsFor } from '../catalogue-names';
 import { DetectedProgram, detectDevice } from '../device';
+import { ImportList } from '../import-list/import-list';
 import { SOFTWARE_MAP, SoftwareMapEntry } from '../software-map';
 
 // what the user can change about a program before adding it
@@ -40,7 +41,7 @@ function mapEntryById(id: string): SoftwareMapEntry {
 }
 
 @Component({
-  imports: [FormField, FormRoot, Loader, RouterLink],
+  imports: [FormField, FormRoot, ImportList, Loader, RouterLink],
   selector: 'app-find-my-software',
   templateUrl: './find-my-software.html',
 })

@@ -226,6 +226,17 @@ describe('FindMySoftware', () => {
     expect(addButton(page).disabled).toBe(false);
   });
 
+  it('should offer members the import, and guests a way to log in for it', async () => {
+    const page = await load();
+
+    expect(page.querySelector('app-import-list')).toBeNull();
+    expect(page.textContent).toContain('to import a list of the programs on your computer');
+    user.set(member);
+    await fixture.whenStable();
+
+    expect(page.querySelector('app-import-list')).not.toBeNull();
+  });
+
   it('should offer to try again when the names do not load', async () => {
     TestBed.tick();
     namesPage().flush(null, { status: 502, statusText: 'Bad Gateway' });
