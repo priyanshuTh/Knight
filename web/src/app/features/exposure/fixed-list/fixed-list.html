@@ -27,36 +27,48 @@
     actionLink="/my/exposure"
   />
 } @else if (list) {
-  <div class="table-responsive knight-panel">
-    <table class="table align-middle mb-0">
-      <thead>
-        <tr>
-          <th>Vulnerability</th>
-          <th>Fixed on</th>
-          <th><span class="visually-hidden">Actions</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (fix of list; track fix.cve_id) {
+  <app-list-filter
+    inputId="fixed-filter"
+    label="Filter by CVE ID or date"
+    [shown]="filtered().length"
+    [total]="list.length"
+    [text]="filter()"
+    (textChange)="filter.set($event)"
+  />
+  @if (filtered().length) {
+    <div class="table-responsive knight-panel">
+      <table class="table align-middle mb-0">
+        <thead>
           <tr>
-            <td>
-              <a class="cve" [routerLink]="['/vulnerabilities', fix.cve_id]">{{ fix.cve_id }}</a>
-            </td>
-            <td>{{ fix.fixed_on }}</td>
-            <td class="text-end">
-              <button
-                class="btn btn-outline-light btn-sm"
-                type="button"
-                [disabled]="changing() === fix.cve_id"
-                [class.sending]="changing() === fix.cve_id"
-                (click)="unmark(fix)"
-              >
-                Unmark<span class="visually-hidden"> {{ fix.cve_id }} as fixed</span>
-              </button>
-            </td>
+            <th>Vulnerability</th>
+            <th>Fixed on</th>
+            <th><span class="visually-hidden">Actions</span></th>
           </tr>
-        }
-      </tbody>
-    </table>
-  </div>
+        </thead>
+        <tbody>
+          @for (fix of filtered(); track fix.cve_id) {
+            <tr>
+              <td>
+                <a class="cve" [routerLink]="['/vulnerabilities', fix.cve_id]">{{ fix.cve_id }}</a>
+              </td>
+              <td>{{ fix.fixed_on }}</td>
+              <td class="text-end">
+                <button
+                  class="btn btn-outline-light btn-sm"
+                  type="button"
+                  [disabled]="changing() === fix.cve_id"
+                  [class.sending]="changing() === fix.cve_id"
+                  (click)="unmark(fix)"
+                >
+                  Unmark<span class="visually-hidden"> {{ fix.cve_id }} as fixed</span>
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <app-empty-state message="Nothing marked as fixed matches “{{ filter().trim() }}”." />
+  }
 }

@@ -8,13 +8,14 @@ import { OverdueCount } from '../../../core/exposure/overdue-count';
 import { rememberFocus } from '../../../core/focus/remember-focus';
 import { EmptyState } from '../../../shared/empty-state/empty-state';
 import { ErrorState } from '../../../shared/error-state/error-state';
+import { ListFilter, matchesEveryWord } from '../../../shared/list-filter/list-filter';
 import { Loader } from '../../../shared/loader/loader';
 import { Fix } from '../../../shared/models/exposure';
 
 const API = '/api/v1';
 
 @Component({
-  imports: [EmptyState, ErrorState, Loader, RouterLink],
+  imports: [EmptyState, ErrorState, ListFilter, Loader, RouterLink],
   selector: 'app-fixed-list',
   templateUrl: './fixed-list.html',
 })
@@ -31,6 +32,13 @@ export class FixedList {
     this.fixes.hasValue()
       ? [...this.fixes.value()].sort((a, b) => b.fixed_on.localeCompare(a.fixed_on))
       : undefined,
+  );
+  // the fixes the filter box leaves
+  protected filter = signal('');
+  protected filtered = computed(() =>
+    (this.newestFirst() ?? []).filter((fix) =>
+      matchesEveryWord(`${fix.cve_id} ${fix.fixed_on}`, this.filter()),
+    ),
   );
 
   protected message = signal('');

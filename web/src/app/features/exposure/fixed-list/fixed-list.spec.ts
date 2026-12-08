@@ -130,4 +130,31 @@ describe('FixedList', () => {
 
     expect(page.querySelectorAll('tbody tr').length).toBe(1);
   });
+
+  it('should filter the fixes by CVE ID or date', async () => {
+    const page = await load([log4shell, citrixBleed]);
+    const box = page.querySelector<HTMLInputElement>('#fixed-filter')!;
+    const filter = async (text: string) => {
+      box.value = text;
+      box.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+    };
+
+    await filter('2023');
+    expect([...page.querySelectorAll('tbody a.cve')].map((a) => a.textContent)).toEqual([
+      'CVE-2023-4966',
+    ]);
+    expect(page.querySelector('app-list-filter [role="status"]')?.textContent?.trim()).toBe(
+      'Showing 1 of 2',
+    );
+    await filter('11-04');
+    expect([...page.querySelectorAll('tbody a.cve')].map((a) => a.textContent)).toEqual([
+      'CVE-2021-44228',
+    ]);
+    await filter('CVE-1999');
+    expect(page.querySelector('table')).toBeNull();
+    expect(page.querySelector('app-empty-state')?.textContent).toContain(
+      'Nothing marked as fixed matches “CVE-1999”.',
+    );
+  });
 });

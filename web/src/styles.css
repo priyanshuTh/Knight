@@ -326,6 +326,17 @@ main[tabindex='-1']:focus {
   max-width: calc(100vw - 3rem);
 }
 
+/* the search and filter boxes have their own clear button, so the browser's is hidden */
+.knight-search::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* a filter box doesn't need the page's full width */
+.list-filter {
+  max-width: 24rem;
+}
+
 /* a short box for a 6 digit code */
 .code-input {
   max-width: 10rem;

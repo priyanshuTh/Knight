@@ -521,4 +521,43 @@ describe('SoftwareList', () => {
     expect(page.querySelectorAll('tbody tr').length).toBe(1);
     expect(page.textContent).not.toContain('Try again');
   });
+
+  it('should offer the filter only once there is software', async () => {
+    const page = await load([]);
+
+    expect(page.querySelector('#software-filter')).toBeNull();
+  });
+
+  it('should filter the list by vendor, product or version', async () => {
+    const v8: Asset = {
+      ...log4j,
+      _id: '6ae0e5fce82f7e034228eb02',
+      vendor: 'Google',
+      product: 'Chromium V8',
+      version: '131.0.6778.86',
+    };
+    const page = await load([log4j, v8]);
+
+    await fill(page, 'software-filter', 'v8 google');
+
+    const vendors = [...page.querySelectorAll('tbody tr')].map((tr) => tr.firstChild?.textContent);
+    expect(vendors).toEqual(['Google']);
+    expect(page.querySelector('app-list-filter [role="status"]')?.textContent?.trim()).toBe(
+      'Showing 1 of 2',
+    );
+    await fill(page, 'software-filter', '2.14');
+    expect(page.querySelectorAll('tbody tr').length).toBe(1);
+    expect(page.querySelector('tbody td')?.textContent).toBe('Apache');
+  });
+
+  it('should say when nothing matches the filter', async () => {
+    const page = await load([log4j]);
+
+    await fill(page, 'software-filter', 'oracle');
+
+    expect(page.querySelector('table')).toBeNull();
+    expect(page.querySelector('app-empty-state')?.textContent).toContain(
+      'No software matches “oracle”.',
+    );
+  });
 });

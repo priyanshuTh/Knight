@@ -1,0 +1,29 @@
+<div class="list-filter mb-3">
+  <label class="form-label" [for]="inputId()">{{ label() }}</label>
+  <div class="input-group">
+    <input
+      #box
+      class="form-control knight-search"
+      type="search"
+      autocomplete="off"
+      [id]="inputId()"
+      [value]="text()"
+      (input)="textChange.emit(box.value)"
+    />
+    @if (text()) {
+      <button
+        class="btn btn-outline-light"
+        type="button"
+        aria-label="Clear the filter"
+        (click)="clear()"
+      >
+        ×
+      </button>
+    }
+  </div>
+  <p class="small text-body-secondary mt-1 mb-0" role="status">
+    @if (text().trim()) {
+      Showing {{ shown() }} of {{ total() }}
+    }
+  </p>
+</div>
