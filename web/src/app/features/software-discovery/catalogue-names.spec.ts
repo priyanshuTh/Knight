@@ -1,7 +1,14 @@
 import { HttpRequest, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { CatalogueName, CatalogueNames, canMatch, namesFor, rowsFor } from './catalogue-names';
+import {
+  CatalogueName,
+  CatalogueNames,
+  canMatch,
+  mapEntryForProduct,
+  namesFor,
+  rowsFor,
+} from './catalogue-names';
 import { SOFTWARE_MAP } from './software-map';
 
 describe('catalogue names', () => {
@@ -62,6 +69,13 @@ describe('catalogue names', () => {
       'Google Chromium: ',
       'Google Chromium V8: ',
     ]);
+  });
+
+  it('should find the program a row of My software belongs to', () => {
+    expect(mapEntryForProduct({ vendor: 'Google', product: 'Chromium V8' })?.id).toBe('chrome');
+    expect(mapEntryForProduct({ vendor: 'Microsoft', product: 'Win32k' })?.id).toBe('windows');
+    expect(mapEntryForProduct({ vendor: 'Microsoft', product: 'Exchange Server' })).toBeUndefined();
+    expect(mapEntryForProduct({ vendor: 'Apache', product: 'Log4j2' })).toBeUndefined();
   });
 
   it("should give Opera only Chrome's engine names", () => {

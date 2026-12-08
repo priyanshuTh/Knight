@@ -10,6 +10,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { filter, firstValueFrom } from 'rxjs';
 import { ExposureRow } from '../../../shared/models/exposure';
 import { Page } from '../../../shared/models/page';
+import { Vulnerability } from '../../../shared/models/vulnerability';
 import { ExposureReport } from './exposure-report';
 
 describe('ExposureReport', () => {
@@ -37,6 +38,35 @@ describe('ExposureReport', () => {
     date_added: '2021-12-10',
     required_action: 'Apply updates per vendor instructions.',
   };
+
+  const record: Vulnerability = {
+    cve_id: 'CVE-2021-44228',
+    vendor: 'Apache',
+    product: 'Log4j2',
+    name: 'Apache Log4j2 Remote Code Execution Vulnerability',
+    description: 'Apache Log4j2 contains a vulnerability where JNDI features do not protect.',
+    required_action: 'Apply updates per vendor instructions.',
+    date_added: '2021-12-10',
+    due_date: '2021-12-24',
+    date_published: '2021-12-10',
+    ransomware_use: true,
+    cwes: ['CWE-20'],
+    cvss: { base_score: 10, severity: 'CRITICAL', vector: null, version: '3.1' },
+    epss: null,
+    affected: [
+      {
+        vendor: 'Apache Software Foundation',
+        product: 'Apache Log4j2',
+        versions: ['2.0-beta9 to before log4j-core*'],
+      },
+    ],
+    references: [
+      { url: 'https://logging.apache.org/log4j/2.x/security.html', tags: ['vendor-advisory'] },
+    ],
+    sources: [],
+    notes: [],
+  };
+  const DETAIL = '/api/v1/vulnerabilities/CVE-2021-44228';
 
   function reply(results: ExposureRow[], page = 1, pages = 1): Page<ExposureRow> {
     return { page, page_size: 10, pages, total: results.length, results };
@@ -316,5 +346,117 @@ describe('ExposureReport', () => {
     expect(page.querySelector('[role="alert"]')?.textContent).toContain(message);
     expect(button.disabled).toBe(false);
     expect(document.activeElement).toBe(button);
+  });
+
+  // the reply is handled a few steps after it lands, so let those run, then wait
+  async function settle(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve));
+    await harness.fixture.whenStable();
+  }
+
+  function howToFix(page: HTMLElement): HTMLButtonElement {
+    const buttons = [...page.querySelectorAll<HTMLButtonElement>('tbody button')];
+    return buttons.find((button) => button.textContent?.trim().startsWith('How to fix'))!;
+  }
+
+  async function openFix(page: HTMLElement): Promise<void> {
+    press('How to fix');
+    http.expectOne(DETAIL).flush(record);
+    await settle();
+    expect(page.querySelector('#fix-panel')?.textContent).toContain('logging.apache.org');
+  }
+
+  it('should open How to fix under its row and load the vulnerability once', async () => {
+    const page = await show(reply([log4shell]));
+    expect(howToFix(page).getAttribute('aria-expanded')).toBe('false');
+    expect(page.querySelector('#fix-panel')).toBeNull();
+
+    await openFix(page);
+
+    expect(howToFix(page).getAttribute('aria-expanded')).toBe('true');
+    expect(howToFix(page).getAttribute('aria-controls')).toBe('fix-panel');
+    const panel = page.querySelector('#fix-panel')!;
+    expect(panel.querySelector('h2')?.textContent).toBe('How to fix CVE-2021-44228');
+    expect(panel.textContent).toContain("The record doesn't name a fixed version");
+
+    press('How to fix');
+    await harness.fixture.whenStable();
+    expect(howToFix(page).getAttribute('aria-expanded')).toBe('false');
+    expect(howToFix(page).hasAttribute('aria-controls')).toBe(false);
+    expect(page.querySelector('#fix-panel')).toBeNull();
+
+    press('How to fix');
+    await harness.fixture.whenStable();
+    http.expectNone(DETAIL);
+    expect(page.querySelector('#fix-panel')?.textContent).toContain('logging.apache.org');
+  });
+
+  it('should load the vulnerability again when Try again is pressed', async () => {
+    const page = await show(reply([log4shell]));
+
+    press('How to fix');
+    http.expectOne(DETAIL).flush(null, { status: 503, statusText: 'Service Unavailable' });
+    await settle();
+    expect(page.querySelector('#fix-panel')?.textContent).toContain(
+      "Knight couldn't load the fix for CVE-2021-44228.",
+    );
+
+    press('Try again');
+    await harness.fixture.whenStable();
+    expect(page.querySelector('#fix-panel')?.textContent).not.toContain("couldn't load");
+    expect(page.querySelector('#fix-panel [role="status"]')).not.toBeNull();
+    http.expectOne(DETAIL).flush(record);
+    await settle();
+    expect(page.querySelector('#fix-panel')?.textContent).toContain('logging.apache.org');
+    expect(page.querySelector('#fix-panel')?.textContent).not.toContain("couldn't load");
+  });
+
+  it('should mark it as fixed from How to fix', async () => {
+    const page = await show(reply([log4shell]));
+    await openFix(page);
+
+    press("I've installed the fix");
+    const request = http.expectOne('/api/v1/users/me/fixed/CVE-2021-44228');
+    expect(request.request.method).toBe('PUT');
+    request.flush(
+      { message: 'CVE-2021-44228 is marked as fixed' },
+      { status: 201, statusText: 'Created' },
+    );
+    await reloadWith(reply([{ ...log4shell, fixed: true, overdue: false }]));
+
+    expect(page.textContent).toContain('Marked CVE-2021-44228 as fixed.');
+    expect(page.querySelector('#fix-panel')).toBeNull();
+  });
+
+  it('should check the software again once the version is changed', async () => {
+    const page = await show(reply([log4shell]));
+    await openFix(page);
+
+    const box = page.querySelector<HTMLInputElement>('#fix-version')!;
+    box.value = '2.17.1';
+    box.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    press('Change my version');
+    http.expectOne('/api/v1/users/me/assets').flush([
+      {
+        _id: log4shell.asset_id,
+        vendor: 'Apache',
+        product: 'Log4j2',
+        version: '2.14.1',
+        importance: 3,
+        internet_facing: true,
+        added_on: '2026-12-08',
+      },
+    ]);
+    const change = await vi.waitFor(() =>
+      http.expectOne(`/api/v1/users/me/assets/${log4shell.asset_id}`),
+    );
+    expect(change.request.method).toBe('PUT');
+    change.flush({ url: `/api/v1/users/me/assets/${log4shell.asset_id}` });
+    await reloadWith(reply([{ ...log4shell, version: '2.17.1', version_status: 'unknown' }]));
+
+    expect(page.textContent).toContain('Changed 1 row of Apache Log4j2 to version 2.17.1.');
+    expect(page.querySelector('#fix-panel')).toBeNull();
+    expect(document.activeElement?.id).toBe('exposure-heading');
   });
 });

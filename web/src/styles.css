@@ -297,6 +297,14 @@ main[tabindex='-1']:focus {
   overflow-wrap: anywhere;
 }
 
+/* How to fix opens under its row; it stays in view while the table scrolls sideways */
+.fix-panel {
+  display: block;
+  position: sticky;
+  left: 0;
+  max-width: calc(100vw - 3rem);
+}
+
 /* a short box for a 6 digit code */
 .code-input {
   max-width: 10rem;

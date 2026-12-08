@@ -100,6 +100,7 @@
       </thead>
       <tbody>
         @for (row of data.results; track row.cve_id + row.asset_id) {
+          @let open = openFix() === row.cve_id + row.asset_id;
           <tr>
             <td class="fw-semibold">{{ row.priority | number: '1.1-1' }}</td>
             <td>
@@ -145,20 +146,45 @@
               </ul>
             </td>
             <td>
-              <button
-                class="btn btn-outline-light btn-sm text-nowrap"
-                type="button"
-                [disabled]="changing() === row.cve_id"
-                (click)="setFixed(row, !row.fixed)"
-              >
-                @if (row.fixed) {
-                  Unmark<span class="visually-hidden"> {{ row.cve_id }} as fixed</span>
-                } @else {
-                  Mark as fixed<span class="visually-hidden"> {{ row.cve_id }}</span>
-                }
-              </button>
+              <div class="d-flex gap-2">
+                <button
+                  class="btn btn-outline-light btn-sm text-nowrap"
+                  type="button"
+                  [disabled]="changing() === row.cve_id"
+                  (click)="setFixed(row, !row.fixed)"
+                >
+                  @if (row.fixed) {
+                    Unmark<span class="visually-hidden"> {{ row.cve_id }} as fixed</span>
+                  } @else {
+                    Mark as fixed<span class="visually-hidden"> {{ row.cve_id }}</span>
+                  }
+                </button>
+                <button
+                  class="btn btn-outline-light btn-sm text-nowrap"
+                  type="button"
+                  [attr.aria-expanded]="open"
+                  [attr.aria-controls]="open ? 'fix-panel' : null"
+                  (click)="toggleFix(row)"
+                >
+                  How to fix<span class="visually-hidden"> {{ row.cve_id }}</span>
+                </button>
+              </div>
             </td>
           </tr>
+          @if (open) {
+            <tr>
+              <td id="fix-panel" colspan="9">
+                <app-fix-panel
+                  [row]="row"
+                  [vulnerability]="details().get(row.cve_id)"
+                  [failed]="failedCve() === row.cve_id"
+                  (retry)="loadDetails(row.cve_id)"
+                  (markFixed)="setFixed(row, true)"
+                  (changed)="reloadWith($event)"
+                />
+              </td>
+            </tr>
+          }
         }
       </tbody>
     </table>

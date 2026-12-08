@@ -3,7 +3,7 @@ import { inject, Injectable, resource } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { Page } from '../../shared/models/page';
 import { Vulnerability } from '../../shared/models/vulnerability';
-import { CHROMIUM, Search, SoftwareMapEntry } from './software-map';
+import { CHROMIUM, Search, SOFTWARE_MAP, SoftwareMapEntry } from './software-map';
 
 const API = '/api/v1';
 // the most the API sends in one page
@@ -26,16 +26,25 @@ export function canMatch(name: CatalogueName): boolean {
   return name.vendor === name.vendor.trim() && name.product === name.product.trim();
 }
 
+function inSearch(search: Search, name: { vendor: string; product: string }): boolean {
+  return (
+    search.vendor === name.vendor &&
+    name.product.toLowerCase().includes(search.product.toLowerCase())
+  );
+}
+
 export function namesFor(searches: Search[], names: CatalogueName[]): CatalogueName[] {
   return names.filter(
-    (name) =>
-      canMatch(name) &&
-      searches.some(
-        (search) =>
-          search.vendor === name.vendor &&
-          name.product.toLowerCase().includes(search.product.toLowerCase()),
-      ),
+    (name) => canMatch(name) && searches.some((search) => inSearch(search, name)),
   );
+}
+
+// the program a row of My software belongs to, as Knight adds one row per CISA name
+export function mapEntryForProduct(name: {
+  vendor: string;
+  product: string;
+}): SoftwareMapEntry | undefined {
+  return SOFTWARE_MAP.find((entry) => entry.searches.some((search) => inSearch(search, name)));
 }
 
 // a program's own names at its version; a browser built on Chromium also gets

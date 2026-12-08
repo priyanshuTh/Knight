@@ -18,7 +18,13 @@ import { rememberFocus } from '../../../core/focus/remember-focus';
 import { Loader } from '../../../shared/loader/loader';
 import { ExposureRow, VersionStatus } from '../../../shared/models/exposure';
 import { Page } from '../../../shared/models/page';
-import { Severity, SEVERITY_WORDS, severityOf } from '../../../shared/models/vulnerability';
+import {
+  Severity,
+  SEVERITY_WORDS,
+  severityOf,
+  Vulnerability,
+} from '../../../shared/models/vulnerability';
+import { FixPanel } from '../fix-panel/fix-panel';
 
 const API = '/api/v1';
 
@@ -64,7 +70,7 @@ const VERSION_WORDS: Record<VersionStatus, string> = {
 };
 
 @Component({
-  imports: [DecimalPipe, FormField, FormRoot, Loader, PercentPipe, RouterLink],
+  imports: [DecimalPipe, FixPanel, FormField, FormRoot, Loader, PercentPipe, RouterLink],
   selector: 'app-exposure-report',
   templateUrl: './exposure-report.html',
 })
@@ -144,14 +150,43 @@ export class ExposureReport {
     } finally {
       this.changing.set(null);
     }
-    this.message.set(
+    this.reloadWith(
       fixed ? `Marked ${row.cve_id} as fixed.` : `${row.cve_id} is no longer marked as fixed.`,
     );
+  }
+
+  // the rows move down or off the page, so their buttons can't keep focus
+  protected reloadWith(message: string): void {
+    this.openFix.set('');
+    this.message.set(message);
     this.report.reload();
-    // the row moves down or off the page, so its button can't keep focus
     afterNextRender(() => this.document.getElementById('exposure-heading')?.focus(), {
       injector: this.injector,
     });
+  }
+
+  // the row whose How to fix panel is open, and each flaw once it has loaded
+  protected openFix = signal('');
+  protected details = signal(new Map<string, Vulnerability>());
+  protected failedCve = signal('');
+
+  protected toggleFix(row: ExposureRow): void {
+    const key = row.cve_id + row.asset_id;
+    this.openFix.set(this.openFix() === key ? '' : key);
+    if (this.openFix() && !this.details().has(row.cve_id)) {
+      this.loadDetails(row.cve_id);
+    }
+  }
+
+  protected async loadDetails(cveId: string): Promise<void> {
+    this.failedCve.set('');
+    try {
+      const url = `${API}/vulnerabilities/${encodeURIComponent(cveId)}`;
+      const vulnerability = await firstValueFrom(this.http.get<Vulnerability>(url));
+      this.details.update((details) => new Map(details).set(cveId, vulnerability));
+    } catch {
+      this.failedCve.set(cveId);
+    }
   }
 
   protected clear(): void {
