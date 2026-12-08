@@ -108,6 +108,12 @@ main[tabindex='-1']:focus {
   border-radius: 6px;
 }
 
+/* lights up under the pointer, or while something in it has focus */
+.knight-panel:hover,
+.knight-panel:focus-within {
+  box-shadow: 0 0 18px rgb(95 212 232 / 12%);
+}
+
 /* via bootstrap's button vars so focus and active states work too */
 .btn-silver {
   --bs-btn-color: #0a0a0c;
@@ -369,9 +375,89 @@ main[tabindex='-1']:focus {
   border-radius: 50%;
 }
 
+/* motion, only for people who haven't asked their system for less */
 @media (prefers-reduced-motion: no-preference) {
   .btn.sending::before {
     animation: knight-spin 0.75s linear infinite;
+  }
+
+  /* the page the router puts in main */
+  main > router-outlet + * {
+    display: block;
+    animation: knight-fade 0.25s ease-out;
+  }
+
+  .knight-panel {
+    transition: box-shadow 0.2s ease-out;
+  }
+
+  /* rows come in one after another; past the eighth, all at once */
+  tbody tr {
+    animation: knight-rise 0.3s ease-out both;
+  }
+
+  tbody tr:nth-child(2) {
+    animation-delay: 30ms;
+  }
+
+  tbody tr:nth-child(3) {
+    animation-delay: 60ms;
+  }
+
+  tbody tr:nth-child(4) {
+    animation-delay: 90ms;
+  }
+
+  tbody tr:nth-child(5) {
+    animation-delay: 120ms;
+  }
+
+  tbody tr:nth-child(6) {
+    animation-delay: 150ms;
+  }
+
+  tbody tr:nth-child(7) {
+    animation-delay: 180ms;
+  }
+
+  tbody tr:nth-child(n + 8) {
+    animation-delay: 210ms;
+  }
+
+  .bar,
+  .progress-bar {
+    transform-origin: left center;
+    animation: knight-grow 0.6s ease-out both;
+  }
+
+  .status-dot {
+    animation: knight-pulse 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes knight-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes knight-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes knight-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes knight-pulse {
+  50% {
+    opacity: 0.5;
+    box-shadow: 0 0 2px var(--knight-cyan);
   }
 }
 

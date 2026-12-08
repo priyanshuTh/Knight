@@ -43,13 +43,13 @@
     <div class="col-md-4">
       <div class="knight-panel p-3">
         <p class="small text-body-secondary mb-1">Known exploited</p>
-        <p class="knight-title fs-2 mb-0">{{ s.total }}</p>
+        <p class="knight-title fs-2 mb-0" [appCountUp]="s.total"></p>
       </div>
     </div>
     <div class="col-md-4">
       <div class="knight-panel p-3">
         <p class="small text-body-secondary mb-1">Used in ransomware</p>
-        <p class="knight-title fs-2 mb-0">{{ s.ransomware }}</p>
+        <p class="knight-title fs-2 mb-0" [appCountUp]="s.ransomware"></p>
       </div>
     </div>
     <div class="col-md-4">

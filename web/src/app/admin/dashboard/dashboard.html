@@ -16,13 +16,13 @@
     <div class="col-sm-6 col-xl-4">
       <div class="knight-panel p-3">
         <p class="small text-body-secondary mb-1">Vulnerabilities</p>
-        <p class="knight-title fs-2 mb-0">{{ s.total | number }}</p>
+        <p class="knight-title fs-2 mb-0" [appCountUp]="s.total" grouped></p>
       </div>
     </div>
     <div class="col-sm-6 col-xl-4">
       <div class="knight-panel p-3">
         <p class="small text-body-secondary mb-1">Used in ransomware</p>
-        <p class="knight-title fs-2 mb-0">{{ s.ransomware | number }}</p>
+        <p class="knight-title fs-2 mb-0" [appCountUp]="s.ransomware" grouped></p>
       </div>
     </div>
   }
@@ -30,7 +30,7 @@
     <div class="col-sm-6 col-xl-4">
       <div class="knight-panel p-3">
         <p class="small text-body-secondary mb-1">Users</p>
-        <p class="knight-title fs-2 mb-0">{{ users.value().total | number }}</p>
+        <p class="knight-title fs-2 mb-0" [appCountUp]="users.value().total" grouped></p>
       </div>
     </div>
   }

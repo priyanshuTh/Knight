@@ -1,6 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { Component, computed } from '@angular/core';
+import { CountUp } from '../../shared/count-up/count-up';
 import { ErrorState } from '../../shared/error-state/error-state';
 import { Loader } from '../../shared/loader/loader';
 import { Page } from '../../shared/models/page';
@@ -15,7 +16,7 @@ interface Summary {
 }
 
 @Component({
-  imports: [DecimalPipe, ErrorState, Loader],
+  imports: [CountUp, DecimalPipe, ErrorState, Loader],
   selector: 'app-dashboard',
   templateUrl: './dashboard.html',
 })
