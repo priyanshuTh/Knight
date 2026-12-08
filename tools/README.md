@@ -12,11 +12,11 @@ name: `python tools/list_installed_software.py Desktop/my_software.txt`.
 
 ## What it reads
 
-| System | Where the list comes from |
-|---|---|
+| System  | Where the list comes from                                                                                                                                                                      |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Windows | The registry's Uninstall keys, the list behind Settings > Apps: 64-bit and 32-bit programs for every user, then yours. It leaves out parts of Windows and updates, and adds the Windows build. |
-| macOS | Each app in `/Applications` and `~/Applications`, with the version from its `Info.plist`, then the macOS version. |
-| Linux | Installed packages from `dpkg-query` (Debian, Ubuntu) or `rpm` (Fedora, Red Hat), then the kernel version. |
+| macOS   | Each app in `/Applications` and `~/Applications`, with the version from its `Info.plist`, then the macOS version.                                                                              |
+| Linux   | Installed packages from `dpkg-query` (Debian, Ubuntu) or `rpm` (Fedora, Red Hat), then the kernel version.                                                                                     |
 
 ## What it never does
 
