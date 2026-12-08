@@ -8,6 +8,7 @@ import { TestBed } from '@angular/core/testing';
 import { NavigationEnd, provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { filter, firstValueFrom } from 'rxjs';
+import { OverdueCount } from '../../../core/exposure/overdue-count';
 import { ExposureRow } from '../../../shared/models/exposure';
 import { Page } from '../../../shared/models/page';
 import { Vulnerability } from '../../../shared/models/vulnerability';
@@ -72,9 +73,14 @@ describe('ExposureReport', () => {
     return { page, page_size: 10, pages, total: results.length, results };
   }
 
+  // the header's count of overdue rows
+  const recount = vi.fn();
+
   beforeEach(async () => {
+    recount.mockClear();
     TestBed.configureTestingModule({
       providers: [
+        { provide: OverdueCount, useValue: { recount } },
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([{ path: 'my/exposure', component: ExposureReport }]),
@@ -303,6 +309,8 @@ describe('ExposureReport', () => {
     const page = await show(reply([log4shell]));
 
     press('Mark as fixed');
+    harness.detectChanges();
+    expect(page.querySelector('tbody button')?.classList).toContain('sending');
     const request = http.expectOne('/api/v1/users/me/fixed/CVE-2021-44228');
     expect(request.request.method).toBe('PUT');
     request.flush(
@@ -314,6 +322,7 @@ describe('ExposureReport', () => {
     expect(page.textContent).toContain('Marked CVE-2021-44228 as fixed.');
     expect(page.querySelector('tbody button')?.textContent).toContain('Unmark');
     expect(document.activeElement?.id).toBe('exposure-heading');
+    expect(recount).toHaveBeenCalledTimes(1);
   });
 
   it('should unmark a fixed match', async () => {
@@ -326,6 +335,7 @@ describe('ExposureReport', () => {
     await reloadWith(reply([log4shell]));
 
     expect(page.textContent).toContain('CVE-2021-44228 is no longer marked as fixed.');
+    expect(recount).toHaveBeenCalledTimes(1);
     expect(page.querySelector('tbody button')?.textContent).toContain('Mark as fixed');
   });
 
@@ -345,6 +355,7 @@ describe('ExposureReport', () => {
 
     expect(page.querySelector('[role="alert"]')?.textContent).toContain(message);
     expect(button.disabled).toBe(false);
+    expect(recount).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(button);
   });
 
@@ -456,7 +467,28 @@ describe('ExposureReport', () => {
     await reloadWith(reply([{ ...log4shell, version: '2.17.1', version_status: 'unknown' }]));
 
     expect(page.textContent).toContain('Changed 1 row of Apache Log4j2 to version 2.17.1.');
+    expect(recount).toHaveBeenCalledTimes(1);
     expect(page.querySelector('#fix-panel')).toBeNull();
     expect(document.activeElement?.id).toBe('exposure-heading');
+  });
+
+  it('should offer to try again when the report does not load', async () => {
+    (await open('/my/exposure')).flush(
+      { error: 'down' },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+    await harness.fixture.whenStable();
+    const page = harness.routeNativeElement as HTMLElement;
+    expect(page.textContent).toContain("Knight couldn't load your matches.");
+    expect(page.querySelector('[role="alert"]')).toBeNull();
+
+    [...page.querySelectorAll('button')]
+      .find((b) => b.textContent?.trim() === 'Try again')!
+      .click();
+    TestBed.tick();
+    http.expectOne((req) => req.url === '/api/v1/users/me/exposure').flush(reply([log4shell]));
+    await harness.fixture.whenStable();
+
+    expect(page.querySelectorAll('tbody tr').length).toBe(1);
   });
 });

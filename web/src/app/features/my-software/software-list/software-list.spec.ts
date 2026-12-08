@@ -6,6 +6,7 @@ import {
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { OverdueCount } from '../../../core/exposure/overdue-count';
 import { Asset } from '../../../shared/models/asset';
 import { CpeName } from '../../../shared/models/cpe-name';
 import { Page } from '../../../shared/models/page';
@@ -25,10 +26,19 @@ describe('SoftwareList', () => {
     added_on: '2026-10-25',
   };
 
+  // the header's count of overdue rows
+  const recount = vi.fn();
+
   beforeEach(async () => {
+    recount.mockClear();
     await TestBed.configureTestingModule({
       imports: [SoftwareList],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: OverdueCount, useValue: { recount } },
+      ],
     }).compileComponents();
 
     http = TestBed.inject(HttpTestingController);
@@ -179,6 +189,11 @@ describe('SoftwareList', () => {
     page.querySelector<HTMLInputElement>('#internet-facing')!.click();
     await fixture.whenStable();
     press(page, 'Add software');
+    // a browser draws the sending button before any reply can come
+    fixture.detectChanges();
+    const adding = page.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(adding.textContent?.trim()).toBe('Adding…');
+    expect(adding.classList).toContain('sending');
 
     const request = http.expectOne('/api/v1/users/me/assets');
     expect(request.request.method).toBe('POST');
@@ -206,6 +221,7 @@ describe('SoftwareList', () => {
     expect(page.querySelector<HTMLSelectElement>('#importance')!.value).toBe('2');
     expect(page.querySelector<HTMLInputElement>('#internet-facing')!.checked).toBe(false);
     expect(page.querySelector('.is-invalid')).toBeNull();
+    expect(recount).toHaveBeenCalledTimes(1);
   });
 
   it('should leave out a version that was not given', async () => {
@@ -404,6 +420,7 @@ describe('SoftwareList', () => {
     expect(page.querySelector('#edit-version')).toBeNull();
     expect(page.querySelector('tbody')?.textContent).toContain('2.17.1');
     expect(page.querySelector('[role="status"]')?.textContent).toContain('Saved Apache Log4j2.');
+    expect(recount).toHaveBeenCalledTimes(1);
     expect(document.activeElement?.id).toBe(`edit-${log4j._id}`);
   });
 
@@ -468,6 +485,7 @@ describe('SoftwareList', () => {
 
     expect(page.querySelector('table')).toBeNull();
     expect(page.querySelector('[role="status"]')?.textContent).toContain('Deleted Apache Log4j2.');
+    expect(recount).toHaveBeenCalledTimes(1);
     expect(document.activeElement?.id).toBe('my-software-heading');
   });
 
@@ -486,5 +504,60 @@ describe('SoftwareList', () => {
     expect(page.querySelector('[role="alert"]')?.textContent).toContain(message);
     expect(page.querySelector('[role="group"]')).not.toBeNull();
     expect(document.activeElement).toBe(confirm);
+  });
+
+  it('should offer to try again when the software does not load', async () => {
+    TestBed.tick();
+    http
+      .expectOne('/api/v1/users/me/assets')
+      .flush({ error: 'down' }, { status: 503, statusText: 'Service Unavailable' });
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.textContent).toContain("Knight couldn't load your software.");
+
+    press(page, 'Try again');
+    await load([log4j]);
+
+    expect(page.querySelectorAll('tbody tr').length).toBe(1);
+    expect(page.textContent).not.toContain('Try again');
+  });
+
+  it('should offer the filter only once there is software', async () => {
+    const page = await load([]);
+
+    expect(page.querySelector('#software-filter')).toBeNull();
+  });
+
+  it('should filter the list by vendor, product or version', async () => {
+    const v8: Asset = {
+      ...log4j,
+      _id: '6ae0e5fce82f7e034228eb02',
+      vendor: 'Google',
+      product: 'Chromium V8',
+      version: '131.0.6778.86',
+    };
+    const page = await load([log4j, v8]);
+
+    await fill(page, 'software-filter', 'v8 google');
+
+    const vendors = [...page.querySelectorAll('tbody tr')].map((tr) => tr.firstChild?.textContent);
+    expect(vendors).toEqual(['Google']);
+    expect(page.querySelector('app-list-filter [role="status"]')?.textContent?.trim()).toBe(
+      'Showing 1 of 2',
+    );
+    await fill(page, 'software-filter', '2.14');
+    expect(page.querySelectorAll('tbody tr').length).toBe(1);
+    expect(page.querySelector('tbody td')?.textContent).toBe('Apache');
+  });
+
+  it('should say when nothing matches the filter', async () => {
+    const page = await load([log4j]);
+
+    await fill(page, 'software-filter', 'oracle');
+
+    expect(page.querySelector('table')).toBeNull();
+    expect(page.querySelector('app-empty-state')?.textContent).toContain(
+      'No software matches “oracle”.',
+    );
   });
 });

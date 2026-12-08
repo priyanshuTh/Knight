@@ -9,6 +9,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Auth, User } from '../../../core/auth/auth';
 import { ErrorMessage } from '../../../core/errors/error-message';
+import { OverdueCount } from '../../../core/exposure/overdue-count';
 import { CatalogueName } from '../catalogue-names';
 import { FindMySoftware } from './find-my-software';
 
@@ -48,8 +49,12 @@ describe('FindMySoftware', () => {
     });
   }
 
+  // the header's count of overdue rows
+  const recount = vi.fn();
+
   beforeEach(async () => {
     user.set(null);
+    recount.mockClear();
     useBrowser('Microsoft Edge', '131.0.2903.86');
     await TestBed.configureTestingModule({
       imports: [FindMySoftware],
@@ -58,6 +63,7 @@ describe('FindMySoftware', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         { provide: Auth, useValue: { user, isAdmin: signal(false), logout: vi.fn() } },
+        { provide: OverdueCount, useValue: { recount } },
       ],
     }).compileComponents();
 
@@ -156,6 +162,7 @@ describe('FindMySoftware', () => {
     const edge = await answer(201);
     await fixture.whenStable();
     expect(addButton(page).textContent?.trim()).toBe('Adding 2 of 3…');
+    expect(addButton(page).classList).toContain('sending');
     const engine = await answer(201);
     const windows = await answer(409, { error: 'you already have Microsoft Windows' });
     await fixture.whenStable();
@@ -171,6 +178,7 @@ describe('FindMySoftware', () => {
     expect(summary.textContent).toContain('Added 2 to My software. 1 was already there.');
     expect(summary.querySelector('a')!.getAttribute('href')).toBe('/my/exposure');
     expect(document.activeElement).toBe(summary);
+    expect(recount).toHaveBeenCalledTimes(1);
   });
 
   it('should send what the user changed and leave out what they untick', async () => {
@@ -246,7 +254,7 @@ describe('FindMySoftware', () => {
     const banner = TestBed.inject(ErrorMessage);
     banner.show('Knight is not answering, so try again in a moment');
 
-    expect(page.textContent).toContain("Knight can't load CISA's names");
+    expect(page.textContent).toContain("Knight couldn't load CISA's names.");
     expect(page.querySelector('section')).toBeNull();
     [...page.querySelectorAll('button')].find((b) => b.textContent?.includes('Try again'))!.click();
     TestBed.tick();

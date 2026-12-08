@@ -14,7 +14,10 @@ import { form, FormField, FormRoot } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formError } from '../../../core/errors/error-interceptor';
+import { OverdueCount } from '../../../core/exposure/overdue-count';
 import { rememberFocus } from '../../../core/focus/remember-focus';
+import { EmptyState } from '../../../shared/empty-state/empty-state';
+import { ErrorState } from '../../../shared/error-state/error-state';
 import { Loader } from '../../../shared/loader/loader';
 import { ExposureRow, VersionStatus } from '../../../shared/models/exposure';
 import { Page } from '../../../shared/models/page';
@@ -70,7 +73,17 @@ const VERSION_WORDS: Record<VersionStatus, string> = {
 };
 
 @Component({
-  imports: [DecimalPipe, FixPanel, FormField, FormRoot, Loader, PercentPipe, RouterLink],
+  imports: [
+    DecimalPipe,
+    EmptyState,
+    ErrorState,
+    FixPanel,
+    FormField,
+    FormRoot,
+    Loader,
+    PercentPipe,
+    RouterLink,
+  ],
   selector: 'app-exposure-report',
   templateUrl: './exposure-report.html',
 })
@@ -80,6 +93,7 @@ export class ExposureReport {
   private http = inject(HttpClient);
   private injector = inject(Injector);
   private document = inject(DOCUMENT);
+  private overdueCount = inject(OverdueCount);
 
   protected severityOf = severityOf;
   protected severityWords = SEVERITY_WORDS;
@@ -160,6 +174,7 @@ export class ExposureReport {
     this.openFix.set('');
     this.message.set(message);
     this.report.reload();
+    this.overdueCount.recount();
     afterNextRender(() => this.document.getElementById('exposure-heading')?.focus(), {
       injector: this.injector,
     });

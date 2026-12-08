@@ -1,5 +1,6 @@
 <img class="admin-banner mb-4" src="media/admin-banner.jpg" alt="" width="1920" height="400" />
 <h1 class="mb-3">Dashboard</h1>
+<p class="text-body-secondary">The catalogue and its members at a glance.</p>
 
 <p class="text-body-secondary" role="status">
   @if (loading()) {
@@ -7,19 +8,21 @@
   }
 </p>
 
+<app-error-state [resources]="[summary, severity, users]" what="the dashboard" />
+
 <div class="row g-3 mb-4">
   @if (summary.hasValue()) {
     @let s = summary.value();
     <div class="col-sm-6 col-xl-4">
       <div class="knight-panel p-3">
         <p class="small text-body-secondary mb-1">Vulnerabilities</p>
-        <p class="knight-title fs-2 mb-0">{{ s.total | number }}</p>
+        <p class="knight-title fs-2 mb-0" [appCountUp]="s.total" grouped></p>
       </div>
     </div>
     <div class="col-sm-6 col-xl-4">
       <div class="knight-panel p-3">
         <p class="small text-body-secondary mb-1">Used in ransomware</p>
-        <p class="knight-title fs-2 mb-0">{{ s.ransomware | number }}</p>
+        <p class="knight-title fs-2 mb-0" [appCountUp]="s.ransomware" grouped></p>
       </div>
     </div>
   }
@@ -27,7 +30,7 @@
     <div class="col-sm-6 col-xl-4">
       <div class="knight-panel p-3">
         <p class="small text-body-secondary mb-1">Users</p>
-        <p class="knight-title fs-2 mb-0">{{ users.value().total | number }}</p>
+        <p class="knight-title fs-2 mb-0" [appCountUp]="users.value().total" grouped></p>
       </div>
     </div>
   }

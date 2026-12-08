@@ -1,0 +1,15 @@
+@if (failed().length) {
+  <div class="knight-panel p-4 text-center mb-4">
+    <p>Knight couldn't load {{ what() }}.</p>
+    <button
+      #button
+      class="btn btn-outline-light btn-sm"
+      type="button"
+      [disabled]="retrying()"
+      [class.sending]="retrying()"
+      (click)="tryAgain()"
+    >
+      {{ retrying() ? 'Trying again…' : 'Try again' }}
+    </button>
+  </div>
+}

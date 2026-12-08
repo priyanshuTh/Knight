@@ -17,153 +17,169 @@
   <div class="alert alert-danger" role="alert">{{ changeProblem() }}</div>
 }
 
+<app-error-state [resources]="[software]" what="your software" />
+
 @if (software.hasValue()) {
   @let assets = software.value();
   @if (assets.length) {
-    <div class="table-responsive knight-panel">
-      <table class="table align-middle mb-0">
-        <thead>
-          <tr>
-            <th>Vendor</th>
-            <th>Product</th>
-            <th>Version</th>
-            <th>Importance</th>
-            <th>Internet facing</th>
-            <th>Added</th>
-            <th><span class="visually-hidden">Actions</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (asset of assets; track asset._id) {
+    <app-list-filter
+      inputId="software-filter"
+      label="Filter by vendor, product or version"
+      [shown]="filtered().length"
+      [total]="assets.length"
+      [text]="filter()"
+      (textChange)="filter.set($event)"
+    />
+    @if (filtered().length) {
+      <div class="table-responsive knight-panel">
+        <table class="table align-middle mb-0">
+          <thead>
             <tr>
-              <td>{{ asset.vendor }}</td>
-              <td>{{ asset.product }}</td>
-              @if (editing()?._id === asset._id) {
-                <td colspan="5">
-                  <form class="d-flex flex-wrap align-items-end gap-3" [formRoot]="editForm">
-                    <div>
-                      <label class="form-label small" for="edit-version">Version</label>
-                      <input
-                        id="edit-version"
-                        class="form-control form-control-sm"
-                        autocomplete="off"
-                        aria-describedby="edit-version-help"
-                        [formField]="editForm.version"
-                      />
-                      <div id="edit-version-help" class="form-text">
-                        Leave it blank to keep the current one.
-                      </div>
-                    </div>
-                    <div>
-                      <label class="form-label small" for="edit-importance">Importance</label>
-                      <select
-                        id="edit-importance"
-                        class="form-select form-select-sm"
-                        [formField]="editForm.importance"
-                      >
-                        <option value="1">Low</option>
-                        <option value="2">Medium</option>
-                        <option value="3">High</option>
-                      </select>
-                    </div>
-                    <div class="form-check mb-2">
-                      <input
-                        id="edit-internet-facing"
-                        class="form-check-input"
-                        type="checkbox"
-                        [formField]="editForm.internet_facing"
-                      />
-                      <label class="form-check-label" for="edit-internet-facing">
-                        Faces the internet
-                      </label>
-                    </div>
-                    <div class="d-flex gap-2 mb-1">
-                      <button
-                        class="btn btn-silver btn-sm"
-                        type="submit"
-                        [disabled]="editForm().submitting()"
-                      >
-                        {{ editForm().submitting() ? 'Saving…' : 'Save' }}
-                      </button>
-                      <button
-                        class="btn btn-outline-light btn-sm"
-                        type="button"
-                        (click)="cancelEdit(asset)"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </form>
-                </td>
-              } @else {
-                <td>{{ asset.version ?? 'Not given' }}</td>
-                <td>{{ importanceWords[asset.importance] }}</td>
-                <td>{{ asset.internet_facing ? 'Yes' : 'No' }}</td>
-                <td>{{ asset.added_on }}</td>
-                <td>
-                  @if (confirming()?._id === asset._id) {
-                    <div
-                      class="d-flex flex-wrap align-items-center gap-2"
-                      role="group"
-                      aria-labelledby="confirm-question"
-                    >
-                      <span id="confirm-question"
-                        >Delete {{ asset.vendor }} {{ asset.product }}?</span
-                      >
-                      <button
-                        id="confirm-delete"
-                        class="btn btn-danger btn-sm"
-                        type="button"
-                        [disabled]="deleting()"
-                        (click)="remove(asset)"
-                      >
-                        {{ deleting() ? 'Deleting…' : 'Delete' }}
-                      </button>
-                      <button
-                        class="btn btn-outline-light btn-sm"
-                        type="button"
-                        (click)="keep(asset)"
-                      >
-                        Keep
-                      </button>
-                    </div>
-                  } @else {
-                    <div class="d-flex gap-2">
-                      <button
-                        id="edit-{{ asset._id }}"
-                        class="btn btn-outline-light btn-sm"
-                        type="button"
-                        (click)="edit(asset)"
-                      >
-                        Edit<span class="visually-hidden">
-                          {{ asset.vendor }} {{ asset.product }}</span
-                        >
-                      </button>
-                      <button
-                        id="delete-{{ asset._id }}"
-                        class="btn btn-outline-light btn-sm"
-                        type="button"
-                        (click)="askToDelete(asset)"
-                      >
-                        Delete<span class="visually-hidden">
-                          {{ asset.vendor }} {{ asset.product }}</span
-                        >
-                      </button>
-                    </div>
-                  }
-                </td>
-              }
+              <th>Vendor</th>
+              <th>Product</th>
+              <th>Version</th>
+              <th>Importance</th>
+              <th>Internet facing</th>
+              <th>Added</th>
+              <th><span class="visually-hidden">Actions</span></th>
             </tr>
-          }
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            @for (asset of filtered(); track asset._id) {
+              <tr>
+                <td>{{ asset.vendor }}</td>
+                <td>{{ asset.product }}</td>
+                @if (editing()?._id === asset._id) {
+                  <td colspan="5">
+                    <form class="d-flex flex-wrap align-items-end gap-3" [formRoot]="editForm">
+                      <div>
+                        <label class="form-label small" for="edit-version">Version</label>
+                        <input
+                          id="edit-version"
+                          class="form-control form-control-sm"
+                          autocomplete="off"
+                          aria-describedby="edit-version-help"
+                          [formField]="editForm.version"
+                        />
+                        <div id="edit-version-help" class="form-text">
+                          Leave it blank to keep the current one.
+                        </div>
+                      </div>
+                      <div>
+                        <label class="form-label small" for="edit-importance">Importance</label>
+                        <select
+                          id="edit-importance"
+                          class="form-select form-select-sm"
+                          [formField]="editForm.importance"
+                        >
+                          <option value="1">Low</option>
+                          <option value="2">Medium</option>
+                          <option value="3">High</option>
+                        </select>
+                      </div>
+                      <div class="form-check mb-2">
+                        <input
+                          id="edit-internet-facing"
+                          class="form-check-input"
+                          type="checkbox"
+                          [formField]="editForm.internet_facing"
+                        />
+                        <label class="form-check-label" for="edit-internet-facing">
+                          Faces the internet
+                        </label>
+                      </div>
+                      <div class="d-flex gap-2 mb-1">
+                        <button
+                          class="btn btn-silver btn-sm"
+                          type="submit"
+                          [disabled]="editForm().submitting()"
+                          [class.sending]="editForm().submitting()"
+                        >
+                          {{ editForm().submitting() ? 'Saving…' : 'Save' }}
+                        </button>
+                        <button
+                          class="btn btn-outline-light btn-sm"
+                          type="button"
+                          (click)="cancelEdit(asset)"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  </td>
+                } @else {
+                  <td>{{ asset.version ?? 'Not given' }}</td>
+                  <td>{{ importanceWords[asset.importance] }}</td>
+                  <td>{{ asset.internet_facing ? 'Yes' : 'No' }}</td>
+                  <td>{{ asset.added_on }}</td>
+                  <td>
+                    @if (confirming()?._id === asset._id) {
+                      <div
+                        class="d-flex flex-wrap align-items-center gap-2"
+                        role="group"
+                        aria-labelledby="confirm-question"
+                      >
+                        <span id="confirm-question"
+                          >Delete {{ asset.vendor }} {{ asset.product }}?</span
+                        >
+                        <button
+                          id="confirm-delete"
+                          class="btn btn-danger btn-sm"
+                          type="button"
+                          [disabled]="deleting()"
+                          [class.sending]="deleting()"
+                          (click)="remove(asset)"
+                        >
+                          {{ deleting() ? 'Deleting…' : 'Delete' }}
+                        </button>
+                        <button
+                          class="btn btn-outline-light btn-sm"
+                          type="button"
+                          (click)="keep(asset)"
+                        >
+                          Keep
+                        </button>
+                      </div>
+                    } @else {
+                      <div class="d-flex gap-2">
+                        <button
+                          id="edit-{{ asset._id }}"
+                          class="btn btn-outline-light btn-sm"
+                          type="button"
+                          (click)="edit(asset)"
+                        >
+                          Edit<span class="visually-hidden">
+                            {{ asset.vendor }} {{ asset.product }}</span
+                          >
+                        </button>
+                        <button
+                          id="delete-{{ asset._id }}"
+                          class="btn btn-outline-light btn-sm"
+                          type="button"
+                          (click)="askToDelete(asset)"
+                        >
+                          Delete<span class="visually-hidden">
+                            {{ asset.vendor }} {{ asset.product }}</span
+                          >
+                        </button>
+                      </div>
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <app-empty-state message="No software matches “{{ filter().trim() }}”." />
+    }
   } @else {
-    <p>
-      You haven't added any software yet.
-      <a routerLink="/find-my-software">Find my software</a> can start you off with this browser and
-      its system.
-    </p>
+    <app-empty-state
+      message="You haven't added any software yet. Add it below, or let Find my software start you off with this browser and its system."
+      actionText="Find my software"
+      actionLink="/find-my-software"
+    />
   }
 }
 
@@ -271,7 +287,12 @@
     Use the catalogue's names where you can, such as Apache and Log4j2, so Knight can match them.
   </p>
   <div class="d-flex flex-wrap align-items-center gap-3 mt-3">
-    <button class="btn btn-silver" type="submit" [disabled]="addForm().submitting()">
+    <button
+      class="btn btn-silver"
+      type="submit"
+      [disabled]="addForm().submitting()"
+      [class.sending]="addForm().submitting()"
+    >
       {{ addForm().submitting() ? 'Adding…' : 'Add software' }}
     </button>
     <p class="text-body-secondary mb-0" role="status">{{ message() }}</p>

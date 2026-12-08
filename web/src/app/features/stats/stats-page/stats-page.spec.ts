@@ -204,4 +204,29 @@ describe('StatsPage', () => {
       'No entries yet.',
     );
   });
+
+  it('should offer to try again for the reports that did not load', async () => {
+    TestBed.tick();
+    for (const [report, reply] of Object.entries(REPLIES)) {
+      const request = http.expectOne((req) => req.url === `/api/v1/stats/${report}`);
+      if (report === 'cwes') {
+        request.flush({ error: 'down' }, { status: 503, statusText: 'Service Unavailable' });
+      } else {
+        request.flush(reply);
+      }
+    }
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.textContent).toContain("Knight couldn't load the statistics.");
+
+    [...page.querySelectorAll('button')]
+      .find((b) => b.textContent?.trim() === 'Try again')!
+      .click();
+    TestBed.tick();
+    http.expectOne((req) => req.url === '/api/v1/stats/cwes').flush(REPLIES['cwes']);
+    await fixture.whenStable();
+
+    expect(rows(page, 'cwes-heading').length).toBe(2);
+    expect(page.textContent).not.toContain('Try again');
+  });
 });

@@ -150,4 +150,20 @@ describe('AccountPage', () => {
     expect(page.querySelector('[role="alert"]')?.textContent).toContain('too many requests');
     expect(page.textContent).not.toContain('Alert emails are off.');
   });
+
+  it('should offer to try again when the account does not load', async () => {
+    TestBed.tick();
+    http
+      .expectOne((req) => req.url === ME && req.method === 'GET')
+      .flush({ error: 'down' }, { status: 503, statusText: 'Service Unavailable' });
+    await fixture.whenStable();
+    expect(page.textContent).toContain("Knight couldn't load your account.");
+
+    [...page.querySelectorAll('button')]
+      .find((b) => b.textContent?.trim() === 'Try again')!
+      .click();
+    await load(aoife);
+
+    expect(page.querySelectorAll('dd').length).toBe(5);
+  });
 });

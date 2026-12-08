@@ -16,6 +16,8 @@
   <div class="alert alert-danger" role="alert">{{ problem() }}</div>
 }
 
+<app-error-state [resources]="[alerts]" what="your alerts" />
+
 @if (alerts.hasValue()) {
   @let page = alerts.value();
   @if (page.results.length) {
@@ -81,6 +83,7 @@
           class="btn btn-danger btn-sm"
           type="button"
           [disabled]="clearing()"
+          [class.sending]="clearing()"
           (click)="clear()"
         >
           {{ clearing() ? 'Clearing…' : 'Clear all' }}
@@ -98,9 +101,10 @@
       </button>
     }
   } @else {
-    <p>
-      You have no alerts. Knight checks <a routerLink="/my/software">your software</a> each time the
-      catalogue is updated.
-    </p>
+    <app-empty-state
+      message="You have no alerts. Knight checks your software each time the catalogue is updated."
+      actionText="Check My software"
+      actionLink="/my/software"
+    />
   }
 }

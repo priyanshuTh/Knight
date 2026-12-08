@@ -13,7 +13,8 @@ import {
 import { applyEach, form, FormField, FormRoot, maxLength } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { Auth } from '../../../core/auth/auth';
-import { ErrorMessage } from '../../../core/errors/error-message';
+import { OverdueCount } from '../../../core/exposure/overdue-count';
+import { ErrorState } from '../../../shared/error-state/error-state';
 import { Loader } from '../../../shared/loader/loader';
 import { addToMySoftware } from '../add-to-my-software';
 import { CatalogueNames, NameRow, rowsFor } from '../catalogue-names';
@@ -41,7 +42,7 @@ function mapEntryById(id: string): SoftwareMapEntry {
 }
 
 @Component({
-  imports: [FormField, FormRoot, ImportList, Loader, RouterLink],
+  imports: [ErrorState, FormField, FormRoot, ImportList, Loader, RouterLink],
   selector: 'app-find-my-software',
   templateUrl: './find-my-software.html',
 })
@@ -50,7 +51,7 @@ export class FindMySoftware {
   private http = inject(HttpClient);
   private injector = inject(Injector);
   private document = inject(DOCUMENT);
-  private errorMessage = inject(ErrorMessage);
+  private overdueCount = inject(OverdueCount);
 
   protected names = inject(CatalogueNames).names;
   protected device = resource({
@@ -85,11 +86,6 @@ export class FindMySoftware {
     { submission: { action: async (fields) => this.add(fields().value()) } },
   );
 
-  protected retry(): void {
-    this.errorMessage.clear();
-    this.names.reload();
-  }
-
   private async add(drafts: Draft[]): Promise<void> {
     this.problem.set('');
     this.summary.set('');
@@ -108,6 +104,7 @@ export class FindMySoftware {
     this.progress.set('');
     this.problem.set(added.problem);
     this.summary.set(added.summary);
+    this.overdueCount.recount();
     // the button that had focus was disabled while adding, so focus moves to the result
     afterNextRender(() => this.document.getElementById('find-summary')?.focus(), {
       injector: this.injector,

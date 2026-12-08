@@ -91,6 +91,13 @@ describe('Home', () => {
     expect(numbers()).toEqual(['1767', '300', 'n/a']);
   });
 
+  it('should end with your watch', async () => {
+    fakeVideo();
+    await open();
+
+    expect(page.querySelector('app-watch-summary h2')?.textContent).toBe('Your watch');
+  });
+
   it('should leave the numbers out when the API fails', async () => {
     fakeVideo();
     await open(false, true);
@@ -114,5 +121,22 @@ describe('Home', () => {
 
     expect(tries).toBe(1);
     expect(button().textContent?.trim()).toBe('Play video');
+  });
+
+  it('should offer to try again when the numbers do not load', async () => {
+    fakeVideo();
+    await open(false, true);
+    expect(page.textContent).toContain("Knight couldn't load the catalogue's numbers.");
+
+    [...page.querySelectorAll('button')]
+      .find((b) => b.textContent?.trim() === 'Try again')!
+      .click();
+    TestBed.tick();
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/v1/stats/summary')
+      .flush({ total: 1767, ransomware: 300, average_cvss: null });
+    await fixture.whenStable();
+
+    expect(numbers()).toEqual(['1767', '300', 'n/a']);
   });
 });

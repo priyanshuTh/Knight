@@ -2,6 +2,7 @@ import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { formError } from '../../../core/errors/error-interceptor';
+import { ErrorState } from '../../../shared/error-state/error-state';
 import { Loader } from '../../../shared/loader/loader';
 import { IMPORTANCE_WORDS } from '../../../shared/models/asset';
 import { UserRecord } from '../../../shared/models/user';
@@ -9,7 +10,7 @@ import { UserRecord } from '../../../shared/models/user';
 const API = '/api/v1';
 
 @Component({
-  imports: [Loader, RouterLink],
+  imports: [ErrorState, Loader, RouterLink],
   selector: 'app-user-detail',
   templateUrl: './user-detail.html',
 })

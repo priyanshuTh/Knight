@@ -2,6 +2,7 @@ import { HttpParams, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { OverdueCount } from '../../../core/exposure/overdue-count';
 import { CatalogueName } from '../catalogue-names';
 import { ImportList } from './import-list';
 
@@ -18,10 +19,19 @@ describe('ImportList', () => {
     { vendor: 'RARLAB', product: 'WinRAR', flaws: 4 },
   ];
 
+  // the header's count of overdue rows
+  const recount = vi.fn();
+
   beforeEach(async () => {
+    recount.mockClear();
     await TestBed.configureTestingModule({
       imports: [ImportList],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: OverdueCount, useValue: { recount } },
+      ],
     }).compileComponents();
 
     http = TestBed.inject(HttpTestingController);
@@ -119,6 +129,7 @@ describe('ImportList', () => {
     const summary = page.querySelector<HTMLElement>('#import-summary')!;
     expect(summary.textContent).toContain('Added 3 to My software.');
     expect(document.activeElement).toBe(summary);
+    expect(recount).toHaveBeenCalledTimes(1);
   });
 
   it('should ask for a tick before adding', async () => {

@@ -14,6 +14,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Auth } from '../../../core/auth/auth';
 import { formError } from '../../../core/errors/error-interceptor';
+import { ErrorState } from '../../../shared/error-state/error-state';
 import { Loader } from '../../../shared/loader/loader';
 import { Page } from '../../../shared/models/page';
 import { UserSummary } from '../../../shared/models/user';
@@ -21,7 +22,7 @@ import { UserSummary } from '../../../shared/models/user';
 const API = '/api/v1';
 
 @Component({
-  imports: [DecimalPipe, Loader, RouterLink],
+  imports: [DecimalPipe, ErrorState, Loader, RouterLink],
   selector: 'app-user-list',
   templateUrl: './user-list.html',
 })

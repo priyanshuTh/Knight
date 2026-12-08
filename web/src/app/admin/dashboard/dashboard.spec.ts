@@ -105,4 +105,22 @@ describe('Dashboard', () => {
     expect(page.querySelector('section')?.textContent).not.toContain('No entries yet.');
     expect(status()).toBe('');
   });
+
+  it('should offer to try again for the reports that did not load', async () => {
+    http
+      .expectOne((req) => req.url === URLS['summary'])
+      .flush({ error: 'down' }, { status: 503, statusText: 'Service Unavailable' });
+    answer({}, 'summary');
+    await fixture.whenStable();
+    expect(page.textContent).toContain("Knight couldn't load the dashboard.");
+
+    [...page.querySelectorAll('button')]
+      .find((b) => b.textContent?.trim() === 'Try again')!
+      .click();
+    TestBed.tick();
+    http.expectOne((req) => req.url === URLS['summary']).flush(REPLIES['summary']);
+    await fixture.whenStable();
+
+    expect(tile('Vulnerabilities')).toBe('1,767');
+  });
 });

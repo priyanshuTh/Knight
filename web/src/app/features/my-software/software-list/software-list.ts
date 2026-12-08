@@ -13,7 +13,11 @@ import {
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formError } from '../../../core/errors/error-interceptor';
+import { OverdueCount } from '../../../core/exposure/overdue-count';
 import { rememberFocus } from '../../../core/focus/remember-focus';
+import { EmptyState } from '../../../shared/empty-state/empty-state';
+import { ErrorState } from '../../../shared/error-state/error-state';
+import { ListFilter, matchesEveryWord } from '../../../shared/list-filter/list-filter';
 import { Loader } from '../../../shared/loader/loader';
 import { Asset, IMPORTANCE_WORDS } from '../../../shared/models/asset';
 import { CpeName } from '../../../shared/models/cpe-name';
@@ -61,7 +65,7 @@ function matches(count: number): string {
 }
 
 @Component({
-  imports: [FormField, FormRoot, Loader, RouterLink],
+  imports: [EmptyState, ErrorState, FormField, FormRoot, ListFilter, Loader, RouterLink],
   selector: 'app-software-list',
   templateUrl: './software-list.html',
 })
@@ -69,9 +73,17 @@ export class SoftwareList {
   private http = inject(HttpClient);
   private injector = inject(Injector);
   private document = inject(DOCUMENT);
+  private overdueCount = inject(OverdueCount);
 
   protected importanceWords = IMPORTANCE_WORDS;
   protected software = httpResource<Asset[]>(() => `${API}/users/me/assets`);
+  // the rows the filter box leaves
+  protected filter = signal('');
+  protected filtered = computed(() =>
+    (this.software.hasValue() ? this.software.value() : []).filter((asset) =>
+      matchesEveryWord(`${asset.vendor} ${asset.product} ${asset.version ?? ''}`, this.filter()),
+    ),
+  );
   protected problem = signal('');
   protected message = signal('');
   protected listMessage = signal('');
@@ -126,6 +138,7 @@ export class SoftwareList {
             `Added ${added.vendor} ${added.product}. It matches ${matches(added.known_vulnerabilities)}.`,
           );
           this.software.reload();
+          this.overdueCount.recount();
         },
       },
     },
@@ -154,6 +167,7 @@ export class SoftwareList {
         this.editing.set(null);
         this.listMessage.set(`Saved ${asset.vendor} ${asset.product}.`);
         this.software.reload();
+        this.overdueCount.recount();
         this.focusSoon(`edit-${asset._id}`);
       },
     },
@@ -241,6 +255,7 @@ export class SoftwareList {
     this.confirming.set(null);
     this.listMessage.set(`Deleted ${asset.vendor} ${asset.product}.`);
     this.software.reload();
+    this.overdueCount.recount();
     this.focusSoon('my-software-heading');
   }
 

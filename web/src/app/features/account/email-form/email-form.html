@@ -38,6 +38,7 @@
         class="btn btn-silver"
         type="submit"
         [disabled]="codeForm().submitting()"
+        [class.sending]="codeForm().submitting()"
       >
         {{ codeForm().submitting() ? 'Confirming…' : 'Confirm' }}
       </button>
@@ -92,6 +93,7 @@
       class="btn btn-silver"
       type="submit"
       [disabled]="requestForm().submitting()"
+      [class.sending]="requestForm().submitting()"
     >
       {{ requestForm().submitting() ? 'Sending…' : 'Send a code' }}
     </button>

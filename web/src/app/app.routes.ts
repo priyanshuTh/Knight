@@ -1,9 +1,6 @@
 import { Routes } from '@angular/router';
 import { adminGuard } from './core/auth/admin-guard';
 import { authGuard } from './core/auth/auth-guard';
-import { AccessDenied } from './features/errors/access-denied/access-denied';
-import { NotFound } from './features/errors/not-found/not-found';
-import { Home } from './home/home';
 import { SiteLayout } from './site-layout/site-layout';
 
 export const routes: Routes = [
@@ -57,7 +54,11 @@ export const routes: Routes = [
     path: '',
     component: SiteLayout,
     children: [
-      { path: '', component: Home, title: 'Knight' },
+      {
+        path: '',
+        loadComponent: () => import('./home/home').then((m) => m.Home),
+        title: 'Knight',
+      },
       {
         path: 'vulnerabilities',
         loadComponent: () =>
@@ -147,8 +148,19 @@ export const routes: Routes = [
           import('./features/auth/reset-password/reset-password').then((m) => m.ResetPassword),
         title: 'Choose a new password · Knight',
       },
-      { path: 'denied', component: AccessDenied, title: 'Access denied · Knight' },
-      { path: '**', component: NotFound, title: 'Page not found · Knight' },
+      // rarely shown, so loaded only when needed
+      {
+        path: 'denied',
+        loadComponent: () =>
+          import('./features/errors/access-denied/access-denied').then((m) => m.AccessDenied),
+        title: 'Access denied · Knight',
+      },
+      {
+        path: '**',
+        loadComponent: () =>
+          import('./features/errors/not-found/not-found').then((m) => m.NotFound),
+        title: 'Page not found · Knight',
+      },
     ],
   },
 ];

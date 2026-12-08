@@ -226,4 +226,23 @@ describe('UserList', () => {
     expect(page.querySelector('[role="group"]')).not.toBeNull();
     expect(document.activeElement?.id).toBe('confirm-delete');
   });
+
+  it('should offer to try again when the users do not load', async () => {
+    (await open('/admin/users')).flush(
+      { error: 'down' },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+    await harness.fixture.whenStable();
+    const page = harness.routeNativeElement as HTMLElement;
+    expect(page.textContent).toContain("Knight couldn't load the users.");
+
+    [...page.querySelectorAll('button')]
+      .find((b) => b.textContent?.trim() === 'Try again')!
+      .click();
+    TestBed.tick();
+    http.expectOne((req) => req.url === '/api/v1/users').flush(reply([admin, aoife]));
+    await harness.fixture.whenStable();
+
+    expect(rows(page).length).toBe(2);
+  });
 });

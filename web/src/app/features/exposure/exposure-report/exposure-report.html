@@ -73,14 +73,17 @@
   <div class="alert alert-danger" role="alert">{{ changeProblem() }}</div>
 }
 
+<app-error-state [resources]="[report]" what="your matches" />
+
 @if (data?.total === 0) {
   @if (filtered()) {
-    <p>Nothing matches these filters. Try fewer of them.</p>
+    <app-empty-state message="Nothing matches these filters. Try fewer of them." />
   } @else {
-    <p>
-      None of your software matches a known exploited vulnerability.
-      <a routerLink="/my/software">Check My software</a>
-    </p>
+    <app-empty-state
+      message="None of your software matches a known exploited vulnerability."
+      actionText="Check My software"
+      actionLink="/my/software"
+    />
   }
 } @else if (data) {
   <div class="table-responsive knight-panel">
@@ -151,6 +154,7 @@
                   class="btn btn-outline-light btn-sm text-nowrap"
                   type="button"
                   [disabled]="changing() === row.cve_id"
+                  [class.sending]="changing() === row.cve_id"
                   (click)="setFixed(row, !row.fixed)"
                 >
                   @if (row.fixed) {

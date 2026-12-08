@@ -178,6 +178,8 @@ describe('AlertList', () => {
 
     await click(page, 'Clear all');
     press(page, 'Clear all');
+    fixture.detectChanges();
+    expect(page.querySelector('#confirm-clear')?.classList).toContain('sending');
     const request = http.expectOne((req) => req.url === ALERTS && req.method === 'DELETE');
     request.flush(null, { status: 204, statusText: 'No Content' });
     await reloadWith(reply([]));
@@ -213,5 +215,20 @@ describe('AlertList', () => {
     expect(page.querySelector('[role="group"]')).not.toBeNull();
     expect(document.activeElement?.id).toBe('confirm-clear');
     expect(recount).not.toHaveBeenCalled();
+  });
+
+  it('should offer to try again when the alerts do not load', async () => {
+    TestBed.tick();
+    http
+      .expectOne((req) => req.url === ALERTS)
+      .flush({ error: 'down' }, { status: 503, statusText: 'Service Unavailable' });
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.textContent).toContain("Knight couldn't load your alerts.");
+
+    press(page, 'Try again');
+    await load(reply([log4j]));
+
+    expect(page.querySelectorAll('tbody tr').length).toBe(1);
   });
 });

@@ -40,9 +40,30 @@ h3,
   color: var(--knight-cyan);
 }
 
-.navbar .nav-link.active {
+.navbar .nav-link.active,
+.navbar .current > .nav-link {
   color: #fff;
   border-bottom: 2px solid var(--knight-cyan);
+}
+
+/* the My Knight menu opens below its button, as Bootstrap's script isn't there to place it,
+   and its page that is open gets cyan, not Bootstrap's blue */
+.navbar .dropdown-menu {
+  --bs-dropdown-bg: var(--knight-panel);
+  --bs-dropdown-border-color: var(--knight-steel);
+  --bs-dropdown-link-active-bg: transparent;
+  --bs-dropdown-link-active-color: #fff;
+  top: 100%;
+  left: 0;
+}
+
+.dropdown-item.active {
+  box-shadow: inset 3px 0 0 var(--knight-cyan);
+}
+
+.dropdown-item:focus-visible {
+  outline: 0;
+  box-shadow: 0 0 0 0.25rem rgba(95, 212, 232, 0.4);
 }
 
 /* bootstrap hard-codes a blue focus glow on nav links */
@@ -85,6 +106,20 @@ main[tabindex='-1']:focus {
   background: var(--knight-panel);
   border: 1px solid var(--knight-steel);
   border-radius: 6px;
+}
+
+/* lights up under the pointer, or while something in it has focus */
+.knight-panel:hover,
+.knight-panel:focus-within {
+  box-shadow: 0 0 18px rgb(95 212 232 / 12%);
+}
+
+/* a whole panel as one link, the same height as its neighbours */
+.watch-tile {
+  display: block;
+  height: 100%;
+  color: inherit;
+  text-decoration: none;
 }
 
 /* via bootstrap's button vars so focus and active states work too */
@@ -305,6 +340,17 @@ main[tabindex='-1']:focus {
   max-width: calc(100vw - 3rem);
 }
 
+/* the search and filter boxes have their own clear button, so the browser's is hidden */
+.knight-search::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* a filter box doesn't need the page's full width */
+.list-filter {
+  max-width: 24rem;
+}
+
 /* a short box for a 6 digit code */
 .code-input {
   max-width: 10rem;
@@ -321,4 +367,110 @@ main[tabindex='-1']:focus {
 /* screen blending turns the GIF's black square into the page behind it */
 .loader img {
   mix-blend-mode: screen;
+}
+
+/* a ring before the words of a button while it sends; it only turns for people who
+   haven't asked for less motion */
+.btn.sending::before {
+  content: '';
+  display: inline-block;
+  width: 0.85em;
+  height: 0.85em;
+  margin-right: 0.4em;
+  vertical-align: -0.1em;
+  border: 0.15em solid currentcolor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+
+/* motion, only for people who haven't asked their system for less */
+@media (prefers-reduced-motion: no-preference) {
+  .btn.sending::before {
+    animation: knight-spin 0.75s linear infinite;
+  }
+
+  /* the page the router puts in main */
+  main > router-outlet + * {
+    display: block;
+    animation: knight-fade 0.25s ease-out;
+  }
+
+  .knight-panel {
+    transition: box-shadow 0.2s ease-out;
+  }
+
+  /* rows come in one after another; past the eighth, all at once */
+  tbody tr {
+    animation: knight-rise 0.3s ease-out both;
+  }
+
+  tbody tr:nth-child(2) {
+    animation-delay: 30ms;
+  }
+
+  tbody tr:nth-child(3) {
+    animation-delay: 60ms;
+  }
+
+  tbody tr:nth-child(4) {
+    animation-delay: 90ms;
+  }
+
+  tbody tr:nth-child(5) {
+    animation-delay: 120ms;
+  }
+
+  tbody tr:nth-child(6) {
+    animation-delay: 150ms;
+  }
+
+  tbody tr:nth-child(7) {
+    animation-delay: 180ms;
+  }
+
+  tbody tr:nth-child(n + 8) {
+    animation-delay: 210ms;
+  }
+
+  .bar,
+  .progress-bar {
+    transform-origin: left center;
+    animation: knight-grow 0.6s ease-out both;
+  }
+
+  .status-dot {
+    animation: knight-pulse 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes knight-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes knight-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes knight-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes knight-pulse {
+  50% {
+    opacity: 0.5;
+    box-shadow: 0 0 2px var(--knight-cyan);
+  }
+}
+
+@keyframes knight-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }

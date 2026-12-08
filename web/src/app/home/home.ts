@@ -1,6 +1,9 @@
 import { httpResource } from '@angular/common/http';
 import { afterNextRender, Component, ElementRef, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { CountUp } from '../shared/count-up/count-up';
+import { ErrorState } from '../shared/error-state/error-state';
+import { WatchSummary } from './watch-summary/watch-summary';
 
 const API = '/api/v1';
 
@@ -11,7 +14,7 @@ interface Summary {
 }
 
 @Component({
-  imports: [RouterLink],
+  imports: [CountUp, ErrorState, RouterLink, WatchSummary],
   selector: 'app-home',
   templateUrl: './home.html',
 })

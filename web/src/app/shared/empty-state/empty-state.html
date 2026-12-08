@@ -1,0 +1,6 @@
+<div class="knight-panel p-4 text-center">
+  <p class="mb-0">{{ message() }}</p>
+  @if (actionLink()) {
+    <a class="btn btn-outline-light btn-sm mt-3" [routerLink]="actionLink()">{{ actionText() }}</a>
+  }
+</div>

@@ -103,6 +103,7 @@ describe('PasswordForm', () => {
     send();
     expect(button().textContent?.trim()).toBe('Changing…');
     expect(button().disabled).toBe(true);
+    expect(button().classList).toContain('sending');
 
     const request = http.expectOne(PASSWORD);
     const body = request.request.body as HttpParams;

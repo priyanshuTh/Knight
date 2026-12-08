@@ -1,4 +1,7 @@
-<h1 id="users-heading" class="mb-4" tabindex="-1">Users</h1>
+<h1 id="users-heading" class="mb-3" tabindex="-1">Users</h1>
+<p class="text-body-secondary">
+  Everyone with a Knight account. Open one to see their software and what they've marked as fixed.
+</p>
 
 @let data = shown();
 
@@ -18,6 +21,8 @@
 @if (changeProblem()) {
   <div class="alert alert-danger" role="alert">{{ changeProblem() }}</div>
 }
+
+<app-error-state [resources]="[users]" what="the users" />
 
 @if (data) {
   <div class="table-responsive knight-panel">
@@ -67,6 +72,7 @@
                     class="btn btn-danger btn-sm"
                     type="button"
                     [disabled]="deleting()"
+                    [class.sending]="deleting()"
                     (click)="remove(user)"
                   >
                     {{ deleting() ? 'Deleting…' : 'Delete' }}
@@ -82,6 +88,7 @@
                     class="btn btn-outline-light btn-sm text-nowrap"
                     type="button"
                     [disabled]="changing() === user._id"
+                    [class.sending]="changing() === user._id"
                     (click)="setAdmin(user, !user.admin)"
                   >
                     @if (user.admin) {

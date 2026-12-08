@@ -5,6 +5,8 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AlertCount } from '../../../core/alerts/alert-count';
 import { formError } from '../../../core/errors/error-interceptor';
+import { EmptyState } from '../../../shared/empty-state/empty-state';
+import { ErrorState } from '../../../shared/error-state/error-state';
 import { Loader } from '../../../shared/loader/loader';
 import { Alert } from '../../../shared/models/alert';
 import { Page } from '../../../shared/models/page';
@@ -19,7 +21,7 @@ const STATUS_WORDS: Record<Alert['version_status'], string> = {
 };
 
 @Component({
-  imports: [Loader, RouterLink],
+  imports: [EmptyState, ErrorState, Loader, RouterLink],
   selector: 'app-alert-list',
   templateUrl: './alert-list.html',
 })

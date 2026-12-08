@@ -269,4 +269,21 @@ describe('CpeNameList', () => {
     expect(page.querySelector('[role="group"]')).toBeNull();
     expect(document.activeElement?.id).toBe('delete-1');
   });
+
+  it('should offer to try again when the CPE names do not load', async () => {
+    (await open('/admin/cpe-names')).flush(
+      { error: 'down' },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+    await harness.fixture.whenStable();
+    const page = harness.routeNativeElement as HTMLElement;
+    expect(page.textContent).toContain("Knight couldn't load the CPE names.");
+
+    button(page, 'Try again').click();
+    TestBed.tick();
+    http.expectOne((req) => req.url === LIST && req.method === 'GET').flush(reply([log4j]));
+    await harness.fixture.whenStable();
+
+    expect(rows(page).length).toBe(1);
+  });
 });
