@@ -156,11 +156,20 @@ main[tabindex='-1']:focus {
   background: var(--knight-panel);
 }
 
-/* a dark backing keeps the label readable over any frame */
+/* a small round icon; the dark backing keeps it clear over any frame, and it
+   only dims at rest, so the icon still stands out from its backing */
 .hero-toggle {
   position: absolute;
   right: 0.75rem;
   bottom: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border-radius: 50%;
+  opacity: 0.75;
   --bs-btn-color: #fff;
   --bs-btn-bg: rgba(8, 8, 10, 0.85);
   --bs-btn-border-color: var(--knight-steel);
@@ -171,6 +180,17 @@ main[tabindex='-1']:focus {
   --bs-btn-active-color: #0a0a0c;
   --bs-btn-active-bg: #fff;
   --bs-btn-active-border-color: #fff;
+}
+
+.hero-toggle:hover,
+.hero-toggle:focus-visible {
+  opacity: 1;
+}
+
+.hero-toggle svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  fill: currentColor;
 }
 
 /* on phones the banner keeps some height and loses its sides instead */
