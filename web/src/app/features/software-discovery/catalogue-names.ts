@@ -1,4 +1,13 @@
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable, resource } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { Page } from '../../shared/models/page';
+import { Vulnerability } from '../../shared/models/vulnerability';
 import { CHROMIUM, Search, SoftwareMapEntry } from './software-map';
+
+const API = '/api/v1';
+// the most the API sends in one page
+const PAGE_SIZE = 100;
 
 // one of the vendor and product names CISA uses
 export interface CatalogueName {
@@ -41,4 +50,38 @@ export function rowsFor(
     ? namesFor([CHROMIUM], names).map((name) => ({ ...name, version: '' }))
     : [];
   return [...own, ...engine];
+}
+
+// every name CISA uses and its number of flaws, read once a visit from every page of the
+// API's list: the first page says how many there are, then the rest are asked for together
+@Injectable({ providedIn: 'root' })
+export class CatalogueNames {
+  private http = inject(HttpClient);
+
+  readonly names = resource({ loader: () => this.readAll() });
+
+  private async readAll(): Promise<CatalogueName[]> {
+    const first = await this.page(1);
+    const rest = await Promise.all(
+      Array.from({ length: first.pages - 1 }, (_, i) => this.page(i + 2)),
+    );
+    const names = new Map<string, CatalogueName>();
+    for (const { vendor, product } of [first, ...rest].flatMap((page) => page.results)) {
+      const key = `${vendor}\n${product}`;
+      const name = names.get(key) ?? { vendor, product, flaws: 0 };
+      name.flaws++;
+      names.set(key, name);
+    }
+    return [...names.values()].sort(
+      (a, b) => a.vendor.localeCompare(b.vendor) || a.product.localeCompare(b.product),
+    );
+  }
+
+  private page(page: number): Promise<Page<Vulnerability>> {
+    return firstValueFrom(
+      this.http.get<Page<Vulnerability>>(`${API}/vulnerabilities`, {
+        params: { page, page_size: PAGE_SIZE },
+      }),
+    );
+  }
 }

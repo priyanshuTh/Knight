@@ -10,6 +10,7 @@ import {
   pattern,
   required,
 } from '@angular/forms/signals';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formError } from '../../../core/errors/error-interceptor';
 import { rememberFocus } from '../../../core/focus/remember-focus';
@@ -60,7 +61,7 @@ function matches(count: number): string {
 }
 
 @Component({
-  imports: [FormField, FormRoot, Loader],
+  imports: [FormField, FormRoot, Loader, RouterLink],
   selector: 'app-software-list',
   templateUrl: './software-list.html',
 })

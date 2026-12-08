@@ -109,6 +109,16 @@ describe('routes', () => {
     expect(TestBed.inject(Title).getTitle()).toBe('Choose a new password · Knight');
   });
 
+  it('should open Find my software for a guest', async () => {
+    await harness.navigateByUrl('/find-my-software');
+
+    expect(TestBed.inject(Router).url).toBe('/find-my-software');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain(
+      'Find my software',
+    );
+    expect(TestBed.inject(Title).getTitle()).toBe('Find my software · Knight');
+  });
+
   it('should open Statistics for a guest', async () => {
     await harness.navigateByUrl('/stats');
 

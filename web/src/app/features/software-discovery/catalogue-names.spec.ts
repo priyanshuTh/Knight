@@ -1,4 +1,7 @@
-import { CatalogueName, canMatch, namesFor, rowsFor } from './catalogue-names';
+import { HttpRequest, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { CatalogueName, CatalogueNames, canMatch, namesFor, rowsFor } from './catalogue-names';
 import { SOFTWARE_MAP } from './software-map';
 
 describe('catalogue names', () => {
@@ -68,5 +71,74 @@ describe('catalogue names', () => {
       'Chromium: ',
       'Chromium V8: ',
     ]);
+  });
+});
+
+describe('CatalogueNames', () => {
+  let http: HttpTestingController;
+  const isList = (req: HttpRequest<unknown>) => req.url === '/api/v1/vulnerabilities';
+  const page = (pages: number, results: { vendor: string; product: string }[]) => ({
+    page: 1,
+    page_size: 100,
+    pages,
+    total: 5,
+    results,
+  });
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('should read the first page, then the rest together, and count each name', async () => {
+    const { names } = TestBed.inject(CatalogueNames);
+    TestBed.tick();
+    const first = http.expectOne(isList);
+    expect(first.request.params.get('page')).toBe('1');
+    expect(first.request.params.get('page_size')).toBe('100');
+    first.flush(
+      page(3, [
+        { vendor: 'Microsoft', product: 'Windows' },
+        { vendor: 'Google', product: 'Chromium V8' },
+      ]),
+    );
+
+    const rest = await vi.waitFor(() => {
+      const requests = http.match(isList);
+      expect(requests.length).toBe(2);
+      return requests;
+    });
+    expect(rest.map((req) => req.request.params.get('page'))).toEqual(['2', '3']);
+    rest[0].flush(
+      page(3, [
+        { vendor: 'Microsoft', product: 'Windows' },
+        { vendor: 'Apache', product: 'Log4j2' },
+      ]),
+    );
+    rest[1].flush(page(3, [{ vendor: 'Microsoft', product: 'Windows ' }]));
+    await vi.waitFor(() => expect(names.hasValue()).toBe(true));
+
+    expect(names.value()).toEqual([
+      { vendor: 'Apache', product: 'Log4j2', flaws: 1 },
+      { vendor: 'Google', product: 'Chromium V8', flaws: 1 },
+      { vendor: 'Microsoft', product: 'Windows', flaws: 2 },
+      { vendor: 'Microsoft', product: 'Windows ', flaws: 1 },
+    ]);
+  });
+
+  it('should give no names at all when one page fails', async () => {
+    const { names } = TestBed.inject(CatalogueNames);
+    TestBed.tick();
+    http.expectOne(isList).flush(page(2, [{ vendor: 'Microsoft', product: 'Windows' }]));
+
+    const second = await vi.waitFor(() => http.expectOne(isList));
+    second.flush(null, { status: 502, statusText: 'Bad Gateway' });
+    await vi.waitFor(() => expect(names.error()).toBeTruthy());
+
+    expect(names.hasValue()).toBe(false);
   });
 });
