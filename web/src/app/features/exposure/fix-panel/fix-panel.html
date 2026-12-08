@@ -1,0 +1,86 @@
+<h2 class="h6">How to fix {{ row().cve_id }}</h2>
+@if (row().required_action) {
+  <p><span class="fw-semibold">What CISA says:</span> {{ row().required_action }}</p>
+}
+
+@if (link(); as link) {
+  <p>
+    <span class="fw-semibold">The fix:</span> {{ fix().text }}
+    @if (fix().seePage) {
+      <a [routerLink]="['/vulnerabilities', row().cve_id]">See the affected products</a>
+    }
+  </p>
+  @if (hint()) {
+    <p>{{ hint() }}</p>
+  }
+  <p>
+    <!-- the space is inside, as Angular drops one that stands between two elements -->
+    <span class="fw-semibold">The vendor's advice: </span>
+    <a [href]="link.url" target="_blank" rel="noopener noreferrer"
+      >{{ link.host }}<span class="visually-hidden"> (opens in a new tab)</span></a
+    >
+  </p>
+} @else if (failed()) {
+  <p>
+    Knight couldn't load the fix for {{ row().cve_id }}.
+    <button class="btn btn-outline-light btn-sm" type="button" (click)="retry.emit()">
+      Try again
+    </button>
+  </p>
+} @else {
+  <p role="status"><app-loader /></p>
+}
+
+@if (entry(); as entry) {
+  <p>
+    <span class="fw-semibold">How to update {{ entry.label }}:</span> {{ entry.howToUpdate }}
+  </p>
+}
+
+@if (!row().fixed) {
+  <p>
+    <button class="btn btn-silver btn-sm" type="button" (click)="markFixed.emit()">
+      I've installed the fix: mark it as fixed
+    </button>
+  </p>
+}
+
+@if (row().version) {
+  <form [formRoot]="versionForm">
+    <label class="form-label" for="fix-version"
+      >I've updated: my new version of {{ label() }}</label
+    >
+    <div class="d-flex flex-wrap gap-2">
+      <input
+        id="fix-version"
+        class="form-control w-auto"
+        autocomplete="off"
+        aria-describedby="fix-version-error fix-version-help"
+        [formField]="versionForm.version"
+        [class.is-invalid]="invalid()"
+        [attr.aria-invalid]="invalid()"
+      />
+      <button class="btn btn-outline-light" type="submit" [disabled]="versionForm().submitting()">
+        {{ versionForm().submitting() ? progress() : 'Change my version' }}
+      </button>
+    </div>
+    <div id="fix-version-error" class="invalid-feedback d-block">
+      @if (invalid()) {
+        {{ versionForm.version().errors()[0].message }}
+      }
+    </div>
+    <p id="fix-version-help" class="form-text mb-0">
+      It changes each row of {{ label() }} at version {{ row().version }} in My software, then
+      Knight checks your software again.
+    </p>
+  </form>
+} @else {
+  <p class="small text-body-secondary mb-0">
+    Knight has no version for this software, so it can't tell whether you have the fix.
+    <a routerLink="/my/software">Add your version on My software</a>.
+  </p>
+}
+
+@if (problem()) {
+  <div class="alert alert-danger mt-3 mb-0" role="alert">{{ problem() }}</div>
+}

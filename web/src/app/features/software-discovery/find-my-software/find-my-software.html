@@ -1,0 +1,158 @@
+<h1 class="h2 mb-3">Find my software</h1>
+<p class="text-body-secondary">
+  Knight looks at this browser and its system, and shows which actively exploited flaws CISA lists
+  for them.
+</p>
+<p class="small text-body-secondary">
+  A website can't see the programs on your computer: the browser keeps every page in a sandbox,
+  which protects you. So Knight sees only this browser and its system, and you can import a list of
+  your other programs. Nothing is sent until you press Add.
+</p>
+
+<p class="text-body-secondary" role="status">
+  @if (names.isLoading() || device.isLoading()) {
+    <app-loader />
+  }
+</p>
+
+@if (names.error()) {
+  <div class="knight-panel p-3">
+    <p>Knight can't load CISA's names, so it can't match what it found.</p>
+    <button class="btn btn-outline-light btn-sm" type="button" (click)="retry()">Try again</button>
+  </div>
+} @else if (names.hasValue() && device.hasValue()) {
+  <h2 class="h4 mt-4 mb-3">This browser and its system</h2>
+  @if (programs().length) {
+    <form [formRoot]="findForm">
+      @for (program of programs(); track program.entry.id; let i = $index) {
+        @let id = program.entry.id;
+        @let label = program.entry.label;
+        <section class="knight-panel p-3 mb-3">
+          <h3 class="h5">{{ program.found.name ?? label }}</h3>
+          <p>
+            CISA lists {{ program.flaws }} actively exploited
+            {{ program.flaws === 1 ? 'flaw' : 'flaws' }} under {{ program.rows.length }}
+            {{ program.rows.length === 1 ? 'name' : 'names' }} for it.
+          </p>
+          <details class="mb-3">
+            <summary>Which names</summary>
+            <ul class="small mt-2 mb-0">
+              @for (row of program.rows; track row.vendor + row.product) {
+                <li>
+                  {{ row.vendor }} {{ row.product }}: {{ row.flaws }}
+                  {{ row.flaws === 1 ? 'flaw' : 'flaws' }}
+                </li>
+              }
+            </ul>
+          </details>
+          @if (program.entry.chromium) {
+            <p class="small text-body-secondary">
+              It's built on Chromium, so the flaws in Chrome's engine reach it too. Knight adds
+              Chromium's names without a version, because {{ label }}'s version numbers aren't
+              Chrome's.
+            </p>
+          }
+          @if (program.entry.note; as note) {
+            <p class="small text-body-secondary">{{ note }}</p>
+          }
+          <div class="row g-3">
+            <div class="col-12">
+              <div class="form-check">
+                <input
+                  id="{{ id }}-add"
+                  class="form-check-input"
+                  type="checkbox"
+                  [formField]="findForm[i].add"
+                />
+                <label class="form-check-label" for="{{ id }}-add">
+                  Add {{ label }} to My software
+                </label>
+              </div>
+            </div>
+            @if (program.entry.searches.length) {
+              <div class="col-md-6">
+                <label class="form-label" for="{{ id }}-version">
+                  Version<span class="visually-hidden"> of {{ label }}</span>
+                </label>
+                <input
+                  id="{{ id }}-version"
+                  class="form-control"
+                  autocomplete="off"
+                  [attr.aria-describedby]="id + '-version-help'"
+                  [formField]="findForm[i].version"
+                />
+                <div id="{{ id }}-version-help" class="form-text">
+                  {{ program.entry.findVersion }}
+                </div>
+              </div>
+            }
+            <div class="col-6 col-md-3">
+              <label class="form-label" for="{{ id }}-importance">
+                Importance<span class="visually-hidden"> of {{ label }}</span>
+              </label>
+              <select
+                id="{{ id }}-importance"
+                class="form-select"
+                [formField]="findForm[i].importance"
+              >
+                <option value="1">Low</option>
+                <option value="2">Medium</option>
+                <option value="3">High</option>
+              </select>
+            </div>
+            <div class="col-6 col-md-3 d-flex align-items-end">
+              <div class="form-check mb-2">
+                <input
+                  id="{{ id }}-internet-facing"
+                  class="form-check-input"
+                  type="checkbox"
+                  [formField]="findForm[i].internet_facing"
+                />
+                <label class="form-check-label" for="{{ id }}-internet-facing">
+                  Faces the internet
+                </label>
+              </div>
+            </div>
+          </div>
+          <p class="mt-3 mb-0"><strong>How to update:</strong> {{ program.entry.howToUpdate }}</p>
+        </section>
+      }
+      @if (auth.user()) {
+        @if (problem()) {
+          <div class="alert alert-danger" role="alert">{{ problem() }}</div>
+        }
+        <button class="btn btn-silver" type="submit" [disabled]="findForm().submitting()">
+          {{ findForm().submitting() ? progress() : 'Add to My software' }}
+        </button>
+      } @else {
+        <p>
+          <a routerLink="/login" [queryParams]="{ returnUrl: '/find-my-software' }">Log in</a> to
+          add these to My software.
+        </p>
+      }
+    </form>
+    <div id="find-summary" class="mt-3" tabindex="-1">
+      @if (summary()) {
+        <p class="mb-1">{{ summary() }}</p>
+        <a routerLink="/my/exposure">See what affects you</a>
+      }
+    </div>
+  } @else {
+    <p>
+      Knight doesn't know this browser or its system. You can still add your software yourself on
+      <a routerLink="/my/software">My software</a>.
+    </p>
+  }
+}
+
+@if (names.hasValue()) {
+  <h2 class="h4 mt-5 mb-3">Import a list</h2>
+  @if (auth.user()) {
+    <app-import-list [names]="names.value()" />
+  } @else {
+    <p>
+      <a routerLink="/login" [queryParams]="{ returnUrl: '/find-my-software' }">Log in</a> to import
+      a list of the programs on your computer.
+    </p>
+  }
+}

@@ -81,6 +81,14 @@ export const routes: Routes = [
         title: 'Statistics · Knight',
       },
       {
+        path: 'find-my-software',
+        loadComponent: () =>
+          import('./features/software-discovery/find-my-software/find-my-software').then(
+            (m) => m.FindMySoftware,
+          ),
+        title: 'Find my software · Knight',
+      },
+      {
         path: 'my/software',
         loadComponent: () =>
           import('./features/my-software/software-list/software-list').then((m) => m.SoftwareList),

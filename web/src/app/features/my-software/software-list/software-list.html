@@ -1,6 +1,8 @@
 <h1 id="my-software-heading" class="h2 mb-3" tabindex="-1">My software</h1>
 <p class="text-body-secondary">
-  Add the software you run, and Knight checks it against the known exploited vulnerabilities.
+  Add the software you run, and Knight checks it against the known exploited vulnerabilities. Not
+  sure what to add? <a routerLink="/find-my-software">Find my software</a> looks at this browser and
+  its system for you.
 </p>
 
 <p class="text-body-secondary" role="status">
@@ -157,7 +159,11 @@
       </table>
     </div>
   } @else {
-    <p>You haven't added any software yet.</p>
+    <p>
+      You haven't added any software yet.
+      <a routerLink="/find-my-software">Find my software</a> can start you off with this browser and
+      its system.
+    </p>
   }
 }
 

@@ -5,6 +5,7 @@ import {
   TestRequest,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { Asset } from '../../../shared/models/asset';
 import { CpeName } from '../../../shared/models/cpe-name';
 import { Page } from '../../../shared/models/page';
@@ -27,7 +28,7 @@ describe('SoftwareList', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [SoftwareList],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     }).compileComponents();
 
     http = TestBed.inject(HttpTestingController);
@@ -157,6 +158,15 @@ describe('SoftwareList', () => {
 
     expect(page.querySelector('table')).toBeNull();
     expect(page.textContent).toContain("You haven't added any software yet.");
+  });
+
+  it('should point to Find my software above the list and when it is empty', async () => {
+    const page = await load([]);
+
+    const links = [...page.querySelectorAll('a')].filter(
+      (link) => link.getAttribute('href') === '/find-my-software',
+    );
+    expect(links.length).toBe(2);
   });
 
   it('should add software and say how many vulnerabilities it matches', async () => {

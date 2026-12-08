@@ -285,6 +285,26 @@ main[tabindex='-1']:focus {
   white-space: pre-line;
 }
 
+/* a command to copy: long lines wrap, so a phone needs no sideways scrolling */
+.knight-command {
+  padding: 0.75rem;
+  background: var(--knight-panel);
+  border: 1px solid var(--knight-steel);
+  border-radius: 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* How to fix opens under its row; it stays in view while the table scrolls sideways */
+.fix-panel {
+  display: block;
+  position: sticky;
+  left: 0;
+  max-width: calc(100vw - 3rem);
+}
+
 /* a short box for a 6 digit code */
 .code-input {
   max-width: 10rem;
