@@ -75,13 +75,15 @@ describe('FixedList', () => {
 
     expect(page.querySelector('table')).toBeNull();
     expect(page.textContent).toContain("You haven't marked anything as fixed yet.");
-    expect(page.querySelector('a')?.getAttribute('href')).toBe('/my/exposure');
+    expect(page.querySelector('app-empty-state a')?.getAttribute('href')).toBe('/my/exposure');
   });
 
   it('should unmark a fix and fetch the list again', async () => {
     const page = await load([log4shell]);
 
     press(page, 'Unmark');
+    fixture.detectChanges();
+    expect(page.querySelector('tbody button')?.classList).toContain('sending');
     const request = http.expectOne('/api/v1/users/me/fixed/CVE-2021-44228');
     expect(request.request.method).toBe('DELETE');
     request.flush(null, { status: 204, statusText: 'No Content' });
@@ -112,5 +114,20 @@ describe('FixedList', () => {
     expect(page.querySelector('[role="alert"]')?.textContent).toContain(message);
     expect(button.disabled).toBe(false);
     expect(document.activeElement).toBe(button);
+  });
+
+  it('should offer to try again when the list does not load', async () => {
+    TestBed.tick();
+    http
+      .expectOne('/api/v1/users/me/fixed')
+      .flush({ error: 'down' }, { status: 503, statusText: 'Service Unavailable' });
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.textContent).toContain("Knight couldn't load what you've marked as fixed.");
+
+    press(page, 'Try again');
+    await load([log4shell]);
+
+    expect(page.querySelectorAll('tbody tr').length).toBe(1);
   });
 });

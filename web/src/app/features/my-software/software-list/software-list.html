@@ -17,6 +17,8 @@
   <div class="alert alert-danger" role="alert">{{ changeProblem() }}</div>
 }
 
+<app-error-state [resources]="[software]" what="your software" />
+
 @if (software.hasValue()) {
   @let assets = software.value();
   @if (assets.length) {
@@ -82,6 +84,7 @@
                         class="btn btn-silver btn-sm"
                         type="submit"
                         [disabled]="editForm().submitting()"
+                        [class.sending]="editForm().submitting()"
                       >
                         {{ editForm().submitting() ? 'Saving…' : 'Save' }}
                       </button>
@@ -115,6 +118,7 @@
                         class="btn btn-danger btn-sm"
                         type="button"
                         [disabled]="deleting()"
+                        [class.sending]="deleting()"
                         (click)="remove(asset)"
                       >
                         {{ deleting() ? 'Deleting…' : 'Delete' }}
@@ -159,11 +163,11 @@
       </table>
     </div>
   } @else {
-    <p>
-      You haven't added any software yet.
-      <a routerLink="/find-my-software">Find my software</a> can start you off with this browser and
-      its system.
-    </p>
+    <app-empty-state
+      message="You haven't added any software yet. Add it below, or let Find my software start you off with this browser and its system."
+      actionText="Find my software"
+      actionLink="/find-my-software"
+    />
   }
 }
 
@@ -271,7 +275,12 @@
     Use the catalogue's names where you can, such as Apache and Log4j2, so Knight can match them.
   </p>
   <div class="d-flex flex-wrap align-items-center gap-3 mt-3">
-    <button class="btn btn-silver" type="submit" [disabled]="addForm().submitting()">
+    <button
+      class="btn btn-silver"
+      type="submit"
+      [disabled]="addForm().submitting()"
+      [class.sending]="addForm().submitting()"
+    >
       {{ addForm().submitting() ? 'Adding…' : 'Add software' }}
     </button>
     <p class="text-body-secondary mb-0" role="status">{{ message() }}</p>

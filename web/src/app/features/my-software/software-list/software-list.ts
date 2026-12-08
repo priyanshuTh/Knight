@@ -15,6 +15,8 @@ import { firstValueFrom } from 'rxjs';
 import { formError } from '../../../core/errors/error-interceptor';
 import { OverdueCount } from '../../../core/exposure/overdue-count';
 import { rememberFocus } from '../../../core/focus/remember-focus';
+import { EmptyState } from '../../../shared/empty-state/empty-state';
+import { ErrorState } from '../../../shared/error-state/error-state';
 import { Loader } from '../../../shared/loader/loader';
 import { Asset, IMPORTANCE_WORDS } from '../../../shared/models/asset';
 import { CpeName } from '../../../shared/models/cpe-name';
@@ -62,7 +64,7 @@ function matches(count: number): string {
 }
 
 @Component({
-  imports: [FormField, FormRoot, Loader, RouterLink],
+  imports: [EmptyState, ErrorState, FormField, FormRoot, Loader, RouterLink],
   selector: 'app-software-list',
   templateUrl: './software-list.html',
 })

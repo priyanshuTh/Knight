@@ -16,6 +16,8 @@ import { firstValueFrom } from 'rxjs';
 import { formError } from '../../../core/errors/error-interceptor';
 import { OverdueCount } from '../../../core/exposure/overdue-count';
 import { rememberFocus } from '../../../core/focus/remember-focus';
+import { EmptyState } from '../../../shared/empty-state/empty-state';
+import { ErrorState } from '../../../shared/error-state/error-state';
 import { Loader } from '../../../shared/loader/loader';
 import { ExposureRow, VersionStatus } from '../../../shared/models/exposure';
 import { Page } from '../../../shared/models/page';
@@ -71,7 +73,17 @@ const VERSION_WORDS: Record<VersionStatus, string> = {
 };
 
 @Component({
-  imports: [DecimalPipe, FixPanel, FormField, FormRoot, Loader, PercentPipe, RouterLink],
+  imports: [
+    DecimalPipe,
+    EmptyState,
+    ErrorState,
+    FixPanel,
+    FormField,
+    FormRoot,
+    Loader,
+    PercentPipe,
+    RouterLink,
+  ],
   selector: 'app-exposure-report',
   templateUrl: './exposure-report.html',
 })

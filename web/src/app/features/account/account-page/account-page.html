@@ -11,6 +11,8 @@
       }
     </p>
 
+    <app-error-state [resources]="[account]" what="your account" />
+
     @if (account.hasValue()) {
       @let me = account.value();
       <dl class="facts knight-panel p-3 mb-4">

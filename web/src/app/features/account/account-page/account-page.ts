@@ -4,6 +4,7 @@ import { afterNextRender, Component, inject, Injector, linkedSignal, signal } fr
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formError } from '../../../core/errors/error-interceptor';
+import { ErrorState } from '../../../shared/error-state/error-state';
 import { Loader } from '../../../shared/loader/loader';
 import { UserRecord } from '../../../shared/models/user';
 import { EmailForm } from '../email-form/email-form';
@@ -12,7 +13,7 @@ import { PasswordForm } from '../password-form/password-form';
 const API = '/api/v1';
 
 @Component({
-  imports: [EmailForm, Loader, PasswordForm, RouterLink],
+  imports: [EmailForm, ErrorState, Loader, PasswordForm, RouterLink],
   selector: 'app-account-page',
   templateUrl: './account-page.html',
 })

@@ -16,10 +16,16 @@
   <div class="alert alert-danger" role="alert">{{ changeProblem() }}</div>
 }
 
+<app-error-state [resources]="[fixes]" what="what you've marked as fixed" />
+
 @let list = newestFirst();
 
 @if (list?.length === 0) {
-  <p>You haven't marked anything as fixed yet.</p>
+  <app-empty-state
+    message="You haven't marked anything as fixed yet."
+    actionText="See what affects you"
+    actionLink="/my/exposure"
+  />
 } @else if (list) {
   <div class="table-responsive knight-panel">
     <table class="table align-middle mb-0">
@@ -42,6 +48,7 @@
                 class="btn btn-outline-light btn-sm"
                 type="button"
                 [disabled]="changing() === fix.cve_id"
+                [class.sending]="changing() === fix.cve_id"
                 (click)="unmark(fix)"
               >
                 Unmark<span class="visually-hidden"> {{ fix.cve_id }} as fixed</span>

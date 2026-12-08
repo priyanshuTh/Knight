@@ -72,6 +72,7 @@ describe('ForgotPassword', () => {
     expect(page.querySelector<HTMLInputElement>('#send-code')!.checked).toBe(true);
     send();
     expect(button().textContent?.trim()).toBe('Sending…');
+    expect(button().classList).toContain('sending');
 
     const request = http.expectOne(FORGOT);
     expect(request.request.method).toBe('POST');

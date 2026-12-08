@@ -60,7 +60,12 @@
         [class.is-invalid]="invalid()"
         [attr.aria-invalid]="invalid()"
       />
-      <button class="btn btn-outline-light" type="submit" [disabled]="versionForm().submitting()">
+      <button
+        class="btn btn-outline-light"
+        type="submit"
+        [disabled]="versionForm().submitting()"
+        [class.sending]="versionForm().submitting()"
+      >
         {{ versionForm().submitting() ? progress() : 'Change my version' }}
       </button>
     </div>

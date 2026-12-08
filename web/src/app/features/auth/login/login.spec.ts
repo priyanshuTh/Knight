@@ -1,7 +1,7 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { Auth } from '../../../core/auth/auth';
 import { Login } from './login';
 
@@ -98,6 +98,17 @@ describe('Login', () => {
 
     expect(page.querySelector('[role="alert"]')?.textContent).toContain('try again in 15 minutes');
     expect(page.querySelector('button')?.disabled).toBe(true);
+    // locked isn't sending, so no spinner
+    expect(page.querySelector('button')?.classList).not.toContain('sending');
+  });
+
+  it('should show the button busy while it logs in', async () => {
+    auth.login.mockReturnValue(new Subject());
+    await logIn('aoife', 'a-long-enough-password');
+
+    const button = page.querySelector('button')!;
+    expect(button.textContent?.trim()).toBe('Logging in…');
+    expect(button.classList).toContain('sending');
   });
 
   it('should leave a server fault to the error banner', async () => {

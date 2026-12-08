@@ -1,6 +1,7 @@
 import { httpResource } from '@angular/common/http';
 import { afterNextRender, Component, ElementRef, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { ErrorState } from '../shared/error-state/error-state';
 
 const API = '/api/v1';
 
@@ -11,7 +12,7 @@ interface Summary {
 }
 
 @Component({
-  imports: [RouterLink],
+  imports: [ErrorState, RouterLink],
   selector: 'app-home',
   templateUrl: './home.html',
 })

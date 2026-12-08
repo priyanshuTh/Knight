@@ -112,4 +112,24 @@ describe('UserDetail', () => {
       `there is no user ${aoife._id}`,
     );
   });
+
+  it('should offer to try again when the user does not load', async () => {
+    await harness.navigateByUrl(`/admin/users/${aoife._id}`, UserDetail);
+    TestBed.tick();
+    http
+      .expectOne(`/api/v1/users/${aoife._id}`)
+      .flush({ error: 'down' }, { status: 503, statusText: 'Service Unavailable' });
+    await harness.fixture.whenStable();
+    const page = harness.routeNativeElement as HTMLElement;
+    expect(page.textContent).toContain("Knight couldn't load this user.");
+
+    [...page.querySelectorAll('button')]
+      .find((b) => b.textContent?.trim() === 'Try again')!
+      .click();
+    TestBed.tick();
+    http.expectOne(`/api/v1/users/${aoife._id}`).flush(aoife);
+    await harness.fixture.whenStable();
+
+    expect(page.querySelector('h1')?.textContent).toBe('aoife');
+  });
 });

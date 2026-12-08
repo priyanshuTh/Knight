@@ -66,7 +66,12 @@
           At least 16 characters. A few random words work well.
         </div>
       </div>
-      <button type="submit" class="btn btn-silver w-100" [disabled]="sending()">
+      <button
+        type="submit"
+        class="btn btn-silver w-100"
+        [disabled]="sending()"
+        [class.sending]="sending()"
+      >
         {{ sending() ? 'Creating your account…' : 'Create account' }}
       </button>
     </form>

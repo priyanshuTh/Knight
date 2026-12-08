@@ -343,3 +343,29 @@ main[tabindex='-1']:focus {
 .loader img {
   mix-blend-mode: screen;
 }
+
+/* a ring before the words of a button while it sends; it only turns for people who
+   haven't asked for less motion */
+.btn.sending::before {
+  content: '';
+  display: inline-block;
+  width: 0.85em;
+  height: 0.85em;
+  margin-right: 0.4em;
+  vertical-align: -0.1em;
+  border: 0.15em solid currentcolor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn.sending::before {
+    animation: knight-spin 0.75s linear infinite;
+  }
+}
+
+@keyframes knight-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

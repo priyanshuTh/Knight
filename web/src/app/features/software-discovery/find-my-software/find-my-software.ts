@@ -13,8 +13,8 @@ import {
 import { applyEach, form, FormField, FormRoot, maxLength } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { Auth } from '../../../core/auth/auth';
-import { ErrorMessage } from '../../../core/errors/error-message';
 import { OverdueCount } from '../../../core/exposure/overdue-count';
+import { ErrorState } from '../../../shared/error-state/error-state';
 import { Loader } from '../../../shared/loader/loader';
 import { addToMySoftware } from '../add-to-my-software';
 import { CatalogueNames, NameRow, rowsFor } from '../catalogue-names';
@@ -42,7 +42,7 @@ function mapEntryById(id: string): SoftwareMapEntry {
 }
 
 @Component({
-  imports: [FormField, FormRoot, ImportList, Loader, RouterLink],
+  imports: [ErrorState, FormField, FormRoot, ImportList, Loader, RouterLink],
   selector: 'app-find-my-software',
   templateUrl: './find-my-software.html',
 })
@@ -52,7 +52,6 @@ export class FindMySoftware {
   private injector = inject(Injector);
   private document = inject(DOCUMENT);
   private overdueCount = inject(OverdueCount);
-  private errorMessage = inject(ErrorMessage);
 
   protected names = inject(CatalogueNames).names;
   protected device = resource({
@@ -86,11 +85,6 @@ export class FindMySoftware {
     (drafts) => applyEach(drafts, (draft) => maxLength(draft.version, 50)),
     { submission: { action: async (fields) => this.add(fields().value()) } },
   );
-
-  protected retry(): void {
-    this.errorMessage.clear();
-    this.names.reload();
-  }
 
   private async add(drafts: Draft[]): Promise<void> {
     this.problem.set('');

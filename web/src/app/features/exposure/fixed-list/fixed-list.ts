@@ -6,13 +6,15 @@ import { firstValueFrom } from 'rxjs';
 import { formError } from '../../../core/errors/error-interceptor';
 import { OverdueCount } from '../../../core/exposure/overdue-count';
 import { rememberFocus } from '../../../core/focus/remember-focus';
+import { EmptyState } from '../../../shared/empty-state/empty-state';
+import { ErrorState } from '../../../shared/error-state/error-state';
 import { Loader } from '../../../shared/loader/loader';
 import { Fix } from '../../../shared/models/exposure';
 
 const API = '/api/v1';
 
 @Component({
-  imports: [Loader, RouterLink],
+  imports: [EmptyState, ErrorState, Loader, RouterLink],
   selector: 'app-fixed-list',
   templateUrl: './fixed-list.html',
 })

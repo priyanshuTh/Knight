@@ -35,6 +35,8 @@
   </div>
 </section>
 
+<app-error-state [resources]="[summary]" what="the catalogue's numbers" />
+
 @if (summary.hasValue()) {
   @let s = summary.value();
   <section class="row g-3 py-4">

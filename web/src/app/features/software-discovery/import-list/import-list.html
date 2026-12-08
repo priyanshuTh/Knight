@@ -101,7 +101,12 @@
       @if (problem()) {
         <div class="alert alert-danger mt-3" role="alert">{{ problem() }}</div>
       }
-      <button class="btn btn-silver mt-3" type="submit" [disabled]="importForm().submitting()">
+      <button
+        class="btn btn-silver mt-3"
+        type="submit"
+        [disabled]="importForm().submitting()"
+        [class.sending]="importForm().submitting()"
+      >
         {{ importForm().submitting() ? progress() : 'Add the ticked rows' }}
       </button>
     </form>

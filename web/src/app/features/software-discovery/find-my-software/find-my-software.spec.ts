@@ -162,6 +162,7 @@ describe('FindMySoftware', () => {
     const edge = await answer(201);
     await fixture.whenStable();
     expect(addButton(page).textContent?.trim()).toBe('Adding 2 of 3…');
+    expect(addButton(page).classList).toContain('sending');
     const engine = await answer(201);
     const windows = await answer(409, { error: 'you already have Microsoft Windows' });
     await fixture.whenStable();
@@ -253,7 +254,7 @@ describe('FindMySoftware', () => {
     const banner = TestBed.inject(ErrorMessage);
     banner.show('Knight is not answering, so try again in a moment');
 
-    expect(page.textContent).toContain("Knight can't load CISA's names");
+    expect(page.textContent).toContain("Knight couldn't load CISA's names.");
     expect(page.querySelector('section')).toBeNull();
     [...page.querySelectorAll('button')].find((b) => b.textContent?.includes('Try again'))!.click();
     TestBed.tick();

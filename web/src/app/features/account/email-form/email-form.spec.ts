@@ -84,6 +84,7 @@ describe('EmailForm', () => {
     await type('email-password', 'a-long-enough-password');
     press('send-code');
     expect(button('send-code').textContent?.trim()).toBe('Sending…');
+    expect(button('send-code').classList).toContain('sending');
 
     const request = http.expectOne(CHANGE);
     expect(request.request.method).toBe('PUT');
@@ -139,6 +140,7 @@ describe('EmailForm', () => {
     await type('email-code', ' 042917 ');
     press('confirm-code');
     expect(button('confirm-code').textContent?.trim()).toBe('Confirming…');
+    expect(button('confirm-code').classList).toContain('sending');
     const request = http.expectOne(CONFIRM);
     expect((request.request.body as HttpParams).get('code')).toBe('042917');
     request.flush({ message: 'changed', email: NEW_EMAIL });

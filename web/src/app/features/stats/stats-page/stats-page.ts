@@ -2,6 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { Component, computed } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { ErrorState } from '../../../shared/error-state/error-state';
 import { Loader } from '../../../shared/loader/loader';
 import {
   byStrength,
@@ -19,7 +20,7 @@ const TOP = 10;
 const LISTED = ['critical', 'high', 'medium', 'low'];
 
 @Component({
-  imports: [DecimalPipe, Loader, RouterLink],
+  imports: [DecimalPipe, ErrorState, Loader, RouterLink],
   selector: 'app-stats-page',
   templateUrl: './stats-page.html',
 })

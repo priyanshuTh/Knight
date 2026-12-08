@@ -31,7 +31,12 @@
         />
         <div class="invalid-feedback">Enter your password</div>
       </div>
-      <button type="submit" class="btn btn-silver w-100" [disabled]="sending() || locked()">
+      <button
+        type="submit"
+        class="btn btn-silver w-100"
+        [disabled]="sending() || locked()"
+        [class.sending]="sending()"
+      >
         {{ sending() ? 'Logging in…' : 'Log in' }}
       </button>
     </form>

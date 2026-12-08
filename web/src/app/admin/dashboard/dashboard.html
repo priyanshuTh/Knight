@@ -8,6 +8,8 @@
   }
 </p>
 
+<app-error-state [resources]="[summary, severity, users]" what="the dashboard" />
+
 <div class="row g-3 mb-4">
   @if (summary.hasValue()) {
     @let s = summary.value();

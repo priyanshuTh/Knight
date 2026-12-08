@@ -309,6 +309,8 @@ describe('ExposureReport', () => {
     const page = await show(reply([log4shell]));
 
     press('Mark as fixed');
+    harness.detectChanges();
+    expect(page.querySelector('tbody button')?.classList).toContain('sending');
     const request = http.expectOne('/api/v1/users/me/fixed/CVE-2021-44228');
     expect(request.request.method).toBe('PUT');
     request.flush(
@@ -468,5 +470,25 @@ describe('ExposureReport', () => {
     expect(recount).toHaveBeenCalledTimes(1);
     expect(page.querySelector('#fix-panel')).toBeNull();
     expect(document.activeElement?.id).toBe('exposure-heading');
+  });
+
+  it('should offer to try again when the report does not load', async () => {
+    (await open('/my/exposure')).flush(
+      { error: 'down' },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+    await harness.fixture.whenStable();
+    const page = harness.routeNativeElement as HTMLElement;
+    expect(page.textContent).toContain("Knight couldn't load your matches.");
+    expect(page.querySelector('[role="alert"]')).toBeNull();
+
+    [...page.querySelectorAll('button')]
+      .find((b) => b.textContent?.trim() === 'Try again')!
+      .click();
+    TestBed.tick();
+    http.expectOne((req) => req.url === '/api/v1/users/me/exposure').flush(reply([log4shell]));
+    await harness.fixture.whenStable();
+
+    expect(page.querySelectorAll('tbody tr').length).toBe(1);
   });
 });

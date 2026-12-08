@@ -15,12 +15,9 @@
   }
 </p>
 
-@if (names.error()) {
-  <div class="knight-panel p-3">
-    <p>Knight can't load CISA's names, so it can't match what it found.</p>
-    <button class="btn btn-outline-light btn-sm" type="button" (click)="retry()">Try again</button>
-  </div>
-} @else if (names.hasValue() && device.hasValue()) {
+<app-error-state [resources]="[names]" what="CISA's names" />
+
+@if (names.hasValue() && device.hasValue()) {
   <h2 class="h4 mt-4 mb-3">This browser and its system</h2>
   @if (programs().length) {
     <form [formRoot]="findForm">
@@ -121,7 +118,12 @@
         @if (problem()) {
           <div class="alert alert-danger" role="alert">{{ problem() }}</div>
         }
-        <button class="btn btn-silver" type="submit" [disabled]="findForm().submitting()">
+        <button
+          class="btn btn-silver"
+          type="submit"
+          [disabled]="findForm().submitting()"
+          [class.sending]="findForm().submitting()"
+        >
           {{ findForm().submitting() ? progress() : 'Add to My software' }}
         </button>
       } @else {

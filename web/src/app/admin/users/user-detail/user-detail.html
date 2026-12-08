@@ -14,6 +14,8 @@
   <div class="alert alert-danger" role="alert">{{ problem() }}</div>
 }
 
+<app-error-state [resources]="[user]" what="this user" />
+
 @if (u) {
   <dl class="facts knight-panel p-3 mb-4">
     <dt>Name</dt>

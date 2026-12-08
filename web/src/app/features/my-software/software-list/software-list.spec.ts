@@ -189,6 +189,11 @@ describe('SoftwareList', () => {
     page.querySelector<HTMLInputElement>('#internet-facing')!.click();
     await fixture.whenStable();
     press(page, 'Add software');
+    // a browser draws the sending button before any reply can come
+    fixture.detectChanges();
+    const adding = page.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(adding.textContent?.trim()).toBe('Adding…');
+    expect(adding.classList).toContain('sending');
 
     const request = http.expectOne('/api/v1/users/me/assets');
     expect(request.request.method).toBe('POST');
@@ -499,5 +504,21 @@ describe('SoftwareList', () => {
     expect(page.querySelector('[role="alert"]')?.textContent).toContain(message);
     expect(page.querySelector('[role="group"]')).not.toBeNull();
     expect(document.activeElement).toBe(confirm);
+  });
+
+  it('should offer to try again when the software does not load', async () => {
+    TestBed.tick();
+    http
+      .expectOne('/api/v1/users/me/assets')
+      .flush({ error: 'down' }, { status: 503, statusText: 'Service Unavailable' });
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.textContent).toContain("Knight couldn't load your software.");
+
+    press(page, 'Try again');
+    await load([log4j]);
+
+    expect(page.querySelectorAll('tbody tr').length).toBe(1);
+    expect(page.textContent).not.toContain('Try again');
   });
 });
