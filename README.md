@@ -8,6 +8,7 @@ the UK Cyber Essentials 14-day rule.
 |---|---|---|
 | `api/` | The REST API: Flask and MongoDB | http://127.0.0.1:5001/api/v1 |
 | `web/` | The website: Angular | http://localhost:4200 |
+| `tools/` | A script that lists the programs on your computer, to import on Find my software (see `tools/README.md`) | Your computer |
 
 ## Run it 
 
