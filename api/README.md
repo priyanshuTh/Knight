@@ -684,12 +684,12 @@ The full reasoning behind each decision, with the alternatives considered, is in
 - **A lockout can be used against a user.** Anyone who knows a username can lock its owner out for 15 minutes by sending wrong passwords.
 - **Old tokens live on after a refresh.** A refresh does not cancel the previous 30-minute token, so it keeps working until it expires, unless it was the one used to log out.
 - **Only a change of email is checked.** Registering does not check that an address belongs to the person, so someone could register with another person's address; changing it later does check, with a code sent to the new address, but needs a mail server. Anyone who knows a user's address can also send them up to 3 unwanted reset emails every 10 to 15 minutes.
-- **Sign-in replies in the browser.** After signing in with Google or Microsoft, the browser shows Knight's JSON reply with the token, as there is no front end yet to hand it to. An account made this way has no password until its owner sets one with forgot-password, a Google or Microsoft sign-in cannot be linked to an existing password account, and work or school Microsoft accounts and Apple are not supported.
+- **Sign-in replies in the browser.** After signing in with Google or Microsoft, the browser shows Knight's JSON reply with the token, as the callback does not pass the token on to a client. An account made this way has no password until its owner sets one with forgot-password, a Google or Microsoft sign-in cannot be linked to an existing password account, and work or school Microsoft accounts and Apple are not supported.
 - **Saved CVE records are not refreshed.** Once a record has been downloaded it is not fetched again, so later corrections are missed unless the saved copy is deleted.
 
 ## 12. Future Work
 
-1. A front end built on the API.
+1. Passing a Google or Microsoft sign-in on to a client, such as a website, instead of showing the JSON reply in the browser.
 2. Sign in with Apple, which needs a paid Apple Developer account and an HTTPS address, and linking a Google or Microsoft sign-in to an existing account.
 
 ## 13. Use of Generative AI
