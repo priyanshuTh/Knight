@@ -1,0 +1,40 @@
+name: tools
+
+on:
+  push:
+    branches: [main]
+    paths: ["tools/**", ".github/workflows/tools.yml"]
+  pull_request:
+    paths: ["tools/**", ".github/workflows/tools.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  list-installed-software:
+    strategy:
+      # one system failing shouldn't hide how the others did
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # the oldest Python the README promises
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - run: python -m unittest discover tools -v
+
+      - name: List the runner's own programs
+        run: |
+          python tools/list_installed_software.py "$RUNNER_TEMP/my_software.txt"
+          test "$(grep -vc '^#' "$RUNNER_TEMP/my_software.txt")" -gt 0
