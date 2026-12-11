@@ -26,8 +26,11 @@ services:
     image: knight-web:1.0
     ports:
       - "8080:80"
+    # nginx looks knight and catalogue up once, at start, so it restarts when either is recreated
     depends_on:
       knight:
         condition: service_started
-        # nginx looks knight up once, at start, so restart it if knight is recreated
+        restart: true
+      catalogue:
+        condition: service_started
         restart: true

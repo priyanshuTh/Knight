@@ -9,13 +9,15 @@ they watch. Admins manage users, vulnerabilities and CISA's CPE names.
 
 ## Run it
 
-It needs Node 26, and the API running on port 5001 (see the README one folder up).
+It needs Node 26, with the API running on port 5001 and the catalogue service on port 8000 (see the
+README one folder up).
 
     npm ci
     npx ng serve
 
-Open http://localhost:4200. `proxy.conf.json` passes every request for `/api/...` on to
-http://127.0.0.1:5001, so the browser sees one address and the API needs no CORS.
+Open http://localhost:4200. `proxy.conf.json` passes requests for `/api/v1/catalogue/...` on to
+the catalogue service at http://127.0.0.1:8000 and every other request for `/api/...` on to the
+API at http://127.0.0.1:5001, so the browser sees one address and neither service needs CORS.
 
 Password reset emails link to whatever `RESET_URL` says in `api/.env`, so set it to
 `http://localhost:4200/reset-password` (or `http://localhost:8080/reset-password` under Docker).

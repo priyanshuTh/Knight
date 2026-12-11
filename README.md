@@ -37,10 +37,11 @@ the EPSS score from FIRST, and checks it against the software each member runs.
 | `catalogue/` | A Laravel service that lists CISA's vendor and product names, from the API's database | http://127.0.0.1:8000/api/v1/catalogue | [catalogue/README.md](catalogue/README.md) |
 | `tools/`     | A script that lists the programs on a computer, to import on Find my software         | Your computer                          | [tools/README.md](tools/README.md)         |
 
-The website asks the API for everything under `/api/v1`. Only the API writes to the database, and
-the catalogue service only reads it. A list of programs stays in the browser: only the rows a
-member ticks and adds to My software are sent. `docs/decisions/api/Knight_Endpoint_Summary.pdf`
-summarises the API's endpoints.
+The website asks the API for everything under `/api/v1`, apart from CISA's names for Find my
+software, which come from the catalogue service under `/api/v1/catalogue`. Only the API writes to
+the database, and the catalogue service only reads it. A list of programs stays in the browser:
+only the rows a member ticks and adds to My software are sent.
+`docs/decisions/api/Knight_Endpoint_Summary.pdf` summarises the API's endpoints.
 
 ## Run it
 
@@ -56,15 +57,24 @@ summarises the API's endpoints.
 
    On macOS or Linux, activate with `source venv/bin/activate`.
 
-3. In a second terminal, start the website. The first time, run `npm ci` before it.
+3. In a second terminal, start the catalogue service. The first time, run `composer run setup`
+   before it, as [catalogue/README.md](catalogue/README.md) describes.
+
+   ```
+   cd catalogue
+   php artisan serve
+   ```
+
+4. In a third terminal, start the website. The first time, run `npm ci` before it.
 
    ```
    cd web
    npx ng serve
    ```
 
-4. Open http://localhost:4200. While `ng serve` runs, it passes every request for `/api/...` on to
-   the API, so both use one address.
+5. Open http://localhost:4200. While `ng serve` runs, it passes requests for `/api/v1/catalogue/...`
+   on to the catalogue service and every other request for `/api/...` on to the API, so all three
+   use one address.
 
 ## Run it with Docker
 
@@ -82,8 +92,9 @@ docker compose run --rm knight python data/import_data.py
 docker compose run --rm knight python data/seed_users.py
 ```
 
-Open http://localhost:8080. nginx serves the built website and passes `/api/...` on to the API.
-The API also answers at http://127.0.0.1:5001/api/v1 for Postman and the catalogue service at
+Open http://localhost:8080. nginx serves the built website and passes `/api/...` on to the API, or
+`/api/v1/catalogue/...` on to the catalogue service. The API also answers at
+http://127.0.0.1:5001/api/v1 for Postman and the catalogue service at
 http://127.0.0.1:8000/api/v1/catalogue/names, so stop either one first if it runs outside Docker.
 Emails go to Mailpit at http://127.0.0.1:8025. `docker compose down` stops everything; the data
 stays until `docker compose down -v`.

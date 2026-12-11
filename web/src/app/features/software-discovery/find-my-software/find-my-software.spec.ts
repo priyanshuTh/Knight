@@ -77,24 +77,14 @@ describe('FindMySoftware', () => {
     delete (navigator as { userAgent?: string }).userAgent;
   });
 
-  // the first page of the API's list, which the names are read from
-  function namesPage(): TestRequest {
-    return http.expectOne(
-      (req) => req.url === '/api/v1/vulnerabilities' && req.params.get('page') === '1',
-    );
-  }
-
-  // the names as the API's only page, a row for each flaw
-  function onePage(list: CatalogueName[]) {
-    const results = list.flatMap(({ vendor, product, flaws }) =>
-      Array.from({ length: flaws }, () => ({ vendor, product })),
-    );
-    return { page: 1, page_size: 100, pages: 1, total: results.length, results };
+  // the catalogue service's list of names
+  function namesRequest(): TestRequest {
+    return http.expectOne('/api/v1/catalogue/names');
   }
 
   async function load(): Promise<HTMLElement> {
     TestBed.tick();
-    namesPage().flush(onePage(names));
+    namesRequest().flush(names);
     await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;
   }
@@ -247,7 +237,7 @@ describe('FindMySoftware', () => {
 
   it('should offer to try again when the names do not load', async () => {
     TestBed.tick();
-    namesPage().flush(null, { status: 502, statusText: 'Bad Gateway' });
+    namesRequest().flush(null, { status: 502, statusText: 'Bad Gateway' });
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
     // the banner the error interceptor shows for a failed request
@@ -258,7 +248,7 @@ describe('FindMySoftware', () => {
     expect(page.querySelector('section')).toBeNull();
     [...page.querySelectorAll('button')].find((b) => b.textContent?.includes('Try again'))!.click();
     TestBed.tick();
-    namesPage().flush(onePage(names));
+    namesRequest().flush(names);
     await fixture.whenStable();
 
     expect(page.querySelectorAll('section').length).toBe(2);
