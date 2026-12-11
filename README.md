@@ -30,15 +30,17 @@ the EPSS score from FIRST, and checks it against the software each member runs.
 
 ## How it fits together
 
-| Folder   | What it is                                                                      | Runs at                      | Read more                          |
-| -------- | ------------------------------------------------------------------------------- | ---------------------------- | ---------------------------------- |
-| `api/`   | The REST API, Flask and MongoDB, with the scripts that load and update the data | http://127.0.0.1:5001/api/v1 | [api/README.md](api/README.md)     |
-| `web/`   | The website, Angular                                                            | http://localhost:4200        | [web/README.md](web/README.md)     |
-| `tools/` | A script that lists the programs on a computer, to import on Find my software   | Your computer                | [tools/README.md](tools/README.md) |
+| Folder       | What it is                                                                            | Runs at                                | Read more                                  |
+| ------------ | ------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------ |
+| `api/`       | The REST API, Flask and MongoDB, with the scripts that load and update the data       | http://127.0.0.1:5001/api/v1           | [api/README.md](api/README.md)             |
+| `web/`       | The website, Angular                                                                  | http://localhost:4200                  | [web/README.md](web/README.md)             |
+| `catalogue/` | A Laravel service that lists CISA's vendor and product names, from the API's database | http://127.0.0.1:8000/api/v1/catalogue | [catalogue/README.md](catalogue/README.md) |
+| `tools/`     | A script that lists the programs on a computer, to import on Find my software         | Your computer                          | [tools/README.md](tools/README.md)         |
 
-The website asks the API for everything under `/api/v1`, and only the API reads or writes the
-database. A list of programs stays in the browser: only the rows a member ticks and adds to My
-software are sent. `docs/decisions/api/Knight_Endpoint_Summary.pdf` summarises the API's endpoints.
+The website asks the API for everything under `/api/v1`. Only the API writes to the database, and
+the catalogue service only reads it. A list of programs stays in the browser: only the rows a
+member ticks and adds to My software are sent. `docs/decisions/api/Knight_Endpoint_Summary.pdf`
+summarises the API's endpoints.
 
 ## Run it
 
@@ -80,17 +82,19 @@ docker compose run --rm knight python data/import_data.py
 docker compose run --rm knight python data/seed_users.py
 ```
 
-Open http://localhost:8080. nginx serves the built website and passes `/api/...` on to the API,
-which also answers at http://127.0.0.1:5001/api/v1 for Postman, so stop the API first if it runs
-outside Docker. Emails go to Mailpit at http://127.0.0.1:8025. `docker compose down` stops
-everything; the data stays until `docker compose down -v`.
+Open http://localhost:8080. nginx serves the built website and passes `/api/...` on to the API.
+The API also answers at http://127.0.0.1:5001/api/v1 for Postman and the catalogue service at
+http://127.0.0.1:8000/api/v1/catalogue/names, so stop either one first if it runs outside Docker.
+Emails go to Mailpit at http://127.0.0.1:8025. `docker compose down` stops everything; the data
+stays until `docker compose down -v`.
 
 ## Checks
 
 Each pull request runs the checks for the folders it changes, from `.github/workflows`:
 
-| Workflow | What it checks                                                                                |
-| -------- | --------------------------------------------------------------------------------------------- |
-| `api`    | Loads the data into a new MongoDB, starts the API and runs the Postman collection with Newman |
-| `web`    | Prettier, the build and the tests                                                             |
-| `tools`  | The script's tests, then the script itself on Windows, macOS and Linux                        |
+| Workflow    | What it checks                                                                                |
+| ----------- | --------------------------------------------------------------------------------------------- |
+| `api`       | Loads the data into a new MongoDB, starts the API and runs the Postman collection with Newman |
+| `web`       | Prettier, the build and the tests                                                             |
+| `tools`     | The script's tests, then the script itself on Windows, macOS and Linux                        |
+| `catalogue` | Pint, then the tests against a new MongoDB                                                    |

@@ -1,10 +1,26 @@
 # all of Knight: the API, its database and the test mail server from api/,
-# plus the website at http://localhost:8080
+# the catalogue service, and the website at http://localhost:8080
 #   docker compose up --build -d
 include:
   - api/docker-compose.yml
 
 services:
+  catalogue:
+    build: catalogue
+    image: knight-catalogue:1.0
+    ports:
+      - "8000:8000"
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      LOG_CHANNEL: stderr
+      # inside Docker the database is the mongo service, not 127.0.0.1
+      MONGODB_URI: mongodb://mongo:27017
+      MONGODB_DATABASE: knight
+    depends_on:
+      mongo:
+        condition: service_healthy
+
   web:
     build: web
     image: knight-web:1.0

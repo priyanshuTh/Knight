@@ -16,6 +16,9 @@ Laravel Herd includes PHP and the extension.
 127.0.0.1:27017. The service answers at http://127.0.0.1:8000, and http://127.0.0.1:8000/up says
 whether it is running.
 
+In Docker, `docker compose up --build -d` in the folder above starts it with the rest of Knight, on
+the same port. The image serves Laravel with FrankenPHP.
+
 `config/` holds only the settings this service changes. Laravel's own defaults cover the rest.
 
 ## Endpoint

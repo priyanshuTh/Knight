@@ -1,0 +1,11 @@
+# settings come from compose.yaml, never baked into an image
+.env
+
+# installed inside the image, or not needed there
+vendor/
+tests/
+phpunit.xml
+storage/logs/*
+storage/framework/*/*
+bootstrap/cache/*.php
+Dockerfile
