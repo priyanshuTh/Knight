@@ -17,3 +17,33 @@ Laravel Herd includes PHP and the extension.
 whether it is running.
 
 `config/` holds only the settings this service changes. Laravel's own defaults cover the rest.
+
+## Endpoint
+
+`GET /api/v1/catalogue/names` lists every vendor and product name CISA uses, with the number of
+vulnerabilities under each. The website's Find my software page matches programs against these
+names.
+
+```json
+[
+    { "vendor": "7-Zip", "product": "7-Zip", "flaws": 1 },
+    { "vendor": "Accellion", "product": "FTA", "flaws": 4 }
+]
+```
+
+The names are sorted as people read them, so `dotCMS` comes between `Docker` and
+`DotNetNuke (DNN)`, and kept exactly as CISA spells them, stray spaces included. One MongoDB
+`$group` builds the list.
+
+Errors come back as the API sends them, `{"error": "..."}`. When MongoDB doesn't answer within 5
+seconds the reply is a 503.
+
+## Check it
+
+With MongoDB running:
+
+    vendor/bin/pint --test
+    php artisan test
+
+Pint checks the code style, and `vendor/bin/pint` fixes it. The tests use their own database,
+`knight_catalogue_test`, and stop before touching any database whose name doesn't end in `_test`.
