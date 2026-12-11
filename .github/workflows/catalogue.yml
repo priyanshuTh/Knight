@@ -1,0 +1,39 @@
+name: catalogue
+
+on:
+  push:
+    branches: [main]
+    paths: ["catalogue/**", ".github/workflows/catalogue.yml"]
+  pull_request:
+    paths: ["catalogue/**", ".github/workflows/catalogue.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  style-and-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: catalogue
+
+    services:
+      mongo:
+        image: mongo:8.0
+        ports: ["27017:27017"]
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # mongodb/mongodb 1.x needs the 1.21 extension, not 2.x
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.5"
+          extensions: mongodb-1.21.16
+          coverage: none
+
+      - run: composer install --no-interaction --no-progress
+      - run: vendor/bin/pint --test
+      - run: php artisan test
